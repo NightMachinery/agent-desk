@@ -943,7 +943,11 @@ func (a *App) syncStatus() error {
 		fmt.Fprintf(a.Stdout, "Mode: peers; this machine (%s) syncs with every other.\n", a.Host)
 	}
 	if srv, ok := a.deskServer(); ok {
-		fmt.Fprintf(a.Stdout, "A desk server here (pid %d, %s) serves this desk and syncs it.\n", srv.PID, srv.Listen)
+		what := "serves this desk and syncs it"
+		if len(c.Sync.Peers) > 0 && len(a.syncTargets(c)) == 0 {
+			what = "serves this desk and answers the others' syncs"
+		}
+		fmt.Fprintf(a.Stdout, "A desk server here (pid %d, %s) %s.\n", srv.PID, srv.Listen, what)
 	} else if len(a.syncTargets(c)) > 0 {
 		fmt.Fprintln(a.Stdout, "No desk server runs here, so nothing syncs this desk until one does "+
 			"(agent-desk host), or until agent-desk sync now.")

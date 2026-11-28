@@ -188,7 +188,13 @@ func (a *App) cmdHost(args []string) error {
 		return nil
 	}
 	if out, err := a.runExt(ctx, nil, ts, "serve", "--bg", "--https="+strconv.Itoa(port), "http://"+listen); err != nil {
-		return fmt.Errorf("tailscale serve: %v: %s", err, out)
+		// The server runs regardless: a machine that only syncs with the
+		// hub needs no address of its own.
+		fmt.Fprintf(a.Stdout, "Not published on the tailnet: tailscale serve failed: %v: %s\n", err, out)
+		if strings.Contains(out, "operator") || strings.Contains(out, "root") {
+			fmt.Fprintf(a.Stdout, "Once, as root: sudo tailscale set --operator=%s; then agent-desk host again.\n", os.Getenv("USER"))
+		}
+		return nil
 	}
 	u := "https://" + dns + "/"
 	if port != 443 {

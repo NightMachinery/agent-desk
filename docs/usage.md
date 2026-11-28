@@ -1704,8 +1704,11 @@ other machines' `[sync.peers]`. Change either in the config:
     listen = "127.0.0.1:7740"
     tailnet_port = 7740     # 0: publish nothing
 
-If a desk server already runs on this desk (under another supervisor, say),
-`host` says so and starts nothing. Only the first server on a desk syncs it;
+`tailscale serve` may refuse a user who is not the tailnet operator; then
+run `sudo tailscale set --operator=$USER` once and `agent-desk host` again.
+The server runs meanwhile, and a machine that only syncs with the hub needs
+no address of its own. If a desk server already runs on this desk (under
+another supervisor, say), `host` says so and starts nothing. Only the first server on a desk syncs it;
 a second one, such as a test copy, leaves syncing to the first.
 
 ### Copying, merging and ssh
