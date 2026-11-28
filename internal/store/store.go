@@ -175,7 +175,7 @@ func Open(home string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := db.Exec(schema + draftSchema + dashboardSchema + viewSchema); err != nil {
+	if _, err := db.Exec(schema + draftSchema + dashboardSchema + viewSchema + syncSchema); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("creating schema in %s: %w", path, err)
 	}
@@ -504,10 +504,7 @@ func (s *Store) Import(r io.Reader) ([]Event, error) {
 		if err := json.Unmarshal([]byte(line), &e); err != nil {
 			return nil, fmt.Errorf("line %d: %w", n, err)
 		}
-		if err := Validate(e); errors.Is(err, ErrUnknownKind) {
-			s.Skipped++
-			continue
-		} else if err != nil {
+		if err := Validate(e); err != nil && !errors.Is(err, ErrUnknownKind) {
 			return nil, fmt.Errorf("line %d: %w", n, err)
 		}
 		in = append(in, e)
@@ -515,24 +512,7 @@ func (s *Store) Import(r io.Reader) ([]Event, error) {
 	if err := sc.Err(); err != nil {
 		return nil, err
 	}
-	tx, err := s.DB.Begin()
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	var added []Event
-	for _, e := range in {
-		res, err := tx.Exec(strings.Replace(insertSQL, "INSERT", "INSERT OR IGNORE", 1),
-			e.ID, e.TS, e.Host, e.Kind, e.Path, null(e.Ref), null(e.Level), null(e.Title),
-			null(e.Body), string(e.Meta))
-		if err != nil {
-			return nil, err
-		}
-		if n, _ := res.RowsAffected(); n > 0 {
-			added = append(added, e)
-		}
-	}
-	return added, tx.Commit()
+	return s.ImportEvents(in)
 }
 
 // Snapshot writes a consistent copy of the store to a new file.
