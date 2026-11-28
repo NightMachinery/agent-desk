@@ -91,7 +91,7 @@ func fromTitle(f ident.From) string {
 }
 
 // entries turns a thread into entries, with each message's delivery and
-// response state. pushed names the hosts in ssh_hosts.
+// response state. pushed is promptHosts: ssh_hosts and the sync peers.
 func entries(d *desk.Desk, thread []store.Event, pushed map[string]string) []Entry {
 	out := []Entry{}
 	for _, e := range thread {
@@ -158,6 +158,8 @@ func entries(d *desk.Desk, thread []store.Event, pushed map[string]string) []Ent
 			en.CompactionNote = state.CompactionNote
 			answer := d.AnswerID(e.Ref)
 			switch {
+			case host != "" && host != d.Host && pushed[host] == "sync":
+				en.Pending = "sent to " + host + " by the desk sync; its delivery shows here once " + host + " has made it"
 			case host != "" && host != d.Host && pushed[host] != "":
 				en.Pending = "sent to " + host + "; its delivery shows here after the next merge"
 			case host != "" && host != d.Host:

@@ -28,6 +28,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/NightMachinery/agent-desk/internal/config"
 	"github.com/NightMachinery/agent-desk/internal/desk"
 	"github.com/NightMachinery/agent-desk/internal/ident"
 	"github.com/NightMachinery/agent-desk/internal/media"
@@ -219,6 +220,11 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/render", s.action(s.apiRenderNow))
 	mux.HandleFunc("GET /api/task-changes", s.apiTaskChanges)
 	mux.HandleFunc("GET /api/export", s.apiExport)
+	mux.HandleFunc("GET /api/sync/events", s.apiSyncPull)
+	mux.HandleFunc("POST /api/sync/events", s.apiSyncPush)
+	mux.HandleFunc("GET /api/sync/media", s.apiSyncMedia)
+	mux.HandleFunc("GET /api/sync/media/{file}", s.apiSyncMedia)
+	mux.HandleFunc("PUT /api/sync/media/{file}", s.apiSyncMedia)
 	s.voiceRoutes(mux)
 	mux.HandleFunc("GET /api/cache", s.apiCache)
 	mux.HandleFunc("POST /api/cache", s.action(s.apiCachePolicy))
@@ -1044,7 +1050,8 @@ type Target struct {
 	// does not know has filed a done report since it joined); sending
 	// revives the session.
 	Finished string `json:"finished,omitempty"`
-	// Pushed: the host is in ssh_hosts, so a message is pushed there at once.
+	// Pushed: the host is in ssh_hosts or a desk-sync peer, so a message
+	// reaches it at once.
 	Pushed bool `json:"pushed,omitempty"`
 	// RemoteLabel is the config's name for the remote channel.
 	RemoteLabel string `json:"remote_label,omitempty"`
@@ -1054,7 +1061,7 @@ type Target struct {
 	to  ident.From
 }
 
-// sshHosts is the config's ssh_hosts, under the server's lock.
+// sshHosts is promptHosts, under the server's lock.
 func (s *server) sshHosts() map[string]string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -1062,7 +1069,23 @@ func (s *server) sshHosts() map[string]string {
 	if err != nil {
 		return nil
 	}
-	return c.SSHHosts
+	return s.a.promptHosts(c)
+}
+
+// promptHosts are the machines a message for a session reaches at once:
+// the desk-sync peers (as "sync") and the others in ssh_hosts (by their ssh
+// destination).
+func (a *App) promptHosts(c config.Config) map[string]string {
+	m := map[string]string{}
+	for h, d := range c.SSHHosts {
+		m[h] = d
+	}
+	for h := range c.Sync.Peers {
+		if h != a.Host {
+			m[h] = "sync"
+		}
+	}
+	return m
 }
 
 // behaviors fills in a target's behaviours under the server's lock.
@@ -1088,7 +1111,7 @@ func (a *App) withBehaviors(d *desk.Desk, t *Target) {
 	}
 	t.Finished = a.finished(d, t)
 	if c, err := a.config(); err == nil {
-		_, t.Pushed = c.SSHHosts[t.Host]
+		_, t.Pushed = a.promptHosts(c)[t.Host]
 		t.RemoteLabel = c.RemoteLabel
 	}
 }
@@ -1684,6 +1707,12 @@ func (a *App) cmdServe(args []string) error {
 	go s.taskChangeLoop(ctx)
 	go s.autoContinueLoop(ctx)
 	go s.stoppedNoticeLoop(ctx)
+	if release := a.claimDesk(shown); release != nil {
+		defer release()
+		go s.syncLoop(ctx)
+	} else {
+		fmt.Fprintf(a.Stderr, "agent-desk: another desk server serves %s; this one leaves syncing to it\n", a.Home)
+	}
 	drained := make(chan struct{})
 	go func() {
 		defer close(drained)

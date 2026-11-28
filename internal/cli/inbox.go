@@ -429,7 +429,7 @@ func deliveryText(del *Delivery) string {
 func (a *App) threadText(d *desk.Desk, thread []store.Event, title, highlight string) string {
 	var pushed map[string]string
 	if c, err := a.config(); err == nil {
-		pushed = c.SSHHosts
+		pushed = a.promptHosts(c)
 	}
 	ens := entries(d, thread, pushed)
 	if len(ens) == 0 {

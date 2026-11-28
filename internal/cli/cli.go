@@ -266,6 +266,13 @@ User side:
   agent-desk render --print [node PATH | item ID | inbox [PATH]]
                                       one scope (default the whole desk) as one org file, to stdout
   agent-desk merge <file>|ssh:<host> [--notify]
+  agent-desk sync [status]            the desks this one syncs with ([sync] in the config) and how it goes
+  agent-desk sync now [<host>]        exchange new events with each peer once, without a desk server
+  agent-desk sync token | trust <host> | untrust <host>
+                                      this machine's token; take (token on stdin) or refuse a peer's
+  agent-desk sync reset [<host>]      send and read everything again at the next sync
+  agent-desk host [--stop]            host this desk: run its server for good (launchd or systemd)
+                                      and publish it on the tailnet ([host] in the config)
   agent-desk gc [--dry-run] [--days N]   delete attachments of items read or answered long ago
                                       (media_keep_days, default 30)
 
@@ -430,6 +437,10 @@ func (a *App) run(args []string) error {
 		return a.cmdMedia(rest)
 	case "merge":
 		return a.cmdMerge(rest)
+	case "sync":
+		return a.cmdSync(rest)
+	case "host":
+		return a.cmdHost(rest)
 	case "inbox":
 		return a.cmdInbox(rest)
 	case "inbox-list", "inbox-preview", "inbox-act":

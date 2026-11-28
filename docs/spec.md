@@ -49,7 +49,8 @@ All settled with the user on 2026-11-15.
   the agent's behalf.
 - Task lists, verbatim user instructions and run state stay in their existing
   files for now; the board links to them.
-- Stores on different machines can be merged.
+- Stores on different machines can be merged, and since 2026-11-28 they
+  sync continuously (see Desk sync).
 
 ## Repository and integration boundary
 
@@ -357,6 +358,35 @@ a keyword: `ASK` or `ANSWERED` for questions, `NEW` or none for the rest.
   question is local and which has no `delivered` event, then appends one.
   `merge` runs it at the end. So answering on one machine a question asked on
   another works after the next merge.
+
+### Desk sync
+
+Decided with the user 2026-11-28 (q-1t5x), after items filed on the second
+Mac never reached the first: nothing ran `merge`, and `ssh_hosts` pushed only
+messages and answers for sessions on the other machine.
+
+- One hub (the first Mac, as before) whose dashboard the user uses, and a
+  full local desk on every machine, written first. Every machine may host its
+  own dashboard too, so the topology is configurable: `[sync] mode = "hub"`
+  (the others sync with the hub, and with each other only while it is away)
+  or `"peers"` (all pairs).
+- Desk servers exchange events over HTTPS on the tailnet. Cursors are the
+  events table's rowids, which only grow because nothing is updated or
+  deleted; an event id cannot serve, since an event imported late can carry
+  an older id. A cursor is kept per peer with the peer's desk id (`deskmeta`)
+  and both sides' kinds stamps, and starts over when any of them changes: a
+  rebuilt desk, or a binary that knows new kinds (it left those events out).
+- A read waits on the peer up to 25 s; a send follows each local write
+  within a second. Per-machine tokens, hashed by the receiver (`sync.json`
+  in the desk directory, never in the config, which is generated from a
+  public repository).
+- Only the first desk server on a desk syncs it (`serve.lock`), so a test or
+  stale server on the same desk cannot double the traffic.
+- `agent-desk host` keeps a server running (launchd or systemd) and
+  publishes it with `tailscale serve`; `--stop` undoes both.
+- The always-on server is not part of this: it is on a separate network and
+  must not reach the laptops, and the user asked (q-m7pw) for no desk there
+  for now.
 
 ## Dashboard
 

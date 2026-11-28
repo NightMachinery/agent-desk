@@ -17,8 +17,11 @@ and gives the user one place to read it and answer.
 - **Attachments**: an agent can show a plot or a screenshot, or leave a voice
   note, with a caption. The desk deletes the copy a month after you read the
   item, unless you pin it.
-- Everything is an immutable event in one SQLite file, so nothing is lost and
-  stores on several machines can be merged.
+- Everything is an immutable event in one SQLite file, so nothing is lost.
+- **Several machines**: each keeps its own desk and works alone when the
+  others are away; their desk servers sync over HTTPS within seconds, through
+  a hub or between peers, and `agent-desk host` makes a machine host its own
+  dashboard ([docs/usage.md](docs/usage.md), "Several machines").
 
 ## Try it
 

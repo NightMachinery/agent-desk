@@ -477,6 +477,9 @@ func (a *App) cmdNotifyRun(args []string) error {
 	}
 	sort.Strings(hosts)
 	for _, h := range hosts {
+		if a.syncLive(h) {
+			continue // the desk sync takes them there, and it raises its own
+		}
 		if err := a.mergeSSH(c.SSHHosts[h], false); err != nil {
 			fmt.Fprintf(a.Stderr, "agent-desk: pushing to %s: %v\n", h, err)
 		}
@@ -627,12 +630,21 @@ func agentTitle(e store.Event) string {
 	return f.Agent + " " + shortID(f.Session)
 }
 
-// pushTo sends this store to host at once when ssh_hosts names it, so a
-// message or answer for a session there is delivered now; otherwise it
-// waits for the next merge.
+// pushTo gets a message or answer for a session on host there now: the
+// desk sync does when it is live with host; otherwise, when ssh_hosts names
+// host, a merge over ssh; otherwise it waits for the next merge.
 func (a *App) pushTo(host, lead string) {
+	if a.syncLive(host) {
+		fmt.Fprintf(a.Stderr, "agent-desk: %s; the desk sync takes it there within seconds\n", lead)
+		return
+	}
 	c, _ := a.config()
 	dest, ok := c.SSHHosts[host]
+	if _, synced := c.Sync.Peers[host]; !ok && synced {
+		fmt.Fprintf(a.Stderr, "agent-desk: %s; the desk sync takes it there once it reaches %s again "+
+			"(agent-desk sync status says why it does not now)\n", lead, host)
+		return
+	}
 	if !ok {
 		fmt.Fprintf(a.Stderr, "agent-desk: %s; delivered there after the next merge "+
 			"(add %s to [ssh_hosts] in the config to push it at once)\n", lead, host)

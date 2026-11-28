@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -34,6 +35,10 @@ type Config struct {
 	// SSHHosts maps a desk host name to an ssh destination, for pushing
 	// events there at once (merge ssh:).
 	SSHHosts map[string]string `toml:"ssh_hosts"`
+	// Sync names the other machines' desks this one exchanges events with
+	// ([sync]); Host configures `agent-desk host` ([host]).
+	Sync Sync `toml:"sync"`
+	Host Host `toml:"host"`
 	// MediaKeepDays: attachments of items read, answered or dismissed this
 	// many days ago are deleted by gc (default 30; 0 keeps them for good).
 	MediaKeepDays *int `toml:"media_keep_days"`
@@ -88,6 +93,9 @@ func Load(path string) (Config, error) {
 		}
 	}
 	if err := c.Voice.check(); err != nil {
+		return Config{}, fmt.Errorf("%s: %w", path, err)
+	}
+	if err := c.Sync.check(); err != nil {
 		return Config{}, fmt.Errorf("%s: %w", path, err)
 	}
 	if c.Defaults, err = defaults(c.RawDefaults); err != nil {
@@ -154,6 +162,56 @@ func defaults(raw map[string]any) (settings.Defaults, error) {
 func Exists(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil
+}
+
+// Sync is the [sync] table. Every machine keeps its own desk and writes
+// there first; its desk server exchanges new events with the desks named
+// here over HTTPS, so each machine works alone while the others are away
+// and catches up when they are back. The same table can be written on every
+// machine: a machine skips its own entry.
+type Sync struct {
+	// Mode is "hub" (the default) or "peers". In hub mode the machines sync
+	// with Hub, and with each other only while the hub cannot be reached;
+	// the hub itself only answers. In peers mode every machine syncs with
+	// every other one.
+	Mode string `toml:"mode"`
+	Hub  string `toml:"hub"`
+	// Peers maps each machine's desk host name to its dashboard's address,
+	// such as https://<machine>.<tailnet>.ts.net/ctl/desk/.
+	Peers map[string]string `toml:"peers"`
+}
+
+// HubMode reports whether the machines sync through a hub.
+func (s Sync) HubMode() bool { return s.Mode != "peers" }
+
+func (s Sync) check() error {
+	if s.Mode != "" && s.Mode != "hub" && s.Mode != "peers" {
+		return fmt.Errorf("[sync] mode %q: use \"hub\" or \"peers\"", s.Mode)
+	}
+	for h, u := range s.Peers {
+		p, err := url.Parse(u)
+		if err != nil || (p.Scheme != "https" && p.Scheme != "http") || p.Host == "" {
+			return fmt.Errorf("[sync.peers] %s = %q: not an http(s) address", h, u)
+		}
+	}
+	if len(s.Peers) > 0 && s.HubMode() {
+		if s.Hub == "" {
+			return fmt.Errorf("[sync] mode \"hub\" needs hub, one of the peers (or mode = \"peers\")")
+		}
+		if _, ok := s.Peers[s.Hub]; !ok {
+			return fmt.Errorf("[sync] hub %q is not in [sync.peers]", s.Hub)
+		}
+	}
+	return nil
+}
+
+// Host is the [host] table, for `agent-desk host`.
+type Host struct {
+	// Listen is where the desk server listens (default 127.0.0.1:7740).
+	Listen string `toml:"listen"`
+	// TailnetPort is the HTTPS port `tailscale serve` publishes it on
+	// (default 7740; 0 publishes nothing).
+	TailnetPort *int `toml:"tailnet_port"`
 }
 
 // Instructions is the [instructions] table.

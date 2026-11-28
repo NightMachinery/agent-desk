@@ -849,6 +849,11 @@ notifier.
     media_keep_days = 30                   # see Attachments are temporary; 0 keeps them
     [ssh_hosts]                            # desk host name = ssh destination
     otherhost = "otherhost.example.net"
+    [sync]                                 # see Several machines
+    hub = "laptop"
+    [sync.peers]
+    laptop = "https://laptop.example.ts.net/ctl/desk/"
+    otherhost = "https://otherhost.example.ts.net:7740/"
 
 **Channels.** A notification goes out on up to three channels, chosen by
 the settings below (see Settings):
@@ -1625,6 +1630,86 @@ running the desk, so each machine has its own.
 
 ## Several machines
 
+Every machine keeps its own desk and writes there first, so an agent never
+waits on the network and a machine works alone while the others are away.
+The **desk sync** joins them: each machine's desk server exchanges new
+events with the other machines' desk servers over HTTPS (on a tailnet, say),
+within seconds. Events never change and their ids are unique, so every
+exchange is a union: nothing is lost or doubled, in any order, however long
+a machine was away.
+
+### Desk sync
+
+Name the machines in `[sync]`, by their desk host names. The same table can
+go on every machine; each skips its own entry.
+
+    [sync]
+    mode = "hub"        # or "peers"
+    hub = "laptop"
+    [sync.peers]
+    laptop = "https://laptop.example.ts.net/ctl/desk/"
+    otherhost = "https://otherhost.example.ts.net:7740/"
+
+- **hub** (the default): the other machines sync with the hub, the one
+  whose dashboard you use. The hub itself only answers. While the hub cannot
+  be reached, the others sync with each other instead, so a machine that
+  hosts its own dashboard still gets what the rest file.
+- **peers**: every machine syncs with every other one. Pick this when every
+  machine hosts its dashboard and none is the main one.
+
+Each machine has a token, and a desk takes sync requests only from the
+machines whose token it was given (it keeps a hash). Pair two machines once,
+each way:
+
+    ssh otherhost agent-desk sync token | agent-desk sync trust otherhost
+    agent-desk sync token | ssh otherhost agent-desk sync trust laptop
+
+The server that runs a machine's desk does the syncing, so start one on
+every machine that syncs (`agent-desk host`, below), and restart it after
+changing `[sync]`. What it does:
+
+- It reads the peer's new events as they land: a read waits on the peer
+  for up to 25 seconds when there is nothing new. It sends this desk's new
+  events within a second of each write.
+- Events another machine sends raise this machine's notifications, as
+  merged events do (below), and the answers among them for sessions here
+  are delivered here.
+- Attachments go along: after events that carry files, each side fetches
+  the files it lacks from the other. A file is stored only if its content
+  matches its hash.
+- A message or answer for a session on another machine is not pushed over
+  ssh while the sync with that machine is live (an exchange in the last two
+  minutes); it rides the sync. `ssh_hosts` stays the fallback.
+
+    agent-desk sync                 # mode, peers, last exchange, why one fails
+    agent-desk sync now [<host>]    # exchange once from the command line, with no server
+    agent-desk sync reset [<host>]  # send and read everything again next time
+    agent-desk sync untrust <host>  # refuse that machine's requests from now on
+
+Run `sync reset` after putting a desk back from an older snapshot. A desk
+rebuilt from nothing has a new id, which its peers notice on their own.
+
+### Hosting a desk
+
+    agent-desk host          # run this desk's server for good and publish it on the tailnet
+    agent-desk host --stop   # stop that
+
+`host` installs a launchd agent (macOS) or a systemd user service (Linux)
+that keeps `agent-desk serve` running across logins and crashes, listening
+on `127.0.0.1:7740`, and publishes it with `tailscale serve` on HTTPS port
+7740 of this machine's tailnet name. It prints the address to put in the
+other machines' `[sync.peers]`. Change either in the config:
+
+    [host]
+    listen = "127.0.0.1:7740"
+    tailnet_port = 7740     # 0: publish nothing
+
+If a desk server already runs on this desk (under another supervisor, say),
+`host` says so and starts nothing. Only the first server on a desk syncs it;
+a second one, such as a test copy, leaves syncing to the first.
+
+### Copying, merging and ssh
+
     agent-desk snapshot /tmp/copy.db   # consistent copy of the live store
     agent-desk merge /tmp/copy.db      # add the events it has that this store lacks
     agent-desk merge ssh:otherhost     # both ways over ssh; no database file is copied
@@ -1634,30 +1719,33 @@ running the desk, so each machine has its own.
 `merge ssh:` runs `agent-desk` on the other machine; set
 `AGENT_DESK_REMOTE_COMMAND` if it is not on that machine's PATH for
 non-interactive ssh (for example `~/go/bin/agent-desk`). Each side then
-delivers the answers whose questions it asked.
+delivers the answers whose questions it asked. One way only, to bring in
+another machine's events without sending it this one's:
+
+    ssh otherhost agent-desk export | agent-desk import
 
 Copy a store only with `snapshot`: copying the file of a live database can
 give a broken copy.
 
-A merged or imported event raises this machine's desktop notification when
-its `notify.desktop` setting names this machine (`all`, or its host name)
-and the event is less than a day old, so a first merge does not raise one
-for every old item. `--notify` raises one for every imported event instead.
-A notification raised here is taken back here when the merge brings in its
-item's read or answer.
+A merged, imported or synced event raises this machine's desktop
+notification when its `notify.desktop` setting names this machine (`all`,
+or its host name) and the event is less than a day old, so a first merge
+does not raise one for every old item. `--notify` raises one for every
+imported event instead. A notification raised here is taken back here when
+the merge brings in its item's read or answer.
 
-With `[ssh_hosts]` in the config, the desk pushes at once instead of
-waiting for the next merge: an event whose desktop notification belongs on
-another listed machine, and a message or answer for a session there, start
-a `merge ssh:` to it in the background. An unreachable machine catches up at
-its next merge. Merging is idempotent and order-free, since events never
-change and ids are globally unique. Items from another machine show its name.
+With `[ssh_hosts]` in the config, and no live sync with the machine, the
+desk pushes at once instead of waiting for the next merge: an event whose
+desktop notification belongs on another listed machine, and a message or
+answer for a session there, start a `merge ssh:` to it in the background.
+An unreachable machine catches up at its next merge. Items from another
+machine show its name.
 
-Attachments travel too, as best effort: after the events, `merge ssh:`
-copies the files each side keeps and the other lacks (`agent-desk media
-list|cat|put` on the other side), and `merge <file>` copies them from the
-`media/` directory next to that file. A file that has not arrived shows as
-"not fetched yet". `import` brings no files.
+Attachments travel with merges too, as best effort: after the events,
+`merge ssh:` copies the files each side keeps and the other lacks
+(`agent-desk media list|cat|put` on the other side), and `merge <file>`
+copies them from the `media/` directory next to that file. A file that has
+not arrived shows as "not fetched yet". `import` brings no files.
 
 ## Dashboard voice transcription
 
