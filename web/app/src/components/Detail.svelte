@@ -572,15 +572,16 @@
           {#each files as m (m.sha256)}
             {#if m.url}
               <a data-cmd="deliverable-download" class="btn big" class:primary={!openURL} href={'./' + m.url} download={m.name} title={m.caption}
-                ><Icon name="download" /> {m.name} <span class="size">{m.size_text}</span></a
+                ><Icon name="download" /> <span class="name">{m.name}</span> <span class="size">{m.size_text}</span></a
               >
             {:else}
               <span class="faint">{m.name}: {m.gone}</span>
             {/if}
           {/each}
         </div>
+        <!-- A caption names its file only when there are several to tell apart. -->
         {#each files.filter((m) => m.caption && m.caption !== m.name) as m (m.sha256)}
-          <div class="faint">{m.name}: <Markdown text={m.caption} literalText /></div>
+          <div class="caption">{#if files.length > 1}{m.name}: {/if}<Markdown text={m.caption} literalText /></div>
         {/each}
         {#if it.superseded_by}
           <div class="faint">A newer one has replaced this: <a class="link" href={href({ item: it.superseded_by })}>{it.superseded_by}</a>.</div>
@@ -741,22 +742,40 @@
     flex-wrap: wrap;
     gap: 8px;
   }
+  /* A long file name wraps (at its hyphens where it can) rather than being
+     clipped: names that differ only near the end, such as two builds of one
+     app, stay tellable apart on a phone. */
   .deliver .big {
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    height: 38px;
-    padding: 0 14px;
+    height: auto;
+    min-height: 38px;
+    padding: 8px 14px;
     font-size: 14px;
+    line-height: 1.3;
     max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    white-space: normal;
+    text-align: left;
     text-decoration: none;
   }
+  /* Left to shrink, the icon collapsed to nothing and left a blank gap. */
+  .deliver .big :global(svg) {
+    flex: none;
+  }
+  .deliver .name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
   .deliver .size {
+    flex: none;
+    white-space: nowrap;
     opacity: 0.7;
     font-size: 12px;
+  }
+  .deliver .caption {
+    color: var(--muted);
+    overflow-wrap: anywhere;
   }
   .task-bar {
     display: flex;
