@@ -117,11 +117,32 @@ func (d *Desk) FiledTask(e store.Event) (store.Event, bool) {
 	if m == nil {
 		return store.Event{}, false
 	}
-	t, err := d.Resolve(m[1])
+	t, err := d.resolveFiled(m[1])
 	if err != nil || t.Kind != "task" || t.ID > e.ID {
 		return store.Event{}, false
 	}
 	return t, true
+}
+
+// resolveFiled is Resolve for the task id a filed message names, kept per
+// token: a load asks it each time a thread walk passes such a message, and
+// Resolve reads every id. A loaded desk does not change, so neither does
+// the answer.
+func (d *Desk) resolveFiled(token string) (store.Event, error) {
+	if d.filed == nil { // a Desk not made by Load
+		return d.Resolve(token)
+	}
+	type answer struct {
+		e   store.Event
+		err error
+	}
+	if v, ok := d.filed.Load(token); ok {
+		a := v.(answer)
+		return a.e, a.err
+	}
+	e, err := d.Resolve(token)
+	d.filed.Store(token, answer{e, err})
+	return e, err
 }
 
 // AutoKind is the kind of generated message e is (meta.auto, or task-filed
