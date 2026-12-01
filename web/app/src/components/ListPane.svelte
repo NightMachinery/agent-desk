@@ -798,17 +798,20 @@
     text-decoration: underline;
     cursor: pointer;
   }
+  /* Always shown, a step quieter than the section's Select all: hidden
+     until hover, it could not be found at all on a phone, which has no
+     hover. */
   .group-line .pick {
-    opacity: 0;
     margin-left: auto;
+    color: var(--faint);
   }
   /* A group's mark-read sits under its section's, a step quieter. */
   .mark-all.sub {
     color: var(--faint);
   }
-  .group-line:hover:not(:disabled) .pick,
+  .group-line:hover .pick,
   .group-line .pick:focus-visible {
-    opacity: 1;
+    color: var(--muted);
   }
   .mark-all {
     margin-left: auto;
@@ -891,7 +894,7 @@
     }
   }
   .selecting .group-line .pick {
-    opacity: 1;
+    color: var(--muted);
   }
   .btn.on {
     background: var(--text);
