@@ -220,6 +220,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/render", s.action(s.apiRenderNow))
 	mux.HandleFunc("GET /api/task-changes", s.apiTaskChanges)
 	mux.HandleFunc("GET /api/export", s.apiExport)
+	mux.HandleFunc("GET /api/sync", s.apiSyncState)
 	mux.HandleFunc("GET /api/sync/events", s.apiSyncPull)
 	mux.HandleFunc("POST /api/sync/events", s.apiSyncPush)
 	mux.HandleFunc("GET /api/sync/media", s.apiSyncMedia)

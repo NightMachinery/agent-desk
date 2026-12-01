@@ -311,6 +311,22 @@ The API, all JSON:
   `POST api/cache {id, action, warm_hours?}` changes the keeper's policy and
   records a `cache` event in the desk ledger. The action accepts `off`,
   `compact`, `warm` and `standby`.
+- `GET api/sync`: how this desk syncs, for the Sync page. The same function
+  builds it as `agent-desk sync status` prints (`syncState` in
+  `internal/cli/sync.go`), and it holds no token or hash:
+  `{mode, host, hub, syncs, config, server, seq, now, peers}`. `mode` is
+  `off`, `hub` or `peers`; `syncs` is true when this machine's server syncs
+  with the others itself (the hub only answers); `config` is the config file
+  with the home directory as `~`; `server` is `{pid, listen, since}`, or
+  null when no desk server runs here; `seq` is this desk's newest event;
+  `now` is the desk's clock, for ages. Each peer is `{host, url, role,
+  trusted, state, last_ok, error, failing_since, pushed, pulled}`: `role`
+  is `hub`, `fallback` (synced with only while the hub is away), `peer`,
+  `client` (on the hub, a machine that syncs with it) or empty for one no
+  longer in `[sync.peers]`; `trusted` says this desk takes its requests;
+  `state` is `live` (an exchange in the last two minutes, either side
+  asking), `idle`, `failing` or `never`; `pushed` and `pulled` are the
+  cursors (this desk's events sent to it, its events read).
 - `GET api/health`: `ok`.
 
 ## Voice recordings

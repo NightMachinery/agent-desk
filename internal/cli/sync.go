@@ -921,36 +921,97 @@ func (a *App) cmdSync(args []string) error {
 	return usagef("sync [status] | sync now [<host>] | sync token | sync trust <host> | sync untrust <host> | sync reset [<host>]")
 }
 
-// syncStatus prints the mode, each peer and how syncing with it goes.
-func (a *App) syncStatus() error {
+// syncState is how this desk syncs, with no secrets: what `sync status`
+// prints and GET /api/sync returns. Both build it here, so the two cannot
+// disagree.
+type syncState struct {
+	// Mode is off (no [sync.peers]), hub or peers.
+	Mode string `json:"mode"`
+	Host string `json:"host"`
+	Hub  string `json:"hub,omitempty"`
+	// Syncs: this machine's desk server syncs with peers itself. The hub
+	// only answers the others.
+	Syncs bool `json:"syncs"`
+	// Config is the file that holds [sync], with the home directory as ~
+	// ("" for a scratch desk, which reads no config).
+	Config string `json:"config,omitempty"`
+	// Server is the desk server that claimed this desk, nil when none runs.
+	Server *serving `json:"server"`
+	// Seq is this desk's newest event (a rowid), what Pushed counts in.
+	Seq   int64           `json:"seq"`
+	Now   string          `json:"now"`
+	Peers []syncPeerState `json:"peers"`
+}
+
+// syncPeerState is one peer: named in [sync.peers], or known to the store
+// from an exchange (a peer since removed from the config).
+type syncPeerState struct {
+	Host string `json:"host"`
+	URL  string `json:"url,omitempty"` // "" when not in [sync.peers]
+	// Role is what it is to this machine: hub (this machine syncs with
+	// it), fallback (synced with only while the hub is away), peer (peers
+	// mode), client (it syncs with this machine, the hub), or "" when it
+	// is not in [sync.peers].
+	Role string `json:"role"`
+	// Trusted: this desk takes its requests (`sync trust`).
+	Trusted bool `json:"trusted"`
+	// State is live (an exchange within syncLiveFor, either side asking),
+	// idle (an older one), failing (this machine's last try failed) or
+	// never.
+	State        string `json:"state"`
+	LastOK       string `json:"last_ok,omitempty"`
+	Error        string `json:"error,omitempty"`
+	FailingSince string `json:"failing_since,omitempty"`
+	// The cursors: this desk's events up to Pushed were sent to it, and
+	// its events up to Pulled (its own rowids) were read.
+	Pushed int64 `json:"pushed"`
+	Pulled int64 `json:"pulled"`
+}
+
+func (a *App) syncState() (syncState, error) {
 	c, err := a.config()
 	if err != nil {
-		return err
+		return syncState{}, err
 	}
 	st, err := a.store()
 	if err != nil {
-		return err
+		return syncState{}, err
 	}
-	if len(c.Sync.Peers) == 0 {
-		fmt.Fprintln(a.Stdout, "Sync is off: no [sync.peers] in the config.")
-	} else if c.Sync.HubMode() {
-		role := "syncs with the hub, and with the other peers while the hub is away"
-		if a.Host == c.Sync.Hub {
-			role = "is the hub: the others sync with it"
+	now := a.Now()
+	s := syncState{Mode: "off", Host: a.Host, Now: now.Format(time.RFC3339), Peers: []syncPeerState{}}
+	if len(c.Sync.Peers) > 0 {
+		s.Mode = "peers"
+		if c.Sync.HubMode() {
+			s.Mode, s.Hub = "hub", c.Sync.Hub
 		}
-		fmt.Fprintf(a.Stdout, "Mode: hub (%s); this machine (%s) %s.\n", c.Sync.Hub, a.Host, role)
-	} else {
-		fmt.Fprintf(a.Stdout, "Mode: peers; this machine (%s) syncs with every other.\n", a.Host)
+	}
+	targets := a.syncTargets(c)
+	s.Syncs = len(targets) > 0
+	if !a.foreignStore() {
+		s.Config = config.Path(a.Env.Getenv, a.Env.Home)
+		if home := a.Env.Home; home != "" {
+			if rest, ok := strings.CutPrefix(s.Config, home+string(filepath.Separator)); ok {
+				s.Config = filepath.Join("~", rest)
+			}
+		}
 	}
 	if srv, ok := a.deskServer(); ok {
-		what := "serves this desk and syncs it"
-		if len(c.Sync.Peers) > 0 && len(a.syncTargets(c)) == 0 {
-			what = "serves this desk and answers the others' syncs"
+		s.Server = &srv
+	}
+	s.Seq, _ = st.MaxSeq()
+	roles := map[string]string{}
+	for h := range c.Sync.Peers {
+		roles[h] = "client" // on the hub; the targets below say otherwise
+	}
+	for _, t := range targets {
+		switch {
+		case s.Mode == "peers":
+			roles[t.Host] = "peer"
+		case t.Fallback:
+			roles[t.Host] = "fallback"
+		default:
+			roles[t.Host] = "hub"
 		}
-		fmt.Fprintf(a.Stdout, "A desk server here (pid %d, %s) %s.\n", srv.PID, srv.Listen, what)
-	} else if len(a.syncTargets(c)) > 0 {
-		fmt.Fprintln(a.Stdout, "No desk server runs here, so nothing syncs this desk until one does "+
-			"(agent-desk host), or until agent-desk sync now.")
 	}
 	sec, _ := a.loadSyncSecrets()
 	known := map[string]store.Peer{}
@@ -973,29 +1034,90 @@ func (a *App) syncStatus() error {
 			continue
 		}
 		p := known[h]
-		line := "  " + h
-		if u := c.Sync.Peers[h]; u != "" {
-			line += " (" + u + ")"
+		ps := syncPeerState{Host: h, URL: c.Sync.Peers[h], Role: roles[h], LastOK: p.OK,
+			Error: p.Error, FailingSince: p.Failing, Pushed: p.Pushed, Pulled: p.Pulled}
+		_, ps.Trusted = sec.Trusted[h]
+		switch {
+		case p.Error != "":
+			ps.State = "failing"
+		case p.OK == "":
+			ps.State = "never"
+		default:
+			ps.State = "idle"
+			if t, err := time.Parse(time.RFC3339, p.OK); err == nil && now.Sub(t) < syncLiveFor {
+				ps.State = "live"
+			}
+		}
+		s.Peers = append(s.Peers, ps)
+	}
+	return s, nil
+}
+
+// syncStatus prints the mode, each peer and how syncing with it goes.
+func (a *App) syncStatus() error {
+	s, err := a.syncState()
+	if err != nil {
+		return err
+	}
+	switch s.Mode {
+	case "off":
+		fmt.Fprintln(a.Stdout, "Sync is off: no [sync.peers] in the config.")
+	case "hub":
+		role := "syncs with the hub, and with the other peers while the hub is away"
+		if s.Host == s.Hub {
+			role = "is the hub: the others sync with it"
+		}
+		fmt.Fprintf(a.Stdout, "Mode: hub (%s); this machine (%s) %s.\n", s.Hub, s.Host, role)
+	default:
+		fmt.Fprintf(a.Stdout, "Mode: peers; this machine (%s) syncs with every other.\n", s.Host)
+	}
+	if srv := s.Server; srv != nil {
+		what := "serves this desk and syncs it"
+		if s.Mode != "off" && !s.Syncs {
+			what = "serves this desk and answers the others' syncs"
+		}
+		fmt.Fprintf(a.Stdout, "A desk server here (pid %d, %s) %s.\n", srv.PID, srv.Listen, what)
+	} else if s.Syncs {
+		fmt.Fprintln(a.Stdout, "No desk server runs here, so nothing syncs this desk until one does "+
+			"(agent-desk host), or until agent-desk sync now.")
+	}
+	for _, p := range s.Peers {
+		line := "  " + p.Host
+		if p.URL != "" {
+			line += " (" + p.URL + ")"
 		} else {
 			line += " (not in [sync.peers])"
 		}
-		switch {
-		case p.Error != "":
-			line += ": failing since " + a.syncWhen(p.Failing) + ": " + p.Error
-			if p.OK != "" {
-				line += "; last worked " + a.syncWhen(p.OK)
+		switch p.State {
+		case "failing":
+			line += ": failing since " + a.syncWhen(p.FailingSince) + ": " + p.Error
+			if p.LastOK != "" {
+				line += "; last worked " + a.syncWhen(p.LastOK)
 			}
-		case p.OK != "":
-			line += ": last exchange " + a.syncWhen(p.OK)
-		default:
+		case "never":
 			line += ": never synced"
+		default:
+			line += ": last exchange " + a.syncWhen(p.LastOK)
 		}
-		if _, ok := sec.Trusted[h]; !ok {
-			line += "; its requests are refused here until `agent-desk sync trust " + h + "`"
+		if !p.Trusted {
+			line += "; its requests are refused here until `agent-desk sync trust " + p.Host + "`"
 		}
 		fmt.Fprintln(a.Stdout, line)
 	}
 	return nil
+}
+
+// apiSyncState: GET /api/sync, how this desk syncs (syncState), for the
+// dashboard's Sync page.
+func (s *server) apiSyncState(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	state, err := s.a.syncState()
+	s.mu.Unlock()
+	if err != nil {
+		jsonError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, state)
 }
 
 func (a *App) syncWhen(ts string) string {

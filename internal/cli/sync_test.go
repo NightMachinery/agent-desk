@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -314,4 +315,91 @@ func TestSyncServerLoop(t *testing.T) {
 	hb.ok(h.as(sessB), "", "join", "far/coord")
 	hb.ok(h.as(sessB), "body", "tell", "--title", "From host-b")
 	waitFor("host-b's notice on the hub", func() bool { return has(h, "From host-b") })
+}
+
+// GET /api/sync: what `sync status` says, as JSON, from the same function,
+// and no token in it.
+func TestSyncStateAPI(t *testing.T) {
+	h := newHarness(t)
+	hb := *h
+	hb.desk, hb.host = filepath.Join(t.TempDir(), "desk-b"), "host-b"
+	hd := http.Handler(nil)
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hd.ServeHTTP(w, r) }))
+	defer ts.Close()
+
+	// Off: no peers, and the page says so.
+	_, hd = testServer(t, h)
+	var off syncState
+	code, body, _ := do(t, hd, "GET", "/api/sync", "", nil)
+	must(t, json.Unmarshal([]byte(body), &off))
+	if code != http.StatusOK || off.Mode != "off" || off.Host != "host-a" || off.Peers == nil || len(off.Peers) != 0 || off.Server != nil {
+		t.Fatalf("sync off: %d %s", code, body)
+	}
+	if !strings.HasPrefix(off.Config, filepath.Join("~", ".config")) {
+		t.Errorf("config path %q: want it under ~", off.Config)
+	}
+
+	writeSyncConfig(t, h, "[sync]\nhub = \"host-a\"\n[sync.peers]\nhost-a = \""+ts.URL+"/\"\nhost-b = \"http://127.0.0.1:9/\"\n"+
+		"host-c = \"http://127.0.0.1:9/\"\n")
+	_, hd = testServer(t, h)
+	tok := hb.ok(nil, "", "sync", "token")
+	h.ok(nil, tok, "sync", "trust", "host-b")
+	hb.ok(h.as(sessB), "", "join", "far/coord")
+	hb.ok(nil, "", "sync", "now", "host-a")
+
+	get := func(hd http.Handler) syncState {
+		t.Helper()
+		code, body, _ := do(t, hd, "GET", "/api/sync", "", nil)
+		if code != http.StatusOK || strings.Contains(body, tok) || strings.Contains(body, tokenHash(tok)) {
+			t.Fatalf("GET /api/sync: %d %s", code, body)
+		}
+		var s syncState
+		must(t, json.Unmarshal([]byte(body), &s))
+		return s
+	}
+	peer := func(s syncState, host string) syncPeerState {
+		t.Helper()
+		for _, p := range s.Peers {
+			if p.Host == host {
+				return p
+			}
+		}
+		t.Fatalf("no peer %s in %+v", host, s.Peers)
+		return syncPeerState{}
+	}
+
+	// The hub: it only answers; host-b came to it a moment ago, host-c never.
+	hub := get(hd)
+	if hub.Mode != "hub" || hub.Hub != "host-a" || hub.Syncs || hub.Seq == 0 {
+		t.Fatalf("on the hub: %+v", hub)
+	}
+	if b := peer(hub, "host-b"); b.Role != "client" || !b.Trusted || b.State != "live" || b.LastOK == "" || b.URL != "http://127.0.0.1:9/" {
+		t.Errorf("host-b on the hub: %+v", b)
+	}
+	if c := peer(hub, "host-c"); c.Role != "client" || c.Trusted || c.State != "never" {
+		t.Errorf("host-c on the hub: %+v", c)
+	}
+
+	// host-b: the hub is its peer, with cursors; host-c a fallback that fails.
+	hb.run(nil, "", "sync", "now", "host-c")
+	_, hdB := testServer(t, &hb)
+	b := get(hdB)
+	if b.Mode != "hub" || b.Host != "host-b" || !b.Syncs {
+		t.Fatalf("on host-b: %+v", b)
+	}
+	if a := peer(b, "host-a"); a.Role != "hub" || a.URL != ts.URL+"/" || a.State != "live" || a.Pushed == 0 || a.Pulled == 0 {
+		t.Errorf("the hub on host-b: %+v", a)
+	}
+	if c := peer(b, "host-c"); c.Role != "fallback" || c.State != "failing" || c.Error == "" || c.FailingSince == "" {
+		t.Errorf("host-c on host-b: %+v", c)
+	}
+
+	// The command prints the same state.
+	out := hb.ok(nil, "", "sync")
+	for _, want := range []string{"Mode: hub (host-a); this machine (host-b) syncs with the hub",
+		"host-a (" + ts.URL + "/): last exchange", "host-c (http://127.0.0.1:9/): failing since"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("sync status lacks %q:\n%s", want, out)
+		}
+	}
 }
