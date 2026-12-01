@@ -32,7 +32,9 @@
   import { failed } from '../lib/errors.svelte.js';
 
 
-  let { view, error, onmenu, onchange } = $props();
+  // stale: view is still the answer for another route (App.svelte); the
+  // list says it is loading rather than passing that off as this route's.
+  let { view, error, stale = false, onmenu, onchange } = $props();
 
   // The server lists oldest first. Recent first (the default) puts each
   // group's newest item on top, and the groups of the project with the newest
@@ -260,7 +262,10 @@
   {/if}
 </header>
 
-<div class="body" class:selecting={selecting()}>
+<div class="body" class:selecting={selecting()} class:stale aria-busy={stale}>
+  {#if stale && !error}
+    <div class="loading-note" role="status">Loading {route.path || 'Everything'}…</div>
+  {/if}
   {#if error}
     <div class="empty error">Cannot reach the desk: {error}</div>
   {:else if !view}
@@ -535,8 +540,9 @@
     top: 0;
     z-index: 5;
     background: color-mix(in srgb, var(--bg) 88%, transparent);
+    /* One declaration: the build prefixes it; with both, it kept only the
+       -webkit- one, which Chrome ignores, and rows showed through. */
     backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--line);
     padding: max(10px, env(safe-area-inset-top)) 18px 10px;
   }
@@ -947,6 +953,37 @@
   }
   .skeleton.short {
     width: 70%;
+  }
+  /* Another route's rows while this one loads: dimmed and inert after a
+     quarter second (a fast answer never flickers), and no empty-state text,
+     which would describe the old route. Back at once when the answer lands. */
+  .body > :not(.loading-note) {
+    transition: opacity 0.1s;
+  }
+  .body.stale > :not(.loading-note) {
+    opacity: 0.4;
+    pointer-events: none;
+    transition: opacity 0.15s 0.25s;
+  }
+  .body.stale :global(.empty) {
+    visibility: hidden;
+  }
+  .loading-note {
+    margin: 10px 0 4px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    color: var(--muted);
+    font-size: 13px;
+    background: linear-gradient(90deg, var(--sunken), var(--line), var(--sunken));
+    background-size: 200% 100%;
+    animation:
+      loading-in 0.15s ease-out 0.25s both,
+      shimmer 1.2s linear infinite;
+  }
+  @keyframes loading-in {
+    from {
+      opacity: 0;
+    }
   }
   @keyframes shimmer {
     to {

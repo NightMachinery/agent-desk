@@ -28,6 +28,8 @@
   import { setsUi } from './lib/sets.svelte.js';
   import { layout, screen, shows, columns, setHidden, setSide, setListWidth, saveLayout, HIDE_AT, SIDE_DEFAULT, SPLIT_DEFAULT } from './lib/layout.svelte.js';
   import { selecting } from './lib/select.svelte.js';
+  import { loader } from './lib/loader.js';
+  import { titleOf } from './lib/format.js';
   import { tip } from './lib/shortcuts.js';
 
   let showRecordings = $state(false);
@@ -41,57 +43,98 @@
   let itemError = $state('');
   let live = $state('connecting');
   let drawer = $state(false);
-  let seq = 0;
-  let itemSeq = 0;
 
-  async function loadView() {
-    const my = ++seq;
-    const params = { path: route.path, session: route.session, host: route.host, all: route.all ? '1' : '', show: route.hour ? 'hour' : '', q: route.q, deliverables: ui.deliverablesShow };
+  // The list and the open item load through loader.js: an answer for what
+  // is on screen is always shown (a refresh asked meanwhile becomes one
+  // follow-up), and leaving a route or an item aborts its request. viewKey
+  // and itemKey say what the shown answers belong to; while they differ
+  // from the route, the panes say they are loading instead of passing old
+  // content off as the new.
+  const viewParams = () => ({ path: route.path, session: route.session, host: route.host, all: route.all ? '1' : '', show: route.hour ? 'hour' : '', q: route.q, deliverables: ui.deliverablesShow });
+  const keyOf = (p) => JSON.stringify([p.path, p.session, p.host, p.all, p.show, p.q, p.deliverables]);
+  const routeKey = $derived(keyOf(viewParams()));
+  let viewKey = $state('');
+  const viewStale = $derived(!!view && viewKey !== routeKey);
+  // Only the sidebar needs the unfiltered view; a filtered route asks for it
+  // on its own, so switching routes never waits for it.
+  const filtered = (p) => !!(p.path || p.session || p.all || p.q || p.linger);
+  const views = loader({
+    fetch: (/** @type {any} */ a, signal) => get('view', a.params, signal),
+    done: (key, v, a) => {
+      // A row held after this was asked for may be read already and left
+      // out: ask again rather than drop it from the list for a moment.
+      if (untrack(lingerIds).some((id) => !a.asked.includes(id))) return false;
+      shown('view', a.t);
+      view = v;
+      viewKey = key;
+      if (!filtered(a.params)) {
+        globalView = v;
+        globalHost = a.params.host;
+      }
+      desk.host = v.host;
+      error = '';
+    },
+    fail: (key, e) => {
+      if (e?.name !== 'AbortError') error = e.message;
+    },
+  });
+  let globalHost = '';
+  const globals = loader({
+    fetch: (/** @type {any} */ a, signal) => get('view', { host: a.host }, signal),
+    done: (_, g, a) => {
+      globalView = g;
+      globalHost = a.host;
+    },
+  });
+
+  /** global: also refresh the sidebar's view (a refresh does; a route
+   * change only when the host changed or none is loaded). */
+  function loadView(global = true) {
+    const params = { ...viewParams(), linger: '' };
     // Rows just read stay listed for a while; reading the list of them must
     // not make every hold refetch the view.
     const asked = untrack(lingerIds);
     params.linger = asked.join(',');
-    const t = ticket();
-    try {
-      const scoped = get('view', params);
-      const filtered = params.path || params.session || params.all || params.q || params.linger;
-      const global = filtered ? get('view', { host: params.host }) : scoped;
-      const [v, g] = await Promise.all([scoped, global]);
-      if (my !== seq) return;
-      // A row held after this was asked for may be read already and left
-      // out: ask again rather than drop it from the list for a moment.
-      if (untrack(lingerIds).some((id) => !asked.includes(id))) return void loadView();
-      shown('view', t);
-      view = v;
-      globalView = g;
-      desk.host = v.host;
-      error = '';
-    } catch (e) {
-      if (my === seq) error = e.message;
-    }
+    views.ask(keyOf(params), { params, asked, t: ticket() });
+    if (filtered(params) && (global || !globalView || globalHost !== params.host)) globals.ask(params.host, { host: params.host });
   }
 
-  async function loadItem() {
-    const id = route.item;
-    const my = ++itemSeq;
-    if (!id) {
+  let itemKey = $state('');
+  const itemStale = $derived(!!route.item && itemKey !== route.item);
+  const items = loader({
+    fetch: (/** @type {any} */ a, signal) => get('item', { id: a.id }, signal),
+    done: (id, it, a) => {
+      shown('item', a.t);
+      item = it;
+      itemKey = id;
+      itemError = '';
+    },
+    fail: (id, e) => {
+      if (e?.name === 'AbortError') return;
       item = null;
+      itemKey = id;
+      itemError = e.message;
+    },
+  });
+  function loadItem() {
+    const id = route.item;
+    if (!id) {
+      items.cancel();
+      item = null;
+      itemKey = '';
       return;
     }
-    const t = ticket();
-    try {
-      const it = await get('item', { id });
-      if (my !== itemSeq) return;
-      shown('item', t);
-      item = it;
-      itemError = '';
-    } catch (e) {
-      if (my === itemSeq) {
-        item = null;
-        itemError = e.message;
-      }
-    }
+    items.ask(id, { id, t: ticket() });
   }
+  // The clicked row's title, for the item pane while the item loads.
+  function rowTitle(v, id) {
+    for (const pool of Object.values(v?.view ?? {})) {
+      const hit = Array.isArray(pool) && pool.find((x) => x?.display_id === id);
+      if (hit) return titleOf(hit);
+    }
+    return '';
+  }
+  const itemLoading = $derived(itemStale ? { id: route.item, title: rowTitle(view, route.item) } : null);
 
   function refresh() {
     loadView();
@@ -100,7 +143,7 @@
 
   $effect(() => {
     route.path, route.session, route.host, route.all, route.hour, route.q, ui.deliverablesShow;
-    loadView();
+    untrack(() => loadView(false));
   });
   let prefetchScheduled = false;
   $effect(() => {
@@ -196,7 +239,8 @@
   });
 
   ctx.refresh = refresh;
-  ctx.item = () => shownItem;
+  // Keys act on the item shown, never on the one being left.
+  ctx.item = () => (itemStale ? null : shownItem);
   ctx.view = () => view;
   ctx.runs = () => globalView?.view?.runs ?? [];
   // Pane focus shows once the keyboard has driven the page.
@@ -299,7 +343,7 @@
     <button class="rail rail-list" data-cmd="toggle-list" aria-label="Show the list" title={tip('Show the list', 'toggle-list')} onclick={() => setHidden('list', false)}><span>List</span></button>
   {/if}
   <main class="list" class:gone={!shows('list')} data-pane="list" class:focused={focused === 'list'}>
-    <ListPane {view} {error} onmenu={() => (drawer = true)} onchange={refresh} />
+    <ListPane {view} {error} stale={viewStale} onmenu={() => (drawer = true)} onchange={refresh} />
   </main>
   {#if !layout.hidden.list}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -310,7 +354,7 @@
 
   <aside class="detail" class:gone={!shows('detail')} data-pane="detail" class:focused={focused === 'detail'}>
     {#if route.item}
-      <LazyPanel view={import('./components/Detail.svelte')} item={shownItem} error={itemError} onchange={refresh} />
+      <LazyPanel view={import('./components/Detail.svelte')} item={itemStale ? null : shownItem} loading={itemLoading} error={itemStale ? '' : itemError} onchange={refresh} />
     {:else if route.settings}
       <section class="settings-page">
         <div class="settings-bar">

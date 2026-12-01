@@ -210,3 +210,33 @@ For a click after three seconds of reading, use the same command with
 the URL `http://127.0.0.1:7801/?fixtureDwellMs=3000`. The probe reports
 `htmlToListMs`, `clickToThreadMs` and the panel scripts downloaded before
 the click in `panelsBeforeClick`.
+
+## A busy desk on a loaded machine, December 2026
+
+@Opus5.5 [2026-12-01 Tue]
+
+The live desk on mb2 (about 10 MB, load average 65 to 150 on 8 cores,
+many agents writing) measured over its unix socket: an item answered in 15
+to 30 ms, the Everything view in 0.5 to 0.9 s at 688 KB, a one-role view in
+0.13 to 0.22 s at 13 KB. The tailnet proxy compresses JSON already (the
+Everything view crosses as 147 KB).
+
+What made the dashboard feel stuck was the client, not those times:
+
+- Every refresh threw away the answer still on its way. The desk changed
+  about once a second, faster than a round trip, so no answer was ever
+  shown: a new route kept the old list and a clicked item kept the last
+  one for many seconds. `lib/loader.js` now shows every answer for what
+  is on screen; a refresh asked meanwhile becomes one follow-up, and
+  leaving a route or item aborts its request.
+- A route switch waited for the unfiltered view too, which only the
+  sidebar uses. It loads on its own now and is not refetched by a route
+  change.
+- Old content was shown as current. The list dims and says "Loading
+  <path>…" while it still holds another route's rows (after 250 ms, so a
+  fast answer does not flicker), and hides its "nothing here" texts; the
+  item pane shows the clicked row's id and title with "Loading…".
+
+On a copy of the live desk behind a 1.5 s, 400 kbps link, a role switch
+showed the loading note at once and the role's rows when they arrived, and
+a second item showed its title and "Loading…" until its answer replaced it.

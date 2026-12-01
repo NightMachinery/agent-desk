@@ -34,7 +34,9 @@
   import { off } from '../lib/why.js';
   import { failed } from '../lib/errors.svelte.js';
 
-  let { item, error, onchange } = $props();
+  // loading: {id, title} of the item being opened while item is null, so
+  // the pane names what it is loading rather than showing the last one.
+  let { item, error, loading = null, onchange } = $props();
 
   const it = $derived(item?.item);
   const e = $derived(it?.event);
@@ -444,7 +446,16 @@
     <div class="empty">{error}</div>
   </div>
 {:else if !item}
-  <div class="pad"><div class="skeleton"></div></div>
+  <div class="pad" aria-busy="true">
+    {#if loading}
+      <div class="loading-head" role="status">
+        <span class="faint mono">{loading.id}</span>
+        {#if loading.title}<h1>{loading.title}</h1>{/if}
+        <span class="faint">Loading…</span>
+      </div>
+    {/if}
+    <div class="skeleton"></div>
+  </div>
 {:else}
   <article class="pad" style:--stepper-h={stepperH + 'px'}>
     <div class="toolbar">
@@ -852,8 +863,7 @@
     gap: 8px;
     padding: 10px 0 max(10px, env(safe-area-inset-bottom));
     background: color-mix(in srgb, var(--panel) 92%, transparent);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px); /* the build adds the prefix */
     border-top: 1px solid var(--line);
     z-index: 3;
   }
@@ -1000,6 +1010,12 @@
     display: flex;
     gap: 8px;
     margin: 26px 0 28px;
+  }
+  .loading-head {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 8px;
   }
   .skeleton {
     height: 160px;

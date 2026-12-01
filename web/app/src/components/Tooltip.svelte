@@ -300,8 +300,7 @@
     border-radius: 10px;
     border: 1px solid var(--line-strong);
     background: color-mix(in srgb, var(--panel) 94%, transparent);
-    backdrop-filter: blur(10px) saturate(1.4);
-    -webkit-backdrop-filter: blur(10px) saturate(1.4);
+    backdrop-filter: blur(10px) saturate(1.4); /* the build adds the prefix */
     box-shadow:
       0 1px 2px #0000000f,
       0 8px 28px #0000001f;
