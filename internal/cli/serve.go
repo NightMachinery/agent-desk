@@ -25,6 +25,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -86,10 +87,20 @@ type server struct {
 	provAt         time.Time
 	provRefreshing bool
 	// The cached desk contains only store-derived state. Each request gets
-	// its own time and live statuses.
-	readMu    sync.Mutex
-	readDesk  *desk.Desk
-	readStamp string
+	// its own time and live statuses. readMu guards these fields only;
+	// loadMu lets one desk load run at a time, so a load in the background
+	// never holds up a request that can use the cached desk.
+	readMu     sync.Mutex
+	readDesk   *desk.Desk
+	readStamp  string
+	readWrites int64 // writes, as counted before readDesk was loaded
+	reloading  bool  // a background load is on its way
+	loadMu     sync.Mutex
+	writes     atomic.Int64 // the dashboard's own writes (action), so far
+	// lag lets a GET show the last loaded desk while a newer one loads in
+	// the background (snapshot). serve turns it on; it is off in tests that
+	// read straight after writing to the store.
+	lag       bool
 	poll      time.Duration // how often the live stream looks for new events
 	org       orgState      // the org files' renders (orgfiles.go)
 	taskRetry time.Time     // after a failed send, when to tell task changes again (taskchanges.go)
@@ -376,6 +387,7 @@ func (s *server) action(f writeFunc) http.HandlerFunc {
 		}
 		app, out, errb := s.userApp()
 		res, err := f(app, body)
+		s.writes.Add(1) // the next read waits for a desk with this write (snapshot)
 		if err != nil {
 			code := http.StatusUnprocessableEntity
 			var u usageError
@@ -636,31 +648,90 @@ func jsonError(w http.ResponseWriter, code int, msg string) {
 	json.NewEncoder(w).Encode(map[string]string{"error": msg})
 }
 
-// storedDesk returns the immutable event data for the current store stamp.
+// storedDesk returns the immutable event data for the current store stamp,
+// loading it if the cached desk is older.
 func (s *server) storedDesk() (*desk.Desk, string, error) {
-	s.readMu.Lock()
-	defer s.readMu.Unlock()
 	stamp, stampErr := s.stamp()
-	if stampErr == nil && s.readDesk != nil && s.readStamp == stamp {
-		return s.readDesk, stamp, nil
+	if d := s.cached(stamp, stampErr); d != nil {
+		return d, stamp, nil
 	}
-
-	// Sample the stamp before reading. If a writer commits during Load,
-	// the next request sees a new stamp and reloads.
+	s.loadMu.Lock()
+	defer s.loadMu.Unlock()
+	// A load that finished while this one waited may already be current.
+	stamp, stampErr = s.stamp()
+	if d := s.cached(stamp, stampErr); d != nil {
+		return d, stamp, nil
+	}
+	// Sample the stamp and the write count before reading. If a writer
+	// commits during Load, the next request sees a new stamp and reloads.
+	writes := s.writes.Load()
 	d, err := desk.Load(s.a.st, s.a.Host, time.Time{})
 	if stampErr != nil {
 		return d, "", err
 	}
 	if err == nil {
-		s.readDesk, s.readStamp = d, stamp
+		s.readMu.Lock()
+		s.readDesk, s.readStamp, s.readWrites = d, stamp, writes
+		s.readMu.Unlock()
 	}
 	return d, stamp, err
+}
+
+// cached is the cached desk if it was loaded at stamp, else nil.
+func (s *server) cached(stamp string, stampErr error) *desk.Desk {
+	if stampErr != nil {
+		return nil
+	}
+	s.readMu.Lock()
+	defer s.readMu.Unlock()
+	if s.readDesk != nil && s.readStamp == stamp {
+		return s.readDesk
+	}
+	return nil
+}
+
+// snapshot is the desk a GET shows, with its stamp. Under lag, while the
+// store has moved on, it is the last loaded desk at once, and a newer one
+// loads in the background: a busy desk changes every few seconds, and a
+// load takes about half a second, which every switch of view would wait
+// for. The live stream announces the newer desk once it is loaded
+// (pageStamp), and the page reads again. After the dashboard's own write
+// it waits for the newer desk, so what the user just did always shows.
+func (s *server) snapshot() (*desk.Desk, string, error) {
+	if !s.lag {
+		return s.storedDesk()
+	}
+	stamp, err := s.stamp()
+	s.readMu.Lock()
+	d, at, own := s.readDesk, s.readStamp, s.readWrites != s.writes.Load()
+	if err != nil || d == nil || at == stamp || own {
+		s.readMu.Unlock()
+		return s.storedDesk()
+	}
+	s.reloadLocked()
+	s.readMu.Unlock()
+	return d, at, nil
+}
+
+// reloadLocked starts loading the desk in the background, unless a load
+// is already on its way. readMu is held.
+func (s *server) reloadLocked() {
+	if s.reloading {
+		return
+	}
+	s.reloading = true
+	go func() {
+		s.storedDesk()
+		s.readMu.Lock()
+		s.reloading = false
+		s.readMu.Unlock()
+	}()
 }
 
 // load reads the desk for a GET, with time and live status for this
 // request. Its stamp is the page's (pageStamp).
 func (s *server) load(w http.ResponseWriter) (*desk.Desk, string) {
-	stored, stamp, err := s.storedDesk()
+	stored, stamp, err := s.snapshot()
 	if err != nil {
 		jsonError(w, http.StatusInternalServerError, err.Error())
 		return nil, ""
@@ -683,6 +754,16 @@ func (s *server) pageStamp() (string, error) {
 	stamp, err := s.stamp()
 	if err != nil {
 		return "", err
+	}
+	// Under lag, a newer store is announced once its desk is loaded, so the
+	// page's next read gets it rather than the older desk (snapshot).
+	if s.lag {
+		s.readMu.Lock()
+		if s.readDesk != nil && s.readStamp != stamp {
+			s.reloadLocked()
+			stamp = s.readStamp
+		}
+		s.readMu.Unlock()
 	}
 	_, archived := s.a.paseoLiveStamp()
 	return stamp + "." + archived + "." + s.viewsStamp(), nil
@@ -1626,6 +1707,7 @@ func (a *App) cmdServe(args []string) error {
 	if err != nil {
 		return err
 	}
+	s.lag = true
 	// The user's keys file, made where missing so there is one to edit. A
 	// failure here only costs the template.
 	if p, err := a.ensureKeysFile(); err != nil {

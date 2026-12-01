@@ -240,3 +240,30 @@ What made the dashboard feel stuck was the client, not those times:
 On a copy of the live desk behind a 1.5 s, 400 kbps link, a role switch
 showed the loading note at once and the role's rows when they arrived, and
 a second item showed its title and "Loading…" until its answer replaced it.
+
+The server's own share: on a copy of the live desk at load 130 to 170,
+loading the whole desk took 526 ms and 54 MB per load (mostly SQLite page
+reads and decoding each event's JSON metadata), the Everything view 160 ms
+on a loaded desk, and an item 13 ms (`BenchmarkDeskLoad`,
+`BenchmarkDashboard`, with `AGENT_DESK_BENCH_FIXTURE` set to an export of
+the live desk). Every write anywhere made the cached desk stale, so most
+requests on a busy desk paid the full load first.
+
+So the server now shows the last loaded desk while a newer one loads
+(`snapshot` in `serve.go`, on under `serve` only). A GET made while the
+store has moved on gets the previous desk at once, and one background load
+replaces it. The live stream announces a change only once that load has
+landed (`pageStamp` reports the loaded desk's stamp), so the page's next
+read gets the newer desk. Two cases still wait for the fresh desk: any
+read after the dashboard's own write, so what the user just did always
+shows, and every write handler, which must check against the current desk.
+
+A scratch copy of the live desk, with a slot written every 2 s (about 25
+desk versions a minute) and the view fetched for a rotating set of paths
+every 0.4 s for 60 s:
+
+- At load about 25: before, p50 0.120 s, p90 0.388 s, max 0.512 s; after,
+  p50 0.090 s, p90 0.162 s, max 0.266 s.
+- Repeated with the order swapped while the load rose past 100: before,
+  p50 0.218 s, p90 0.914 s, max 2.9 s; after, p50 0.145 s, p90 0.310 s,
+  max 1.6 s.
