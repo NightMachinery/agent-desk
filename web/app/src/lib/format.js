@@ -260,3 +260,14 @@ export function previewLine(text) {
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .trim();
 }
+
+/** How long before now (ms) ts was, to the second while under a minute:
+ * "12 s", "4 min", "3 h", "2 d"; '' for no time. The Sync page's ages. */
+export function ageText(ts, now) {
+  const t = Date.parse(ts);
+  if (!ts || Number.isNaN(t)) return '';
+  const s = Math.max(0, Math.floor((now - t) / 1000));
+  const m = Math.floor(s / 60);
+  const h = Math.floor(m / 60);
+  return s < 60 ? `${s} s` : m < 60 ? `${m} min` : h < 48 ? `${h} h` : `${Math.floor(h / 24)} d`;
+}

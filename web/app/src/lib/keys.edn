@@ -66,6 +66,7 @@
   "g V"     :verbatim-all
   "g c"     :tasks
   "g C"     :tasks-all
+  "g m"     :sync
   "g a"     :recordings
   "g r"     :refresh
   "g R"     :reload-page
@@ -138,6 +139,7 @@
   "SPC o V" :verbatim-all
   "SPC o t" :tasks
   "SPC o T" :tasks-all
+  "SPC o m" :sync
   "SPC o r" :recordings
   "SPC o o" :section-order
   "SPC o n" :nav-order

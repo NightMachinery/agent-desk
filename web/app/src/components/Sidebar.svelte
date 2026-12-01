@@ -18,11 +18,16 @@
 </script>
 
 <nav>
-  <a class="brand" href={href({ path: '', item: '', session: '', q: '' })}>
-    <img src="./favicon.svg" alt="" width="22" height="22" />
-    <span>agent-desk</span>
-    {#if view}<span class="host faint">{view.host}</span>{/if}
-  </a>
+  <div class="brand">
+    <a class="home" href={href({ path: '', item: '', session: '', q: '' })}>
+      <img src="./favicon.svg" alt="" width="22" height="22" />
+      <span>agent-desk</span>
+    </a>
+    {#if view}
+      <a class="host" class:on={route.sync} data-cmd="sync" href={href({ item: '', sync: true })} aria-label={`${view.host}: sync status`}
+        title={`This machine, ${view.host}: how its desk syncs with your other machines`}>{view.host}</a>
+    {/if}
+  </div>
 
   <a class="scope" class:on={!route.path && !route.session} href={href({ path: '', item: '', session: '' })}>
     <span class="name">Everything</span>
@@ -107,8 +112,14 @@
   .brand {
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: 8px;
     padding: 4px 8px 16px;
+  }
+  .home {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
     font-weight: 700;
     font-size: 15px;
     letter-spacing: -0.01em;
@@ -116,10 +127,23 @@
   .brand img {
     border-radius: 6px;
   }
+  /* This machine's name opens the Sync page. */
   .host {
-    margin-left: auto;
+    margin: -3px -6px -3px auto;
+    padding: 3px 6px;
+    border-radius: 6px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--faint);
     font-weight: 500;
     font-size: 12px;
+  }
+  .host:hover,
+  .host.on {
+    background: var(--sunken);
+    color: var(--text);
   }
   .label {
     margin: 18px 8px 6px;

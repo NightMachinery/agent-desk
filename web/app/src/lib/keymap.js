@@ -352,7 +352,7 @@ function escape() {
   else if (route.item) {
     go({ item: '' });
     keys.pane = layout.hidden.list && !layout.full ? 'detail' : 'list';
-  } else if (pageOpen()) go({ settings: false, verbatim: false, tasks: false });
+  } else if (pageOpen()) go({ settings: false, verbatim: false, tasks: false, sync: false });
   else if (route.q) go({ q: '' }, { replace: true });
   else /** @type {HTMLElement} */ (document.activeElement)?.blur?.();
 }
@@ -368,6 +368,8 @@ const verbatimHere = () => go({ item: '', verbatim: true });
 const verbatimAll = () => go({ path: '', item: '', session: '', verbatim: true });
 const tasksHere = () => go({ item: '', tasks: true });
 const tasksAll = () => go({ path: '', item: '', session: '', tasks: true });
+/** The Sync page: one for the desk, so it keeps the place shown for Back. */
+const syncPage = () => go({ item: '', sync: true });
 /** Opens the Tasks page (here) with its New task form. */
 function taskAdd() {
   if (!route.tasks) go({ item: '', tasks: true });
@@ -531,6 +533,7 @@ C('verbatim-all', 'Verbatim log: your messages to agents, everywhere', verbatimA
 C('tasks', 'Tasks: the checklist here (tasks, bugs, ideas)', tasksHere);
 C('tasks-all', 'Tasks: every project', tasksAll);
 C('task-add', 'File a new task, bug or idea', taskAdd);
+C('sync', 'Sync: how this desk syncs with your other machines (mode, peers, last exchange)', syncPage);
 C('verbatim-more', 'Verbatim log: show older messages', () => click('verbatim-more'), tagged('verbatim-more', 'the Verbatim log with older messages'));
 C('recordings', 'Recordings (voice messages)', recordings);
 C('refresh', 'Refresh', () => (ctx.refresh(), say('Refreshed')));

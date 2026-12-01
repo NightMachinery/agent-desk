@@ -165,7 +165,9 @@ entry reuses the letter of its short key (`p` pins, so `SPC b p` pins).
   recordings, `o` the order of the list's sections (in Settings, with the
   first handle focused; `↑` / `↓` on a handle move its section), `n` the
   auto-navigation order (the same, for its kinds), `a` reminders to agents
-  and the prompt templates (in Settings), `f` edit focus sets.
+  and the prompt templates (in Settings), `f` edit focus sets, `m` the Sync
+  page (how this desk syncs with your other machines; clicking this
+  machine's name at the top of the sidebar opens it too).
 - `SPC q`: the session: `r` reload the page (also `g R`), `s` take the screen
   back from an agent holding the lock.
 - `SPC s s` search, `SPC s c` clear the search; `/` searches too.
@@ -189,8 +191,8 @@ entry reuses the letter of its short key (`p` pins, so `SPC b p` pins).
 
 `g` goes somewhere: `g c` / `g C` Tasks here or everywhere (on the page `/`
 searches; the list's Tasks section folds like the others), `g a` recordings,
-`g s` / `g S` settings, `g v` / `g V` the Verbatim log, `g h` the top, `g r`
-refresh, `g R` reload the page.
+`g s` / `g S` settings, `g v` / `g V` the Verbatim log, `g m` the Sync page
+(`m` for machines), `g h` the top, `g r` refresh, `g R` reload the page.
 
 ## The localleader, `,` (or `SPC m`)
 

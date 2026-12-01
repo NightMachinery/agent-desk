@@ -1686,6 +1686,14 @@ changing `[sync]`. What it does:
     agent-desk sync reset [<host>]  # send and read everything again next time
     agent-desk sync untrust <host>  # refuse that machine's requests from now on
 
+The dashboard's **Sync** page shows what `agent-desk sync` prints: the mode,
+this machine and its desk server, and for each peer its address, whether it
+is live, idle, failing (with the error) or never synced, its last exchange
+and whether this desk trusts it. It refreshes every few seconds while open.
+Click this machine's name at the top of the sidebar to open it, or press
+`g m` (`SPC o m`, or `sync` in `M-x`). It changes nothing: tokens and trust
+stay on the command line. With sync off, it says how to turn it on.
+
 Run `sync reset` after putting a desk back from an older snapshot. A desk
 rebuilt from nothing has a new id, which its peers notice on their own.
 

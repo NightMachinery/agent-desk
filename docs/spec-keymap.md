@@ -12,7 +12,8 @@ every button carries `data-cmd` or `data-keys="none"`, and `keyfile.test.js`
 fails on anything else. Additions since approval: `SPC b e` and `SPC d e` / `SPC d i`
 export the item, the node and its inbox; `, u` undefers a task; Settings
 `, E` exports as a zip; `, ` with nothing open that has its own keys says so
-and swallows the next key.
+and swallows the next key; `g m` and `SPC o m` open the Sync page (`m` for
+machines: `s`, the obvious letter, is Settings').
 
 The task: move every binding into an EDN file, let the user layer their own EDN
 file on top, agree the EDN format with the agent that evilified Purple (the
