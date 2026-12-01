@@ -55,12 +55,21 @@ func perfDesk(b *testing.B) (*App, string) {
 		if err != nil {
 			b.Fatal(err)
 		}
+		// The generated fixture names its long thread; an export of a real
+		// desk (agent-desk export) has none, so it uses its newest message.
+		last := ""
 		for _, e := range events {
 			if e.Title == "Review the long thread" {
 				return a, e.ID
 			}
+			if e.Kind == "tell" || e.Kind == "ask" {
+				last = e.ID
+			}
 		}
-		b.Fatal("fixture has no long thread")
+		if last == "" {
+			b.Fatal("fixture has no message to open")
+		}
+		return a, last
 	}
 	var events []store.Event
 	add := func(kind, path, ref string) string {
