@@ -3,7 +3,7 @@
   import PaneControls from './PaneControls.svelte';
   // What the keyboard layer draws: the mode line, the which-key popup, the
   // list of every binding, the M-x palette and the link hints.
-  import { keys, keymap, pane, continuations, activeBindings, matches, closePalette, paletteHistory, labelOf, description, describeCommand } from '../lib/keys.svelte.js';
+  import { keys, keymap, pane, token, continuations, activeBindings, matches, closePalette, paletteHistory, labelOf, description, describeCommand } from '../lib/keys.svelte.js';
   import { PANES, CONTEXTS } from '../lib/keyfile.js';
   import { route } from '../lib/route.svelte.js';
   import { position } from '../lib/nav.svelte.js';
@@ -42,19 +42,27 @@
   function pick(it) {
     if (it) closePalette(it);
   }
+  // The rows a page holds, for PgDn / PgUp.
+  const pageRows = () => Math.max(1, Math.floor((listEl?.clientHeight ?? 0) / (listEl?.querySelector('.pal-row')?.offsetHeight || 30)) - 1);
+  // Ivy's keys: C-n / C-p (C-j / C-k, the arrows, TAB / S-TAB) move,
+  // PgDn / PgUp a page, M-< / M-> to the first or last, RET picks, Esc, C-g
+  // or C-[ cancels.
   function onpalettekey(e) {
     const p = keys.palette;
     if (!p) return;
     // Option changes the character on a Mac (Option-p types π): read the key.
-    const alt = e.altKey && /^Key[A-Z]$/.test(e.code) ? 'M-' + e.code.slice(3).toLowerCase() : '';
-    const k = alt || (e.ctrlKey ? 'C-' : '') + e.key;
+    const alt = e.altKey ? token(e) : '';
+    const k = alt || (e.ctrlKey ? 'C-' : '') + (e.shiftKey && e.key === 'Tab' ? 'S-Tab' : e.key);
     const n = shown.length;
+    const to = (i) => (p.index = n ? Math.max(0, Math.min(n - 1, i)) : 0);
     if (k === 'M-p' || k === 'M-n') paletteHistory(k === 'M-p' ? 1 : -1);
+    else if (k === 'M-<' || k === 'M->') to(k === 'M-<' ? 0 : n - 1);
     else if (alt) return e.preventDefault(); // no stray symbols in the input
     else if (['C-n', 'C-j', 'ArrowDown', 'Tab'].includes(k)) p.index = n ? (p.index + 1) % n : 0;
-    else if (['C-p', 'C-k', 'ArrowUp'].includes(k) || (e.shiftKey && e.key === 'Tab')) p.index = n ? (p.index - 1 + n) % n : 0;
+    else if (['C-p', 'C-k', 'ArrowUp', 'S-Tab'].includes(k)) p.index = n ? (p.index - 1 + n) % n : 0;
+    else if (k === 'PageDown' || k === 'PageUp') to(p.index + (k === 'PageDown' ? 1 : -1) * pageRows());
     else if (k === 'Enter') pick(shown[p.index]);
-    else if (k === 'Escape' || k === 'C-g') close();
+    else if (k === 'Escape' || k === 'C-g' || k === 'C-[') close();
     else return;
     e.preventDefault();
     e.stopPropagation();
@@ -203,7 +211,7 @@
           oninput={() => keys.palette && ((keys.palette.index = 0), (keys.palette.at = -1))}
           onkeydown={onpalettekey}
           onblur={() => setTimeout(() => keys.palette && document.activeElement !== input && close(), 150)}
-          placeholder={keys.palette.history ? 'Type to narrow; M-p and M-n for what you typed before' : 'Type to narrow; words match in any order'}
+          placeholder={keys.palette.history ? 'Type to narrow; M-p and M-n for what you typed before' : keys.palette.match === 'exact' ? 'Exact words in any order; ^start end$ !not' : 'Type to narrow; words match in any order'}
           autocomplete="off"
           spellcheck="false"
         />

@@ -15,6 +15,7 @@
 
 import { route, pageOpen } from './route.svelte.js';
 import { rank, narrow as narrowItems, load as loadHistory, save as saveHistory, record, step } from './mx.js';
+import { exact as exactItems } from './exact.js';
 import { readKeyFile, buildKeymap, effective as effectiveOf, lookup, allBindings, primaryKey, KeymapError } from './keyfile.js';
 import { get } from './api.js';
 import BASE from './keys.edn?raw';
@@ -27,8 +28,10 @@ export const keys = $state({
   which: false, // the which-key popup
   help: /** @type {false | 'sheet' | 'all' | 'describe'} */ (false), // the cheatsheet, every binding, or the describe sheet
   // history: M-x's (ranked, and M-p/M-n step through what was typed); at,
-  // draft: where M-p/M-n stand; back: the field M-x was opened from.
-  palette: /** @type {null | {title: string, items: any[], query: string, index: number, history: boolean, at: number, draft: string, back: HTMLElement | null}} */ (null),
+  // draft: where M-p/M-n stand; back: the field M-x was opened from; match:
+  // how the query narrows (mx.js's orderless, or exact.js's fzf --exact);
+  // cancel: run when it closes without a pick.
+  palette: /** @type {null | {title: string, items: any[], query: string, index: number, history: boolean, at: number, draft: string, back: HTMLElement | null, match: 'orderless' | 'exact', cancel: (() => any) | null}} */ (null),
   capture: false, // describe-key: the next sequence is described, not run
   describe: /** @type {null | {keys?: string, cmd?: string}} */ (null), // what the describe sheet shows
   hints: /** @type {null | {typed: string, marks: {label: string, el: HTMLElement, x: number, y: number}[], act?: (el: HTMLElement) => any}} */ (null),
@@ -663,19 +666,24 @@ function hintKey(e, tok) {
 // --- the palette (M-x, jumps) ------------------------------------------------
 
 /** Opens the palette on items [{label, name?, detail?, key?, run}].
- * opts.history: M-x's ordering and input history (mx.js). The field typing
- * was in, if any, gets focus back when the palette is cancelled. */
+ * opts.history: M-x's ordering and input history (mx.js). opts.match:
+ * 'orderless' (the default, mx.js) or 'exact' (fzf --exact on the label,
+ * exact.js). opts.cancel: run after it closes without a pick. The field
+ * typing was in, if any, gets focus back when the palette is cancelled. */
 export function openPalette(title, items, opts = {}) {
   reset();
   const el = document.activeElement;
   const back = el instanceof HTMLElement && typing(el) ? el : null;
   const history = !!opts.history;
-  keys.palette = { title, items: history ? rank(items, loadHistory()) : items, query: '', index: 0, history, at: -1, draft: '', back };
+  const match = opts.match === 'exact' ? 'exact' : 'orderless';
+  keys.palette = { title, items: history ? rank(items, loadHistory()) : items, query: '', index: 0, history, at: -1, draft: '', back, match, cancel: opts.cancel ?? null };
 }
 
-/** What the palette shows for its query: orderless matches; M-x puts the
- * shorter ones first, other pickers keep their own order. */
+/** What the palette shows for its query. Orderless: M-x puts the shorter
+ * matches first, other pickers keep their own order. Exact: the matches in
+ * the order given. */
 export function matches(p) {
+  if (p.match === 'exact') return exactItems(p.items, p.query);
   const out = narrowItems(p.items, p.query);
   return p.history ? out : p.items.filter((it) => out.includes(it));
 }
@@ -689,9 +697,12 @@ export function closePalette(picked = null) {
     if (p.history) saveHistory(record(loadHistory(), picked.name ?? '', p.query));
     if (p.back) selectField(p.back); // `i` goes back into it
     queueMicrotask(() => picked.run());
-  } else if (p.back?.isConnected) {
-    p.back.focus();
-    syncMode();
+  } else {
+    if (p.back?.isConnected) {
+      p.back.focus();
+      syncMode();
+    }
+    p.cancel?.();
   }
 }
 

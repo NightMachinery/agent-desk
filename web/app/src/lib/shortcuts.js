@@ -101,6 +101,7 @@ const cheatsheet = [
       [[k('find')], 'Any command or place, by name'],
       [[k('m-x', 'normal', 'M-x'), k('m-x', 'normal', ':')], 'Commands only, by name'],
       [[k('switch-item')], 'Switch to an item'],
+      [[k('go-node')], 'Go to a project, run or agent, recent first'],
       [['SPC b', 'SPC d'], 'The open item; the node shown'],
       [[k('task-add'), 'SPC n'], 'New task; new anything'],
       [[k('verbatim'), 'SPC o'], 'Verbatim log; open pages'],

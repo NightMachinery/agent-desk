@@ -21,6 +21,7 @@ import {
   commands, commandItems, keysOf, keyFor, applies, describeKey, describeCommand, setVisual, syncMode, selectedField, selectField,
 } from './keys.svelte.js';
 import { failed } from './errors.svelte.js';
+import { PLACES, load as loadRecent, use as useRecent, byRecent } from './recent.js';
 import { layout, screen, reachable, setHidden, setFull, setSide, setListWidth, saveLayout, resetLayout, paneLabel } from './layout.svelte.js';
 
 // --- helpers -----------------------------------------------------------------
@@ -405,18 +406,35 @@ function search() {
 
 const mx = () => openPalette('M-x', commandItems(), { history: true });
 
+/** Every place in tree order: everything, then each project, run and agent.
+ * Going to one records it, after the place it was left from, in this
+ * device's recent places (recent.js), which order SPC RET. */
 function places() {
-  const out = [{ label: 'Everything', detail: 'go to', run: () => go({ path: '', item: '', session: '' }) }];
+  const here = route.path;
+  const to = (path) => () => {
+    useRecent(PLACES, [here, path]);
+    go({ path, item: '', session: '' });
+  };
+  const at = (path, state = '') => ['go to', state, path === here ? 'here' : ''].filter(Boolean).join(' · ');
+  const out = [{ label: 'Everything', path: '', detail: at(''), run: to('') }];
   const walk = (ns) => {
     for (const n of ns ?? []) {
-      out.push({ label: n.path, detail: `go to · ${n.state}`, run: () => go({ path: n.path, item: '', session: '' }) });
+      out.push({ label: n.path, path: n.path, detail: at(n.path, n.state), run: to(n.path) });
       walk(n.children);
     }
   };
   walk(ctx.runs());
   return out;
 }
-const nodes = () => openPalette('Go to project, run or agent', places());
+/** SPC RET: the places, the ones gone to lately first (the one shown now
+ * after them, so RET goes back to the last one, as alt-tab does), then the
+ * rest in tree order; fzf --exact narrows them (exact.js). */
+function nodes() {
+  const ps = places();
+  const byPath = new Map(ps.map((p) => [p.path, p]));
+  const order = byRecent([...byPath.keys()], loadRecent(PLACES).filter((p) => p !== route.path));
+  openPalette('Go to project, run or agent', order.map((p) => byPath.get(p)), { match: 'exact' });
+}
 /** SPC SPC: every command that applies here, then every place. */
 const anything = () => openPalette('Command or place', [...commandItems(), ...places()], { history: true });
 

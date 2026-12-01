@@ -141,6 +141,12 @@ entry reuses the letter of its short key (`p` pins, so `SPC b p` pins).
 - `SPC SPC`: find anything by name: every command that applies here (with its
   keys, so the palette also teaches them), then every project, run and agent.
 - `SPC ,` or `SPC b b`: switch to an item in the list.
+- `SPC RET` (or `SPC d f`): go to a project, run or agent. The places you
+  went to lately come first, most recent at the top, then the rest in the
+  tree's order. The place shown now waits in its spot in the tree instead of
+  topping the list, so `SPC RET RET` goes back to where you were before, as
+  alt-tab does. What you type narrows them as `fzf --exact` does (see
+  below).
 - `SPC :`, `:` or `M-x`: commands only. Every command is listed, including the
   ones without a key.
 - `SPC b`: the open item: `a` answer, `t` take, `r` message, `R` reply to an
@@ -156,7 +162,8 @@ entry reuses the letter of its short key (`p` pins, so `SPC b p` pins).
   a field leaves insert mode and a second `ESC` closes the form, `C-g` closes
   it from anywhere), `m` a message to the coordinator, `v` a velocity
   report request.
-- `SPC d`: the node shown: `f` find and go to a project, run or agent, `u`
+- `SPC d`: the node shown: `f` find and go to a project, run or agent (as
+  `SPC RET`), `u`
   up, `h` the top, `d` mark everything under it read, `s` its notify
   settings, `a` archive its coordinator's Paseo agent, `e` export it as one
   .org file, `i` export its inbox.
@@ -226,8 +233,25 @@ swallows the next key, so it never runs a short key by accident.
 
 In the pickers (`SPC SPC`, `SPC h f`, `SPC ,`, `M-x`) the words you type match in any
 order, each as plain text, a regular expression or an initialism (`mrt` for
-"Mark read toggle"). `C-n` / `C-p`, `C-j` / `C-k` or the arrows move, `RET`
-picks, `Esc` or `C-g` closes.
+"Mark read toggle").
+
+`SPC RET`, which chooses a place by name, matches as `fzf --exact` does
+instead, and keeps its own order (the most recent first) while you narrow:
+
+- every word must appear as typed, in any order: `draft writer` finds
+  `paper/draft/coordinator/writer`, `dw` finds nothing;
+- case is ignored unless the word has a capital letter;
+- `^paper` must start the name, `writer$` must end it, and `^paper/draft$`
+  is the whole name;
+- `!figs` must not appear (also `!^paper` and `!coordinator$`);
+- less often needed: `'pdw` matches its letters in order (fuzzy), `a | b`
+  matches either word, and `\ ` is a space.
+
+In every picker `C-n` / `C-p`, `C-j` / `C-k`, `TAB` / `S-TAB` or the arrows
+move, `PgDn` / `PgUp` move a page, `M-<` / `M->` go to the first or the last,
+`RET` picks, and `Esc`, `C-g` or `C-[` closes.
+
+The recent places are kept in this browser, so each device learns its own.
 
 `M-x` and `SPC SPC` order commands as Doom's `M-x` does (counsel with amx):
 with nothing typed, the last 7 you ran come first, most recent first, then
@@ -397,6 +421,10 @@ reason]...)` from `lib/why.js` on it instead of writing `disabled=` and
 styles go on `:hover:not(:disabled)`, so a disabled button never looks live.
 `components/Keys.svelte` draws the mode line, which-key, the binding list, the
 describe sheet, the palette and the hints.
+`openPalette(title, items, { match: 'exact', cancel })` narrows with the
+`fzf --exact` matcher (`lib/exact.js`) instead of M-x's orderless one
+(`lib/mx.js`), keeping the items' order, and runs `cancel` when the palette
+closes without a pick; `lib/recent.js` keeps the per-device recency lists.
 A modal is a `Sheet` (`components/Sheet.svelte`; `done=""` drops its Done for
 a sheet with its own Cancel, tagged `data-cmd="sheet-close"`). The keymap
 knows a sheet by `role="dialog"` and draws its hints above it. A native

@@ -41,6 +41,7 @@
   "SPC :"   :m-x
   "SPC SPC" :find
   "SPC ,"   :switch-item
+  "SPC RET" :go-node
   "f"       :hints
   "SPC j"   :hints
   "/"       :search
