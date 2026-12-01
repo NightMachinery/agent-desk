@@ -144,6 +144,11 @@ func (a *App) cmdHost(args []string) error {
 	}
 	if s, ok := a.deskServer(); ok {
 		fmt.Fprintf(a.Stdout, "This desk is hosted already: a desk server (pid %d) serves it on %s.\n", s.PID, s.Listen)
+		// Publishing may still be missing (tailscale refused the first
+		// time) or done by hand since: check, and publish if it can.
+		if dns := a.tailnetName(ctx, ts); port > 0 && dns != "" && !strings.HasPrefix(s.Listen, "unix:") {
+			a.publish(ctx, ts, dns, port, s.Listen)
+		}
 		return nil
 	}
 	if strings.HasPrefix(listen, "unix:") {
@@ -187,6 +192,13 @@ func (a *App) cmdHost(args []string) error {
 		}
 		return nil
 	}
+	a.publish(ctx, ts, dns, port, listen)
+	return nil
+}
+
+// publish makes tailscale serve https://dns:port/ from the desk server on
+// listen, unless it does already, and says how it went.
+func (a *App) publish(ctx context.Context, ts, dns string, port int, listen string) {
 	u := "https://" + dns + "/"
 	if port != 443 {
 		u = "https://" + dns + ":" + strconv.Itoa(port) + "/"
@@ -200,7 +212,7 @@ func (a *App) cmdHost(args []string) error {
 	case to != "":
 		fmt.Fprintf(a.Stdout, "Not published on the tailnet: tailscale serves port %d to %s already. "+
 			"Set another [host] tailnet_port, or free the port: sudo tailscale serve --https=%d off\n", port, to, port)
-		return nil
+		return
 	default:
 		if out, err := a.runExt(ctx, nil, ts, "serve", "--bg", "--https="+strconv.Itoa(port), target); err != nil {
 			// The server runs regardless: a machine that only syncs with
@@ -211,14 +223,13 @@ func (a *App) cmdHost(args []string) error {
 				// user reconfigure tailscale (down, exit nodes, funnel).
 				fmt.Fprintf(a.Stdout, "Publish it once as root; tailscale keeps it across reboots:\n  sudo tailscale serve --bg --https=%d %s\n", port, target)
 			}
-			return nil
+			return
 		}
 		fmt.Fprintf(a.Stdout, "On the tailnet: %s\n", u)
 	}
 	fmt.Fprintf(a.Stdout, "For the other machines to sync with it, name it in [sync.peers] in their config:\n  %q = %q\n"+
 		"and give each side the other's token: `agent-desk sync token` there, piped into `agent-desk sync trust <host>` here.\n",
 		a.Host, u)
-	return nil
 }
 
 // serveProxy is where tailscale serve sends https://dns:port/ ("" when it
