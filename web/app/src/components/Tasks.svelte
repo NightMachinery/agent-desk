@@ -16,6 +16,7 @@
   import { tip } from '../lib/shortcuts.js';
   import Markdown from './Markdown.svelte';
   import Attachments from './Attachments.svelte';
+  import { openImage } from '../lib/viewer.svelte.js';
   import { askStatus, noteLabel, toldText, stateLabel, deferOff, DEFER_WHY, QUOTA_WHY } from '../lib/taskstatus.js';
   import ReopenForm from './ReopenForm.svelte';
   import DropWhy from './DropWhy.svelte';
@@ -166,6 +167,9 @@
   // Files for the new task: pasted (anywhere in the form), dropped on it or
   // attached. Each uploads at once, like the message box's; they stay on
   // the task and go with the message to its agent, which gets their paths.
+  // An image shows as a thumbnail on its chip, as in the message box: from
+  // the file itself at once (blob), and from the desk (view) in a draft
+  // opened again later.
   const MAX_FILES = 8;
   let files = $state(/** @type {any[]} */ ([]));
   let fileSeq = 0;
@@ -180,16 +184,32 @@
         files.push({ key, name: f.name, status: 'error', error: `at most ${MAX_FILES} files` });
         break;
       }
-      files.push({ key, name: f.name || 'pasted-file', status: 'uploading' });
+      const blob = f.type?.startsWith('image/') ? URL.createObjectURL(f) : '';
+      files.push({ key, name: f.name || 'pasted-file', status: 'uploading', blob });
       try {
         const res = await upload(f);
         const x = files.find((y) => y.key === key);
-        if (x) Object.assign(x, { status: 'ready', ref: res.ref, name: res.ref.name });
+        const view = res.view?.kind === 'image' && res.view.url ? './' + res.view.url : '';
+        if (x) Object.assign(x, { status: 'ready', ref: res.ref, name: res.ref.name, view });
       } catch (err) {
         const x = files.find((y) => y.key === key);
         if (x) Object.assign(x, { status: 'error', error: err.message });
       }
     }
+  }
+  const thumb = (f) => f.blob || f.view || '';
+  function removeFile(key) {
+    for (const f of files) if (f.key === key && f.blob) URL.revokeObjectURL(f.blob);
+    files = files.filter((f) => f.key !== key);
+  }
+  function clearFiles() {
+    for (const f of files) if (f.blob) URL.revokeObjectURL(f.blob);
+    files = [];
+  }
+  // A click on a thumbnail opens the viewer, with the form's other images.
+  function viewFile(f) {
+    const images = files.filter(thumb).map((x) => ({ url: thumb(x), name: x.name }));
+    openImage(images, images.findIndex((x) => x.url === thumb(f)));
   }
   function onpaste(e) {
     const list = [...(e.clipboardData?.files ?? [])];
@@ -305,7 +325,7 @@
     brief,
     parent,
     tags: newTags,
-    files: files.filter((f) => f.status === 'ready').map((f) => ({ name: f.name, ref: f.ref })),
+    files: files.filter((f) => f.status === 'ready').map((f) => ({ name: f.name, ref: f.ref, ...(f.view && { view: f.view }) })),
   });
   const drafted = $derived(!!(title.trim() || brief.trim() || newTags.trim() || readyRefs.length));
   $effect(() => {
@@ -318,7 +338,7 @@
     parent = '';
     newTags = '';
     newType = 'task';
-    files = [];
+    clearFiles();
   }
   // Opening the form starts a new draft unless one was picked; closing it
   // leaves the draft saved and empties the form for the next one.
@@ -343,7 +363,8 @@
     brief = v.brief ?? '';
     parent = v.parent ?? '';
     newTags = v.tags ?? '';
-    files = (v.files ?? []).map((f) => ({ key: ++fileSeq, name: f.name, ref: f.ref, status: 'ready' }));
+    clearFiles();
+    files = (v.files ?? []).map((f) => ({ key: ++fileSeq, name: f.name, ref: f.ref, view: f.view ?? '', status: 'ready' }));
     if (adding) return void setTimeout(focusDetails, 0);
     resuming = true;
     adding = true;
@@ -416,7 +437,7 @@
       brief = '';
       parent = '';
       newTags = '';
-      files = [];
+      clearFiles();
       adding = false;
       await load();
     } catch (err) {
@@ -489,10 +510,11 @@
         <input bind:this={picker} type="file" multiple hidden onchange={(e) => (addFiles([...(e.currentTarget.files ?? [])]), (e.currentTarget.value = ''))} />
         <button data-cmd="attach" type="button" class="btn ghost small" onclick={() => picker?.click()} {...off('Attach files; you can also paste or drop them on the form', [files.length >= MAX_FILES, `At most ${MAX_FILES} files`])}>Attach</button>
         {#each files as f (f.key)}
-          <span class="file" class:err={f.status === 'error'}>
+          <span class="file" class:err={f.status === 'error'} class:has-thumb={!!thumb(f)}>
+            {#if thumb(f)}<button data-keys="none" type="button" class="thumb" data-tip-img={thumb(f)} title={`${f.name}: click to view it larger`} onclick={() => viewFile(f)}><img src={thumb(f)} alt="" onerror={() => f.blob || (f.view = '')} /></button>{/if}
             <span class="mono">{f.name}</span>
             <span class="faint">{f.status === 'uploading' ? 'uploading…' : f.status === 'error' ? f.error : ''}</span>
-            <button data-keys="none" type="button" class="btn ghost small x" aria-label={`Remove ${f.name}`} onclick={() => (files = files.filter((x) => x.key !== f.key))}>✕</button>
+            <button data-keys="none" type="button" class="btn ghost small x" aria-label={`Remove ${f.name}`} onclick={() => removeFile(f.key)}>✕</button>
           </span>
         {:else}
           <span class="faint hint">or paste or drop files</span>
@@ -651,6 +673,26 @@
     border: 1px solid var(--line);
     border-radius: 999px;
     font-size: 12px;
+  }
+  .file.has-thumb {
+    padding-left: 2px;
+  }
+  .thumb {
+    flex: none;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    overflow: hidden;
+    cursor: zoom-in;
+    background: var(--sunken);
+  }
+  .thumb img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
   .file.err {
     border-color: var(--blocked);
