@@ -115,41 +115,54 @@ func Load(s *store.Store, host string, now time.Time) (*Desk, error) {
 	for _, question := range d.Questions {
 		d.answers[question.ID] = question.AnswerID
 	}
-	un, err := s.Query("unread", "")
-	if err != nil {
-		return nil, err
-	}
-	d.unread = make(map[string]bool, len(un))
-	for _, e := range un {
-		// A deliverable that a newer one of the same key replaced counts as
-		// read: only the newer one is shown, so nothing would ever clear it.
-		if e.Kind == "deliverable" && d.SupersededBy(e) != "" {
-			continue
-		}
-		d.unread[e.ID] = true
-	}
-	if d.slots, err = s.Query("slot_current", "kind != 'clear'"); err != nil {
-		return nil, err
-	}
-	for i := range d.slots {
-		if d.slots[i].Kind == "set" {
-			d.slots[i].Body = SlotText(d.slots[i].Body)
-		}
-	}
-	// The read marker that counts is the latest naming the event, as in the
-	// read_current view; events arrive in id order.
-	last := map[string]bool{}
+	// Slots, unread and read markers, from the events loaded above rather
+	// than from the slot_current, unread and read_current views: asking
+	// SQLite evaluated those views over the whole log again, a third of a
+	// load. Each rule below is its view's, and TestLoadMatchesViews holds
+	// them to it. Events arrive in id order, so the latest wins.
+	latest := map[string]int{} // a path's latest set, clear or link (slot_current)
+	last := map[string]bool{}  // an event's latest read marker, unless cancelled
+	readNow := map[string]bool{}
 	d.readAt = map[string]time.Time{}
-	for _, e := range evs {
-		if e.Kind == "read" {
-			on := Meta(e)["cancel"] != true
+	for i, e := range evs {
+		switch e.Kind {
+		case "set", "clear", "link":
+			latest[e.Path] = i
+		case "read":
+			cancel := metaValue(e, "cancel")
+			on := cancel != true
 			last[e.Ref] = on
 			if on {
 				d.readAt[e.Ref] = Time(e)
 			} else {
 				delete(d.readAt, e.Ref)
 			}
+			// read_current's coalesce(cancel, 0) = 0: absent, null, false or 0.
+			readNow[e.Ref] = cancel == nil || cancel == false || cancel == float64(0)
 		}
+	}
+	d.unread = map[string]bool{}
+	for i, e := range evs {
+		current := (e.Kind == "set" || e.Kind == "clear" || e.Kind == "link") && latest[e.Path] == i
+		if current && e.Kind != "clear" {
+			d.slots = append(d.slots, e)
+		}
+		if readNow[e.ID] {
+			continue
+		}
+		switch {
+		case e.Kind == "tell" || e.Kind == "done" || e.Kind == "deliverable":
+		case e.Kind == "set" && current && !strings.HasSuffix(strings.ToLower(e.Path), "/status") &&
+			MetaString(e, "audience") != "agents":
+		default:
+			continue
+		}
+		// A deliverable that a newer one of the same key replaced counts as
+		// read: only the newer one is shown, so nothing would ever clear it.
+		if e.Kind == "deliverable" && d.SupersededBy(e) != "" {
+			continue
+		}
+		d.unread[e.ID] = true
 	}
 	// Pins: the latest pin event per key counts; a cancel unpins.
 	pinAt := map[string]int{}

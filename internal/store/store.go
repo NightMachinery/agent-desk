@@ -375,6 +375,29 @@ func (s *Store) Query(from, where string, args ...any) ([]Event, error) {
 	return scanEvents(rows)
 }
 
+// QueryIDs returns the ids of the events Query would return, in the same
+// order, without reading the rest of each row.
+func (s *Store) QueryIDs(from, where string, args ...any) ([]string, error) {
+	q := "SELECT id FROM " + from
+	if where != "" {
+		q += " WHERE " + where
+	}
+	rows, err := s.DB.Query(q+" ORDER BY id", args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
+}
+
 // All returns every event, oldest first.
 func (s *Store) All() ([]Event, error) { return s.Query("events", "") }
 
