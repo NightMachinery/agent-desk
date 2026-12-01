@@ -544,8 +544,12 @@ export function leaveField(el, to = /** @type {HTMLElement | null} */ (null)) {
 export function syncMode() {
   keys.mode = typing(document.activeElement) ? 'insert' : keys.anchor ? 'visual' : 'normal';
 }
-// A focus change cancels a sequence halfway through.
-document.addEventListener('focusin', () => {
+// A focus change cancels a sequence halfway through. Focus moving into a
+// pane focuses that pane, as a click does: a box entered by a key (i, r, a,
+// R, an f hint) is then the pane j and k act on once Esc leaves it.
+document.addEventListener('focusin', (e) => {
+  const p = e.target instanceof Element && e.target.closest('[data-pane]')?.getAttribute('data-pane');
+  if (p) keys.pane = p;
   if (typing(document.activeElement)) selectField(null);
   if (keys.pending.length) reset();
   syncMode();

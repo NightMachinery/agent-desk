@@ -36,7 +36,9 @@ detail. Keys like `j`, `k`, `gg` and `G` act on the focused pane, which the
 keyboard marks with a line along its top.
 
 - `C-w h` / `C-w l` (or `SPC w h` / `SPC w l`) focus the pane to the left or
-  right; `C-w w` the next one. Clicking in a pane focuses it too.
+  right; `C-w w` the next one. Clicking in a pane focuses it too, and so
+  does moving into a box there by key (`i`, `r`, `a`, an `f` hint): after
+  `Esc` leaves the box, `j` and `k` scroll that pane.
 - In the list, `l`, `o` or `RET` reads the open item in the detail pane, and
   `h` goes to the sidebar. In the detail pane `h` comes back to the list and
   `q` closes the item.
