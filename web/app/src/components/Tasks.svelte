@@ -6,7 +6,9 @@
   // optionally messaging its coordinator about it.
   import { get, post, upload } from '../lib/api.js';
   import StaleMark from './StaleMark.svelte';
-  import { leaveField, typing } from '../lib/keys.svelte.js';
+  import { leaveField, typing, openPalette } from '../lib/keys.svelte.js';
+  import { FILED, load as loadRecent, use as useRecent, byRecent } from '../lib/recent.js';
+  import { taskForm } from '../lib/taskform.js';
   import { href, go } from '../lib/route.svelte.js';
   import { toast } from '../lib/toast.svelte.js';
   import { queueMessage } from '../lib/outbox.svelte.js';
@@ -204,9 +206,61 @@
     }
   }
 
+  // Opening the form asks where the task goes first, with a picker (where a
+  // keyboard is likely, as the mode line shows): the node the form starts
+  // at, then the nodes tasks were filed at lately on this device, then the
+  // rest in tree order; fzf --exact narrows them. Picking one, or
+  // cancelling (which keeps the node it started at), moves on to the
+  // details. The form starts at the open item's node (c on an item), else
+  // the page's, else the last one. A draft opened back keeps its node and
+  // goes straight to the details; the picker (task-at) still changes it.
+  let resuming = false;
+  const keyboard = () => matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const isNode = (p) => !!p && nodes.some((n) => n.path === p);
+  function focusDetails() {
+    const el = document.getElementById('task-details');
+    el?.focus({ preventScroll: true });
+    el?.scrollIntoView({ block: 'nearest' });
+  }
+  function pickNode() {
+    if (!adding || !nodes.length) return focusDetails();
+    const recent = loadRecent(FILED);
+    const filed = new Set(recent);
+    const state = new Map(nodes.map((n) => [n.path, n.state]));
+    const order = byRecent(nodes.map((n) => n.path), recent, [node]);
+    const items = order.map((p) => ({
+      label: p,
+      detail: [p === node ? 'current' : filed.has(p) ? 'filed lately' : '', state.get(p)].filter(Boolean).join(' · '),
+      run: () => {
+        node = p;
+        focusDetails();
+      },
+    }));
+    openPalette('File the task at…', items, { match: 'exact', cancel: focusDetails });
+  }
   $effect(() => {
     if (!adding) return;
-    if (!node) node = nodes.some((n) => n.path === path) ? path : '';
+    untrack(() => {
+      const at = taskForm.at;
+      taskForm.at = '';
+      if (resuming) {
+        resuming = false;
+        if (node) return void queueMicrotask(focusDetails);
+      } else node = [at, path, node].find(isNode) ?? '';
+      queueMicrotask(keyboard() ? pickNode : focusDetails);
+    });
+  });
+  $effect(() => {
+    if (!adding) return;
+    taskForm.pick = pickNode;
+    return () => {
+      if (taskForm.pick === pickNode) taskForm.pick = null;
+    };
+  });
+  // The nodes may arrive after the form opened.
+  $effect(() => {
+    if (!adding) return;
+    if (!node) node = isNode(path) ? path : '';
   });
   // Who to tell: the node's agent, or for a project or a run (which no
   // agent holds) the coordinator working under it. targetFor says which
@@ -290,8 +344,9 @@
     parent = v.parent ?? '';
     newTags = v.tags ?? '';
     files = (v.files ?? []).map((f) => ({ key: ++fileSeq, name: f.name, ref: f.ref, status: 'ready' }));
+    if (adding) return void setTimeout(focusDetails, 0);
+    resuming = true;
     adding = true;
-    setTimeout(() => document.getElementById('task-details')?.focus(), 0);
   }
   function discard(d) {
     // A draft only the desk has is copied here first, so Undo can bring it back.
@@ -340,6 +395,7 @@
     try {
       const media = $state.snapshot(readyRefs);
       const res = await post('task', { action: 'add', to: node, title: title.trim(), type: newType, text: brief, parent, tags: tagList(newTags), ...(media.length && { media }) });
+      useRecent(FILED, [node]); // the recipient picker lists it first next time
       let told = '';
       if (tell && target) {
         // About the task, not to the node: it reaches the same agent (a
@@ -402,9 +458,9 @@
   {#if adding}
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <form class="add" bind:this={formEl} tabindex="-1" onsubmit={file} onkeydown={formKeys} {onpaste} {ondrop} ondragover={(e) => e.preventDefault()}>
-      <!-- Focused on opening even when something else has focus (a list row,
-           after SPC n t from an item), which the autofocus attribute skips. -->
-      <textarea id="task-details" class="input" rows="4" placeholder="What needs doing: what you saw, what done looks like" bind:value={brief} {@attach (el) => queueMicrotask(() => el.focus())} aria-label="Details"></textarea>
+      <!-- Focused once the recipient is picked (focusDetails), even when
+           something else has focus, which the autofocus attribute skips. -->
+      <textarea id="task-details" class="input" rows="4" placeholder="What needs doing: what you saw, what done looks like" bind:value={brief} aria-label="Details"></textarea>
       <input id="task-title" class="input" placeholder="Title (optional: the agent names it from the details)" bind:value={title} aria-label="Task title" />
       <div class="types" role="radiogroup" aria-label="Type">
         {#each types as t (t)}
@@ -414,7 +470,7 @@
       <div class="row2">
         <label>
           <span class="faint">At</span>
-          <select class="input" bind:value={node} aria-label="Node">
+          <select class="input" data-cmd="task-at" bind:value={node} aria-label="Node" title="Where the task goes; the picker searches the nodes, recent first">
             <option value="" disabled>Pick a project, run or agent</option>
             {#each nodes as n (n.path)}<option value={n.path}>{n.path}</option>{/each}
           </select>

@@ -116,6 +116,8 @@
   "SPC i s" :send-menu
   "SPC i x" :draft-discard
   "SPC i c" :reply-to-cancel
+  "SPC i a" :task-at
+  "M-a"     :task-at
 
   ; SPC n: new.
   "c"       :task-add
@@ -283,7 +285,8 @@
  ; Inside a text box. ESC, C-g and C-[ always leave it.
  :insert
  {"M-x"     :m-x
-  "M-'"     :voice-toggle}
+  "M-'"     :voice-toggle
+  "M-a"     :task-at}
 
  ; The context maps hold the keys typed after the localleader (, or SPC m):
  ; what only the open thing has. The same letter means the same idea across

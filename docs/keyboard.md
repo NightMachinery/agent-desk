@@ -157,8 +157,10 @@ entry reuses the letter of its short key (`p` pins, so `SPC b p` pins).
   stop a voice recording (also `M-'`, which works while you type too), `r`
   pick a recording to insert its transcript, `n` "Notify me", `s` "Send
   how?", `x` discard the draft (with Undo; in the New task form, its draft),
-  `c` stop replying to an entry.
-- `SPC n`: new: `t` a task (also `c`; in its form `⌘ RET` files it, `ESC` in
+  `c` stop replying to an entry, `a` in the New task form, pick where the
+  task goes again (also `M-a`, which works while you type).
+- `SPC n`: new: `t` a task (also `c`; it asks where the task goes first, see
+  "Filing a new task" below; in its form `⌘ RET` files it, `ESC` in
   a field leaves insert mode and a second `ESC` closes the form, `C-g` closes
   it from anywhere), `m` a message to the coordinator, `v` a velocity
   report request.
@@ -235,8 +237,9 @@ In the pickers (`SPC SPC`, `SPC h f`, `SPC ,`, `M-x`) the words you type match i
 order, each as plain text, a regular expression or an initialism (`mrt` for
 "Mark read toggle").
 
-`SPC RET`, which chooses a place by name, matches as `fzf --exact` does
-instead, and keeps its own order (the most recent first) while you narrow:
+The two pickers that choose a place by name, `SPC RET` and the New task
+form's "File the task at…", match as `fzf --exact` does instead, and keep
+their own order (the most recent first) while you narrow:
 
 - every word must appear as typed, in any order: `draft writer` finds
   `paper/draft/coordinator/writer`, `dw` finds nothing;
@@ -251,7 +254,18 @@ In every picker `C-n` / `C-p`, `C-j` / `C-k`, `TAB` / `S-TAB` or the arrows
 move, `PgDn` / `PgUp` move a page, `M-<` / `M->` go to the first or the last,
 `RET` picks, and `Esc`, `C-g` or `C-[` closes.
 
-The recent places are kept in this browser, so each device learns its own.
+**Filing a new task** (`c`) asks where it goes first, in "File the task
+at…": the node the form starts at (the open item's node when you press `c`
+on an item, else the page's), then the nodes you filed tasks at most
+recently, then the rest in the tree's order. `RET` picks one and moves on to
+the details box; `Esc` keeps the node it started at and moves on too. `M-a`
+(or `SPC i a`, or the "At" dropdown) changes it later. A draft opened back
+into the form keeps its node and goes straight to the details. On a phone,
+with no keyboard to drive the picker, the form opens on the details box and
+the dropdown picks the node.
+
+The recent places and the recent filings are kept in this browser, so each
+device learns its own.
 
 `M-x` and `SPC SPC` order commands as Doom's `M-x` does (counsel with amx):
 with nothing typed, the last 7 you ran come first, most recent first, then

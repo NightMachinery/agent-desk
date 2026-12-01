@@ -1168,9 +1168,11 @@ why; the card stays until your next touch, and a held link still opens the
 phone's own menu. The box checks a task off (Undo in the toast)
 or reopens it (asking what is still wrong, see below); clicking its title shows its brief with Status, Start, Drop (its arrow drops with a reason: Inconclusive, Not worth it, or your own, which becomes the drop note its agent is told; `, x` on a task's page)
 and Full page (the task on its own page, with its conversation). **New task** (`c` or `SPC n t`, or "+ New" on a node page) files one at any
-project, run or agent: details (the box focused when the form opens), a
-title, a type, an optional parent, files (pasted anywhere in the form,
-dropped on it, or Attach) and tags. The files stay on the task and go with
+project, run or agent: where it goes (on a computer a picker asks first,
+the node the form starts at, then the nodes you filed tasks at lately, then
+the rest; see [keyboard.md](keyboard.md), "Filing a new task"), details (the
+box focused next), a title, a type, an optional parent, files (pasted
+anywhere in the form, dropped on it, or Attach) and tags. The files stay on the task and go with
 the message to its agent, which gets their paths. The title may be left out
 when there are details or files: the message to the agent asks it to name
 the task (`task title`). The message also asks it to split a task with

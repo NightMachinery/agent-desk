@@ -22,6 +22,7 @@ import {
 } from './keys.svelte.js';
 import { failed } from './errors.svelte.js';
 import { PLACES, load as loadRecent, use as useRecent, byRecent } from './recent.js';
+import { taskForm } from './taskform.js';
 import { layout, screen, reachable, setHidden, setFull, setSide, setListWidth, saveLayout, resetLayout, paneLabel } from './layout.svelte.js';
 
 // --- helpers -----------------------------------------------------------------
@@ -371,8 +372,16 @@ const tasksHere = () => go({ item: '', tasks: true });
 const tasksAll = () => go({ path: '', item: '', session: '', tasks: true });
 /** The Sync page: one for the desk, so it keeps the place shown for Back. */
 const syncPage = () => go({ item: '', sync: true });
-/** Opens the Tasks page (here) with its New task form. */
+/** The open item's node, once the item has loaded ('' for none). */
+function itemNode() {
+  const r = ctx.item();
+  if (!route.item || (r?.item?.display_id !== route.item && r?.item?.event?.id !== route.item)) return '';
+  return r?.node ?? '';
+}
+/** Opens the Tasks page (here) with its New task form. From an open item,
+ * the form starts at the item's node. */
 function taskAdd() {
+  if (!document.getElementById('task-details')) taskForm.at = itemNode();
   if (!route.tasks) go({ item: '', tasks: true });
   let tries = 0;
   const openIt = () => {
@@ -552,6 +561,7 @@ C('tasks', 'Tasks: the checklist here (tasks, bugs, ideas)', tasksHere);
 C('tasks-all', 'Tasks: every project', tasksAll);
 C('task-add', 'File a new task, bug or idea', taskAdd);
 C('sync', 'Sync: how this desk syncs with your other machines (mode, peers, last exchange)', syncPage);
+C('task-at', 'New task: pick where it goes (searchable, recent first)', () => taskForm.pick?.(), { when: () => !!taskForm.pick, need: 'the New task form' });
 C('verbatim-more', 'Verbatim log: show older messages', () => click('verbatim-more'), tagged('verbatim-more', 'the Verbatim log with older messages'));
 C('recordings', 'Recordings (voice messages)', recordings);
 C('refresh', 'Refresh', () => (ctx.refresh(), say('Refreshed')));
