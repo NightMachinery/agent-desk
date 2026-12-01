@@ -146,8 +146,11 @@ func (a *App) cmdHost(args []string) error {
 		fmt.Fprintf(a.Stdout, "This desk is hosted already: a desk server (pid %d) serves it on %s.\n", s.PID, s.Listen)
 		// Publishing may still be missing (tailscale refused the first
 		// time) or done by hand since: check, and publish if it can.
-		if dns := a.tailnetName(ctx, ts); port > 0 && dns != "" && !strings.HasPrefix(s.Listen, "unix:") {
-			a.publish(ctx, ts, dns, port, s.Listen)
+		// s.Listen is the server's URL (http://127.0.0.1:7740/); publish
+		// wants the address.
+		addr := strings.TrimSuffix(strings.TrimPrefix(s.Listen, "http://"), "/")
+		if dns := a.tailnetName(ctx, ts); port > 0 && dns != "" && !strings.Contains(addr, "/") && !strings.HasPrefix(addr, "unix:") {
+			a.publish(ctx, ts, dns, port, addr)
 		}
 		return nil
 	}
