@@ -3,6 +3,7 @@
 package desk
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"path/filepath"
@@ -404,10 +405,45 @@ func Meta(e store.Event) map[string]any {
 	return m
 }
 
-// MetaString returns one string key of meta.
+// MetaString returns one string key of meta, as Meta(e)[key] would. The
+// desk and its views ask this several times of every event, so it never
+// builds the map: a key that cannot be there is answered at once, and
+// otherwise meta is scanned for that key alone.
 func MetaString(e store.Event, key string) string {
-	s, _ := Meta(e)[key].(string)
-	return s
+	if !metaMayHave(e.Meta, key) {
+		return ""
+	}
+	return metaScan(e.Meta, key)
+}
+
+// metaValue is one key of meta, decoded (nil when absent), without
+// decoding meta when the key cannot be there.
+func metaValue(e store.Event, key string) any {
+	if !metaMayHave(e.Meta, key) {
+		return nil
+	}
+	return Meta(e)[key]
+}
+
+// metaMayHave is false when meta cannot hold key: the quoted key is nowhere
+// in it, and nothing in it is \u-escaped (an escaped name could spell the
+// key without containing it).
+func metaMayHave(meta []byte, key string) bool {
+	if len(meta) == 0 {
+		return false
+	}
+	for i := 0; i < len(meta); {
+		j := bytes.Index(meta[i:], []byte(key))
+		if j < 0 {
+			break
+		}
+		at := i + j
+		if at > 0 && meta[at-1] == '"' && at+len(key) < len(meta) && meta[at+len(key)] == '"' {
+			return true
+		}
+		i = at + 1
+	}
+	return bytes.Contains(meta, []byte(`\u`))
 }
 
 // Time parses an event's timestamp.
@@ -669,8 +705,11 @@ func (d *Desk) DeliverableCount(f Filter) int {
 // deliverableKey is the project and meta.key that a newer deliverable
 // supersedes e by, or "" when e has no key.
 func deliverableKey(e store.Event) string {
+	if e.Kind != "deliverable" {
+		return ""
+	}
 	k := MetaString(e, "key")
-	if e.Kind != "deliverable" || k == "" {
+	if k == "" {
 		return ""
 	}
 	p, _, _ := Split(e.Path)
