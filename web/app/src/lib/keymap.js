@@ -245,8 +245,11 @@ function focusBox(id, missing) {
   el.scrollIntoView({ block: 'nearest' });
   syncMode();
 }
+/** The boxes `i` writes in: an item's message box, or the Tasks
+ * page's new-task details. */
+const COMPOSER_BOX = '.composer textarea, #task-details';
 function focusComposer() {
-  const el = paneEl('detail')?.querySelector('.composer textarea') ?? document.querySelector('.composer textarea');
+  const el = paneEl('detail')?.querySelector(COMPOSER_BOX) ?? document.querySelector(COMPOSER_BOX);
   if (el instanceof HTMLElement && el.getClientRects().length) {
     el.focus({ preventScroll: true });
     syncMode();

@@ -110,7 +110,7 @@ On a phone, or a window under 900 pixels wide, there is one pane at a time
 - `a`: answer the question. `t`: take the recommendation or the default.
 - `r`: message its agent (on a node page, the coordinator). `i`: back into
   the selected box (the one `Esc` left), else the first message box on the
-  page. `R`: reply to an entry of its conversation (with several, hints
+  page (on Tasks, the new task's details). `R`: reply to an entry of its conversation (with several, hints
   label the reply buttons): the box then replies to that entry, until you
   send or press the ✕ beside "Replying to" (`SPC i c`). `O` and `D`: open
   or dismiss a deliverable shown in its conversation (hints label the
