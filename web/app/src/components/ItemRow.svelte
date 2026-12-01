@@ -88,6 +88,7 @@
   class:picked
   class:unread={item.unread}
   class:lingering={dimmed(item.event.id) && route.item !== item.display_id && !drafted}
+  class:read-open={route.item === item.display_id && !item.unread && !drafted}
   data-item={item.display_id}
   href={href({ item: item.display_id })}
   {onclick}
@@ -185,11 +186,20 @@
   .row.lingering {
     opacity: 0.5;
   }
+  /* The open row, once read, is dimmed like the read rows around it, but
+     only its content: the selection ring stays at full strength. Unread, it
+     keeps its dot. */
+  .row.read-open > :global(*) {
+    opacity: 0.55;
+  }
   .row:hover:not(:disabled) {
     border-color: var(--line-strong);
     box-shadow: var(--shadow);
   }
-  .row.selected {
+  /* Hovered too: the hover rule is more specific, and a row clicked with the
+     pointer still over it showed no selection at all. */
+  .row.selected,
+  .row.selected:hover:not(:disabled) {
     border-color: var(--default);
     box-shadow: 0 0 0 3px var(--focus);
   }
