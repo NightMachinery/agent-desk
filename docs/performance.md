@@ -267,3 +267,47 @@ every 0.4 s for 60 s:
 - Repeated with the order swapped while the load rose past 100: before,
   p50 0.218 s, p90 0.914 s, max 2.9 s; after, p50 0.145 s, p90 0.310 s,
   max 1.6 s.
+
+### A cheaper full load
+
+The same export as a benchmark fixture, both versions run back to back
+at a load average of about 93. CPU time per op (`cpu-ms/op`, from
+`getrusage`, garbage collection included) is the number to compare on a
+busy machine, because it barely moves with contention while wall time
+does:
+
+- Desk load: 293 to 96 CPU ms; 54 to 30 MB and 818k to 253k allocations.
+  `BenchmarkDeskLoadAfterWrite`, which appends from a second connection
+  before each load as agents do on a live desk, gives the same.
+- Everything view, on a loaded desk: 127 to 63 ms; 23 to 7 MB and 388k
+  to 39k allocations.
+- One item: about 3 ms either way; 948 to 207 allocations.
+
+What changed:
+
+- `MetaString` decoded an event's whole meta into a map to read one key,
+  and the load asks it several times of every event. It now answers ""
+  at once when the quoted key appears nowhere in meta (and nothing is
+  `\u`-escaped), and otherwise scans meta for that key alone with
+  `encoding/json/jsontext`, with Unmarshal's rules (duplicate names, the
+  last counts; invalid UTF-8 replaced). That file builds on Go 1.27 and
+  later only (`metascan.go`; `metascan_old.go` decodes as before), so the
+  module's `go` line, and the GODEBUG defaults it sets, stay as they are.
+  `TestMetaStringMatchesFullDecode` and `FuzzMetaString` hold it to the
+  full decode.
+- `FiledTask` resolved the task id that an older "The user filed…" message
+  names on every thread walk past it, and `Resolve` reads every id. Its
+  answers are now kept per token for the loaded desk, which never changes.
+- Slots, unread and the current read markers come from the events the
+  load has already read, not from the `slot_current`, `unread` and
+  `read_current` views, which SQLite evaluated over the whole log again
+  (a third of the load). `TestLoadMatchesViews` holds each rule to its
+  view, edge cases included. The views stay, for the CLI's queries.
+
+Tried and dropped: memory-mapped reads (`mmap_size`). The `pread`
+syscalls left the profile, but the time moved into SQLite's page parsing
+(`_btreeInitPage`) and the total barely changed.
+
+What is left: about two thirds of a load is reading every event from
+SQLite (`Store.All`), and a fifth is indexing threads. Only folding new
+events into the loaded desk (an incremental load) removes the first.

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -126,7 +127,54 @@ func perfDesk(b *testing.B) (*App, string) {
 func BenchmarkDeskLoad(b *testing.B) {
 	a, _ := perfDesk(b)
 	b.ReportAllocs()
+	defer cpuPerOp(b)()
 	for b.Loop() {
+		if _, err := a.load(); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+// cpuPerOp reports the process's CPU time per op (cpu-ms/op), garbage
+// collection included, when the returned func runs. Unlike wall time it
+// barely moves when other programs keep the machine busy.
+func cpuPerOp(b *testing.B) func() {
+	cpu := func() time.Duration {
+		var ru syscall.Rusage
+		if err := syscall.Getrusage(syscall.RUSAGE_SELF, &ru); err != nil {
+			b.Fatal(err)
+		}
+		return time.Duration(ru.Utime.Nano() + ru.Stime.Nano())
+	}
+	start := cpu()
+	return func() {
+		b.ReportMetric(float64((cpu()-start).Microseconds())/1000/float64(b.N), "cpu-ms/op")
+	}
+}
+
+// BenchmarkDeskLoadAfterWrite loads the desk after another connection
+// appends an event, as on a live desk where agents write from their own
+// processes: SQLite then drops its page cache before the load reads.
+func BenchmarkDeskLoadAfterWrite(b *testing.B) {
+	a, _ := perfDesk(b)
+	other, err := store.Open(a.Home)
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.Cleanup(func() { other.Close() })
+	now := time.Now()
+	b.ReportAllocs()
+	defer cpuPerOp(b)()
+	n := 0
+	for b.Loop() {
+		b.StopTimer()
+		n++
+		e := store.Event{ID: ids.New(now.Add(time.Duration(n) * time.Millisecond)), TS: now.Format(time.RFC3339),
+			Host: a.Host, Kind: "set", Path: "bench/coord/status", Body: "tick", Meta: []byte("{}")}
+		if err := other.Append(e); err != nil {
+			b.Fatal(err)
+		}
+		b.StartTimer()
 		if _, err := a.load(); err != nil {
 			b.Fatal(err)
 		}
