@@ -187,24 +187,56 @@ func (a *App) cmdHost(args []string) error {
 		}
 		return nil
 	}
-	if out, err := a.runExt(ctx, nil, ts, "serve", "--bg", "--https="+strconv.Itoa(port), "http://"+listen); err != nil {
-		// The server runs regardless: a machine that only syncs with the
-		// hub needs no address of its own.
-		fmt.Fprintf(a.Stdout, "Not published on the tailnet: tailscale serve failed: %v: %s\n", err, out)
-		if strings.Contains(out, "operator") || strings.Contains(out, "root") {
-			fmt.Fprintf(a.Stdout, "Once, as root: sudo tailscale set --operator=%s; then agent-desk host again.\n", os.Getenv("USER"))
-		}
-		return nil
-	}
 	u := "https://" + dns + "/"
 	if port != 443 {
 		u = "https://" + dns + ":" + strconv.Itoa(port) + "/"
 	}
-	fmt.Fprintf(a.Stdout, "On the tailnet: %s\n", u)
+	target := "http://" + listen
+	switch to := a.serveProxy(ctx, ts, dns, port); {
+	case to == target:
+		// Published already, by an earlier host or by hand (a one-time
+		// sudo where tailscale refuses this user): nothing to change.
+		fmt.Fprintf(a.Stdout, "On the tailnet already: %s\n", u)
+	case to != "":
+		fmt.Fprintf(a.Stdout, "Not published on the tailnet: tailscale serves port %d to %s already. "+
+			"Set another [host] tailnet_port, or free the port: sudo tailscale serve --https=%d off\n", port, to, port)
+		return nil
+	default:
+		if out, err := a.runExt(ctx, nil, ts, "serve", "--bg", "--https="+strconv.Itoa(port), target); err != nil {
+			// The server runs regardless: a machine that only syncs with
+			// the hub needs no address of its own.
+			fmt.Fprintf(a.Stdout, "Not published on the tailnet: tailscale serve failed: %v: %s\n", err, out)
+			if strings.Contains(out, "operator") || strings.Contains(out, "root") || strings.Contains(out, "denied") {
+				// Not --operator: that would let every process of this
+				// user reconfigure tailscale (down, exit nodes, funnel).
+				fmt.Fprintf(a.Stdout, "Publish it once as root; tailscale keeps it across reboots:\n  sudo tailscale serve --bg --https=%d %s\n", port, target)
+			}
+			return nil
+		}
+		fmt.Fprintf(a.Stdout, "On the tailnet: %s\n", u)
+	}
 	fmt.Fprintf(a.Stdout, "For the other machines to sync with it, name it in [sync.peers] in their config:\n  %q = %q\n"+
 		"and give each side the other's token: `agent-desk sync token` there, piped into `agent-desk sync trust <host>` here.\n",
 		a.Host, u)
 	return nil
+}
+
+// serveProxy is where tailscale serve sends https://dns:port/ ("" when it
+// serves nothing there, or cannot say). Reading it needs no privilege.
+func (a *App) serveProxy(ctx context.Context, ts, dns string, port int) string {
+	out, err := a.runExt(ctx, nil, ts, "serve", "status", "--json")
+	if err != nil {
+		return ""
+	}
+	var st struct {
+		Web map[string]struct {
+			Handlers map[string]struct{ Proxy string }
+		}
+	}
+	if json.Unmarshal([]byte(out), &st) != nil {
+		return ""
+	}
+	return st.Web[dns+":"+strconv.Itoa(port)].Handlers["/"].Proxy
 }
 
 // hostInstall makes the desk server run for good and returns how.
@@ -280,10 +312,12 @@ func (a *App) hostStop(ctx context.Context, ts string, port int) error {
 		fmt.Fprintln(a.Stdout, "This machine is not hosting its desk.")
 		return nil
 	}
-	if ts != "" && port > 0 {
-		_, _ = a.runExt(ctx, nil, ts, "serve", "--https="+strconv.Itoa(port), "off")
-	}
 	fmt.Fprintf(a.Stdout, "Stopped hosting this desk (%s).\n", stopped)
+	if ts != "" && port > 0 {
+		if out, err := a.runExt(ctx, nil, ts, "serve", "--https="+strconv.Itoa(port), "off"); err != nil && !strings.Contains(out, "does not exist") {
+			fmt.Fprintf(a.Stdout, "Its tailnet address stays (tailscale serve refused: %s); remove it as root:\n  sudo tailscale serve --https=%d off\n", strings.TrimSpace(out), port)
+		}
+	}
 	return nil
 }
 

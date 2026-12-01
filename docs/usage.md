@@ -1704,10 +1704,18 @@ other machines' `[sync.peers]`. Change either in the config:
     listen = "127.0.0.1:7740"
     tailnet_port = 7740     # 0: publish nothing
 
-`tailscale serve` may refuse a user who is not the tailnet operator; then
-run `sudo tailscale set --operator=$USER` once and `agent-desk host` again.
-The server runs meanwhile, and a machine that only syncs with the hub needs
-no address of its own. If a desk server already runs on this desk (under
+`tailscale serve` may refuse a user who is not root or the tailnet
+operator. Then `host` prints the one-time command to publish it as root,
+`sudo tailscale serve --bg --https=7740 http://127.0.0.1:7740`; tailscale
+keeps that across reboots. `host` reads tailscale's serve settings first, so
+once that is done it says the desk is on the tailnet already. It also says
+so when the port serves something else, rather than replacing it.
+`host --stop` removes the address when tailscale lets it, and otherwise
+prints the root command that does (`sudo tailscale serve --https=7740 off`).
+This guide does not suggest `sudo tailscale set --operator=$USER`: that would
+let every process of the user reconfigure tailscale, turning it off or
+changing its exit node. The server runs meanwhile, and a machine that only
+syncs with the hub needs no address of its own. If a desk server already runs on this desk (under
 another supervisor, say), `host` says so and starts nothing. Only the first server on a desk syncs it;
 a second one, such as a test copy, leaves syncing to the first.
 

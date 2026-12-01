@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -243,6 +244,34 @@ func TestHostServiceFiles(t *testing.T) {
 	u := systemdUnit([]string{"/u/agent-desk", "serve", "--listen", "127.0.0.1:7740"}, map[string]string{"PATH": "/bin"})
 	if !strings.Contains(u, `ExecStart="/u/agent-desk" "serve" "--listen" "127.0.0.1:7740"`) || !strings.Contains(u, `Environment="PATH=/bin"`) {
 		t.Errorf("unit:\n%s", u)
+	}
+}
+
+// host reads tailscale's serve config before publishing, so a serve made by
+// hand (a one-time sudo) counts as published rather than as a refusal.
+func TestServeProxy(t *testing.T) {
+	status := `{"TCP":{"7740":{"HTTPS":true}},"Web":{"m.ts.net:7740":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:7740"}}},` +
+		`"m.ts.net:443":{"Handlers":{"/":{"Proxy":"unix:/x/caddy.sock"}}}}}`
+	var ran [][]string
+	a := &App{Exec: func(_ context.Context, _ []byte, _ string, args ...string) (string, error) {
+		ran = append(ran, args)
+		return status, nil
+	}}
+	ctx := context.Background()
+	if got := a.serveProxy(ctx, "tailscale", "m.ts.net", 7740); got != "http://127.0.0.1:7740" {
+		t.Errorf("7740: %q", got)
+	}
+	if got := a.serveProxy(ctx, "tailscale", "m.ts.net", 7741); got != "" {
+		t.Errorf("7741: %q", got)
+	}
+	if len(ran) == 0 || strings.Join(ran[0], " ") != "serve status --json" {
+		t.Errorf("ran %q", ran)
+	}
+	a.Exec = func(context.Context, []byte, string, ...string) (string, error) {
+		return "", errors.New("no tailscaled")
+	}
+	if got := a.serveProxy(ctx, "tailscale", "m.ts.net", 7740); got != "" {
+		t.Errorf("failed status: %q", got)
 	}
 }
 
