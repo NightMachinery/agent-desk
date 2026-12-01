@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -36,7 +37,9 @@ type harness struct {
 	tmux  map[string]string // pane -> "session\trole\tpid"
 	paseo string            // PASEO_HOME
 	// calls records the external programs delivery ran; respond answers them.
+	// callsMu guards it: the provider list runs its programs in parallel.
 	calls   *[]string
+	callsMu *sync.Mutex
 	respond func(name string, args []string) (string, error)
 	// real names the programs that run for real, recorded in calls too.
 	real map[string]bool
@@ -56,7 +59,7 @@ func newHarness(t *testing.T) *harness {
 		now:   time.Date(2026, 3, 4, 10, 0, 0, 0, time.FixedZone("", 3600)),
 		env:   map[string]string{},
 		tmux:  map[string]string{},
-		calls: &[]string{},
+		calls: &[]string{}, callsMu: &sync.Mutex{},
 	}
 	h.paseo = filepath.Join(h.home, ".paseo")
 	must(t, os.MkdirAll(filepath.Join(h.cwd, ".git"), 0o755))
@@ -106,7 +109,9 @@ func (h *harness) app(env map[string]string, stdin string) (*App, *bytes.Buffer,
 			// Help probes (queue detection) are not deliveries; respond
 			// still answers them.
 			if args[len(args)-1] != "--help" {
+				h.callsMu.Lock()
 				*h.calls = append(*h.calls, call)
+				h.callsMu.Unlock()
 			}
 			if h.real[name] {
 				return runReal(ctx, stdin, name, args...)
