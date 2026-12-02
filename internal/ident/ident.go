@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"unicode"
 )
 
 // From is stored as meta.from on every event.
@@ -134,6 +135,16 @@ type paseoRecord struct {
 // Parent is the Paseo agent that started this one, if any.
 func (r paseoRecord) Parent() string { return r.Labels["paseo.parent-agent-id"] }
 
+// readTitle drops a title with no letter or digit in it: Paseo names an
+// agent after its first prompt, which may be only punctuation (a dictated
+// code block's three backticks), and every reader shows the agent's short
+// id in place of an empty title.
+func (r *paseoRecord) readTitle() {
+	if !strings.ContainsFunc(r.Title, func(c rune) bool { return unicode.IsLetter(c) || unicode.IsDigit(c) }) {
+		r.Title = ""
+	}
+}
+
 // PaseoRecords reads every stored agent record that is not archived.
 func PaseoRecords(paseoHome string) []PaseoAgent {
 	var out []PaseoAgent
@@ -145,6 +156,7 @@ func PaseoRecords(paseoHome string) []PaseoAgent {
 			if err != nil || json.Unmarshal(b, &rec) != nil || rec.ID == "" || rec.ArchivedAt != nil {
 				continue
 			}
+			rec.readTitle()
 			out = append(out, rec)
 		}
 	}
@@ -194,6 +206,7 @@ func PaseoRecord(paseoHome, uuid string) (paseoRecord, bool) {
 		if err != nil || json.Unmarshal(b, &rec) != nil {
 			continue
 		}
+		rec.readTitle()
 		return rec, true
 	}
 	return rec, false

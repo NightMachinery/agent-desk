@@ -1359,8 +1359,10 @@ blocking question: the desktop card on the machine it happened on, the
 remote channel when you are away, and Web Push always. Once the agent runs
 again, the desk marks the notice read, which takes the notification back.
 Only the machine the agent runs on does that: the desk sync brings its
-notices to the other machines, which cannot see the agent. An agent on no
-desk node, or one that stopped more than a day before the server first saw
+notices to the other machines, which cannot see the agent. Cards and notices
+name the agent by its Paseo title, or by its short id when the title has no
+letter or digit (Paseo titles an agent after its first prompt, which may be
+nothing but a code block's backticks). An agent on no desk node, or one that stopped more than a day before the server first saw
 it, is listed but not told.
 
 ### Every machine's stopped agents
