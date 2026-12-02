@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { arrival, arrivalHooks, arrivedAuto, cancelArrival, isAutoArrival, routeMoved, settleArrival } from './arrival.js';
+import { arrival, arrivalHooks, arrivedAuto, cancelArrival, isAutoArrival, routeMoved, settleArrival, stepArrival } from './arrival.js';
 
 const sent = [];
 arrivalHooks({ poster: async (id) => sent.push(id) });
@@ -86,4 +86,29 @@ test('settling keeps the row listed before the read goes out', async () => {
   await Promise.resolve();
   assert.deepEqual(order, ['hold e-full-1 t-1', 'read t-1']);
   arrivalHooks({ poster: async (id) => sent.push(id), hold: () => {} });
+});
+
+test('n opens an arrival, and reads the arrival it leaves only once', async () => {
+  reset();
+  stepArrival('', 't-1', true); // n from the list
+  arrival.pending = true; // Detail: opening would have read it
+  routeMoved('', 't-1');
+  await Promise.resolve();
+  assert.deepEqual(sent, [], 'shown, not read');
+  stepArrival('t-1', 't-2', true); // n again
+  routeMoved('t-1', 't-2');
+  await Promise.resolve();
+  assert.deepEqual(sent, ['t-1']);
+  assert.ok(isAutoArrival('t-2'));
+});
+
+test('N back from an arrival leaves it unread', async () => {
+  reset();
+  arrivedAuto('t-2');
+  arrival.pending = true;
+  stepArrival('t-2', 't-1', false);
+  routeMoved('t-2', 't-1');
+  await Promise.resolve();
+  assert.deepEqual(sent, []);
+  assert.ok(isAutoArrival('t-1'));
 });

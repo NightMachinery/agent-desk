@@ -73,10 +73,10 @@
   // Opening an item reads it. Not a question: reading one dismisses it.
   // Nor a deliverable that offers something to open (lib/opens.js): that is
   // read once the user opens it (readOpened) or dismisses it.
-  // Nor an item the page moved to by itself (arrival.js): that is read once
-  // the user acts on it or moves on. Nor one with a draft (here or on the
-  // desk): it stays unread until the draft is sent or discarded, and is
-  // read then. Nor one the cursor reached in visual mode: that selects rows
+  // Nor an item auto-navigation picked (arrival.js: the page's move-on, n
+  // and N): that is read once the user acts on it or moves on. Nor one with
+  // a draft (here or on the desk): it stays unread until the draft is sent
+  // or discarded, and is read then. Nor one the cursor reached in visual mode: that selects rows
   // to act on, so they stay as they were until the action (not tracked, so
   // leaving visual mode reads nothing either).
   let draftTick = $state(0);

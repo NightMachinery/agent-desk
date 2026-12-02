@@ -1,8 +1,9 @@
-// Auto arrivals: an item the page moved to by itself (moving on after an
-// answer, a dismissal or a message) is not read just by being shown. It is
-// read once the user acts: leaves it for another item or the list, or
-// answers or messages from it. Back or Undo on the move-on toast cancels
-// the arrival, leaving the item unread.
+// Auto arrivals: an item auto-navigation picked (the page moving on by
+// itself after an answer, a dismissal or a message, or n and N) is not read
+// just by being shown. It is read once the user acts: leaves it for another
+// item or the list (n onward included), or answers or messages from it.
+// Back or Undo on the move-on toast, or N back from it, cancels the arrival,
+// leaving the item unread.
 //
 // pending: the open arrival is one opening would have read (not a question,
 // which reading would dismiss, and still unread). Only then does settling
@@ -51,6 +52,15 @@ export function settleArrival(id) {
   if (!pending || held(id)) return;
   if (event) keep(event, id);
   send(id).then(() => after(), () => {});
+}
+
+/** n (forward) or N is about to open id from here: n reads an arrival it
+ * leaves, as moving on does; N leaves it unread, as Back does. Either way id
+ * is an arrival itself. Settled before id is set: there is one arrival. */
+export function stepArrival(here, id, forward) {
+  if (forward) settleArrival(here);
+  else cancelArrival(here);
+  arrivedAuto(id);
 }
 
 /** The open item changed from prev to cur. */

@@ -89,14 +89,17 @@ On a phone, or a window under 900 pixels wide, there is one pane at a time
   answer follows: the items opened least first, then blocked questions,
   questions with a default, deliverables, responses and notices, then the
   oldest (Settings, "Auto-navigation", changes it; see
-  [usage.md](usage.md)). `N`
-  retraces your `n` steps, back to the item each came from, though opening
+  [usage.md](usage.md)). The item `n` opens stays unread while you read
+  it, as one the page moves to after an answer does: `n` again (or `d`,
+  answering, a message, or opening another item) reads it, and `N` back
+  from it leaves it unread. `N`
+  retraces your `n` steps, back to the item each came from, though leaving
   it has read it by now; `n` then goes forward again along them. With nothing
   to retrace, `N` goes to the nearest open item before. When nothing open is
   left anywhere, `n` says "🎉 All caught up" and opens the Tasks page here,
   even an empty one (the toast's Back returns; pressing `n` again pulses
-  the toast instead of adding another). An item the page moved to by itself
-  after an answer counts as dealt with here, since leaving it reads it. When
+  the toast instead of adding another). An item `n` or the page moved to
+  counts as dealt with here, since leaving it reads it. When
   only the item shown is still open (a question, an item with a draft, a
   delivery not opened yet), `n` stays and the same toast says "Nothing else
   open: this is the last one". Answering or sending on your last open item

@@ -5,7 +5,7 @@
 import { flushSync } from 'svelte';
 import { requestFocus } from './focus.js';
 import { ALL_CLEAR, ALL_CLEAR_KEY } from './moveon.js';
-import { arrival, isAutoArrival } from './arrival.js';
+import { arrival, isAutoArrival, stepArrival } from './arrival.js';
 import { itemMarkdown } from './itemmd.js';
 import { route, go, pageOpen, showMode, showOver } from './route.svelte.js';
 import { nav, navNext, step } from './nav.svelte.js';
@@ -67,21 +67,23 @@ function stepBy(n) {
 const edge = (last) => openItem(last ? nav.order[nav.order.length - 1] : nav.order[0]);
 /** n and N walk the open items like back and forward. n goes to the next
  * open item (where moving on after an answer goes) and remembers where it
- * came from; N retraces those steps, because opening an item reads it, so
- * the items behind are no longer open by the time you want them back. With
- * nothing to retrace, N goes to the nearest open item before. Pinned items
- * are skipped. */
+ * came from; N retraces those steps, because leaving an item for the next
+ * reads it, so the items behind are no longer open by the time you want
+ * them back. With nothing to retrace, N goes to the nearest open item
+ * before. Pinned items are skipped. What either opens is an auto arrival
+ * (arrival.js): unread until n moves on from it or you act on it. */
 const back = [];
 const ahead = [];
 const listed = (id) => id && id !== route.item && nav.order.includes(id);
 function openOpen(dir) {
   const here = route.item;
   const [from, to] = dir > 0 ? [ahead, back] : [back, ahead];
+  const arrive = (id) => (stepArrival(here, id, dir > 0), openItem(id));
   while (from.length) {
     const id = from.pop();
     if (!listed(id)) continue;
     if (here) to.push(here);
-    return openItem(id);
+    return arrive(id);
   }
   let id = '';
   if (dir > 0) id = navNext(here);
@@ -98,7 +100,7 @@ function openOpen(dir) {
   }
   if (here) (dir > 0 ? back : ahead).push(here);
   if (back.length > 100) back.shift();
-  openItem(id);
+  arrive(id);
 }
 
 /** Whether id stays open after it is left: a question, an item a draft
