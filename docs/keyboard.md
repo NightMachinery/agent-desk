@@ -94,7 +94,10 @@ On a phone, or a window under 900 pixels wide, there is one pane at a time
   answering, a message, or opening another item) reads it, and `N` back
   from it leaves it unread. `N`
   retraces your `n` steps, back to the item each came from, though leaving
-  it has read it by now; `n` then goes forward again along them. With nothing
+  it has read it by now; `n` then goes forward again along them. The page
+  moving on by itself after an answer or a message is such a step too, so
+  `N` returns to the item you answered, as the toast's Back does (the
+  button shows `N`), even after the item has left the list. With nothing
   to retrace, `N` goes to the nearest open item before. When nothing open is
   left anywhere, `n` says "🎉 All caught up" and opens the Tasks page here,
   even an empty one (the toast's Back returns; pressing `n` again pulses
@@ -103,7 +106,8 @@ On a phone, or a window under 900 pixels wide, there is one pane at a time
   only the item shown is still open (a question, an item with a draft, a
   delivery not opened yet), `n` stays and the same toast says "Nothing else
   open: this is the last one". Answering or sending on your last open item
-  shows the same toast beside its own, with a Tasks button.
+  shows the same toast beside its own, with a Tasks button that shows `n`.
+  A toast button that a key also does shows that key, from your keymap.
 
 ## The detail pane
 

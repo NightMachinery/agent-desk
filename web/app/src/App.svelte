@@ -13,7 +13,7 @@
   import { hold, lingerIds, moved, onLingerEnd } from './lib/linger.svelte.js';
   import { arrivalHooks, cancelArrival, routeMoved } from './lib/arrival.js';
   import { post } from './lib/api.js';
-  import { keys, ctx, pane, onkeydown, loadUserKeys } from './lib/keys.svelte.js';
+  import { keys, ctx, pane, onkeydown, loadUserKeys, keyFor } from './lib/keys.svelte.js';
   import './lib/keymap.js';
   import Keys from './components/Keys.svelte';
   import ImageViewer from './components/ImageViewer.svelte';
@@ -408,7 +408,9 @@
       <div class="toast {t.kind}" class:bumped={t.bump > 0}>
         <span>{t.text}</span>
         {#if t.action}
-          <button class="toast-act" onclick={() => { const i = toasts.findIndex((x) => x.id === t.id); if (i >= 0) toasts.splice(i, 1); t.action.run(); }}>{t.action.label}</button>
+          <!-- action.cmd: the command whose key does the same, named on the button. -->
+          {@const key = t.action.cmd ? keyFor(t.action.cmd) : ''}
+          <button class="toast-act" onclick={() => { const i = toasts.findIndex((x) => x.id === t.id); if (i >= 0) toasts.splice(i, 1); t.action.run(); }}>{t.action.label}{#if key}<kbd>{key}</kbd>{/if}</button>
         {/if}
       </div>
     {/key}
@@ -606,6 +608,17 @@
     font-weight: 600;
     padding: 3px 10px;
     cursor: pointer;
+  }
+  /* On the toast's own colour, not the page's: the page's kbd background
+     would sit under white text. */
+  .toast-act kbd {
+    margin-left: 7px;
+    padding: 0 5px;
+    border: 1px solid currentColor;
+    border-radius: 4px;
+    background: rgb(255 255 255 / 0.18);
+    color: inherit;
+    font: 600 11px/16px var(--mono);
   }
   .toast.error {
     background: var(--blocked);

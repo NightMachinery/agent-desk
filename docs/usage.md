@@ -669,7 +669,8 @@ dismiss a question, the page moves on: on a wide screen to the next question
 still in the list (else the next item), skipping pinned items wherever they
 are listed, and back to the list when only pinned items are left; on a phone
 back to the list. Sending a message in a conversation moves on the same way.
-The toast's Back (Undo for a dismissal) returns to it. Settings, "Move to the
+The toast's Back (Undo for a dismissal) returns to it; `N` returns to it
+too, without undoing, so the Back button shows `N`. Settings, "Move to the
 next item" (per device), turns either case off, so you stay on the item.
 An item the page moved you to, or that `n` or `N` opened (see
 [keyboard.md](keyboard.md)), is not marked read just by being shown: it

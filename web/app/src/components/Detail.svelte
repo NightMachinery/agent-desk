@@ -24,6 +24,7 @@
   import { deliversSomething, opensDelivery } from '../lib/opens.js';
   import { ALL_CLEAR, ALL_CLEAR_KEY } from '../lib/moveon.js';
   import { arrival, arrivedAuto, cancelArrival, settleArrival } from '../lib/arrival.js';
+  import { movedOnFrom } from '../lib/steps.js';
   import { ui } from '../lib/ui.svelte.js';
   import { keys, syncMode } from '../lib/keys.svelte.js';
   import { askStatus, noteLabel, toldText, deferOff, DEFER_WHY, QUOTA_WHY } from '../lib/taskstatus.js';
@@ -275,26 +276,29 @@
   // Once a question is dealt with (answered, approved, denied, dismissed) or
   // a message is sent in a conversation, move on: on a wide screen to the
   // next open item in auto-navigation's order (moveon.js), on a phone back
-  // to the list. The toast's
-  // Back returns to it. Settings can keep either case on the item
-  // (ui.nextAfterQuestion, ui.nextAfterMessage); then only the toast shows,
-  // with Undo when there is one.
+  // to the list. The toast's Back returns to it, and so does N: the move is
+  // a step in n and N's history (steps.js), and the button names N's key.
+  // Settings can keep either case on the item (ui.nextAfterQuestion,
+  // ui.nextAfterMessage); then only the toast shows, with Undo when there
+  // is one.
   const wide = () => typeof matchMedia === 'function' && matchMedia('(min-width: 901px)').matches;
   function moveOn(text, back = null, enabled = ui.nextAfterQuestion) {
     settleArrival(route.item); // acting on an arrival reads it
     // The last open item dealt with: say so beside the usual toast, with the
     // Tasks page one click away (n would open it).
-    if (!navNext(route.item)) toast(ALL_CLEAR, 'ok', 6000, { label: 'Tasks', run: () => go({ item: '', tasks: true }) }, ALL_CLEAR_KEY);
+    if (!navNext(route.item)) toast(ALL_CLEAR, 'ok', 6000, { label: 'Tasks', cmd: 'next-open', run: () => go({ item: '', tasks: true }) }, ALL_CLEAR_KEY);
     if (!enabled) {
       toast(text, 'ok', 6000, back ? { label: 'Undo', run: back } : null);
       return;
     }
     const here = route.item;
     const next = wide() ? navNext(here) : '';
+    movedOnFrom(here);
     arrivedAuto(next);
     setTimeout(() => go({ item: next }), 0); // after the composer has finished with its draft
     toast(text, 'ok', 6000, {
       label: back ? 'Undo' : 'Back',
+      cmd: back ? '' : 'prev-open', // N does not undo
       run: () => {
         cancelArrival(next); // a glance, not a read
         if (back) back();

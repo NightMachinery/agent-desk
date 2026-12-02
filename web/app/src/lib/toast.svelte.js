@@ -2,7 +2,9 @@ export const toasts = $state([]);
 let next = 0;
 
 /** Shows a short message; kind is info, ok or error. An action
- * ({label, run}) adds a button, such as Undo, that closes the toast. A key
+ * ({label, run}) adds a button, such as Undo, that closes the toast; its
+ * cmd, when given, names the command whose key does the same, and the
+ * button shows that key (the user's keymap, so a rebound key shows). A key
  * makes the toast single: showing it again while it is up pulses the one
  * shown (with the new text and action) and restarts its timer instead of
  * stacking a copy. */
