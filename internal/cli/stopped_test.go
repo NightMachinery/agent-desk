@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/NightMachinery/agent-desk/internal/desk"
+	"github.com/NightMachinery/agent-desk/internal/ident"
 	"github.com/NightMachinery/agent-desk/internal/store"
 )
 
@@ -138,6 +139,21 @@ func TestStoppedByError(t *testing.T) {
 	if out := h.ok(env, "", "quota", "list"); !strings.Contains(out, coord+"  Coordinator") {
 		t.Fatalf("old failure not listed: %s", out)
 	}
+
+	// Another machine's notice, synced here, is about an agent this machine
+	// cannot see: it stays unread, for that machine to read once its agent
+	// runs again.
+	a, _, _ := h.app(env, "")
+	away := a.event("tell", "example-proj/r1/coord", ident.From{}, "stopped", map[string]any{"stopped": stoppedMeta{
+		Paseo: "77777777-0000-4000-8000-000000000001", Turn: "2026-03-04T09:40:00Z", Error: login, Login: true}})
+	away.Host, away.Title = "otherhost", "Elsewhere is logged out"
+	must(t, a.commit([]store.Event{away}, "-"))
+	_, notices, unread = stoppedNoticesNow(t, h, env)
+	for i, n := range notices {
+		if n.ID == away.ID && !unread[i] {
+			t.Fatal("this machine read another machine's notice")
+		}
+	}
 }
 
 func TestLoginError(t *testing.T) {
@@ -146,6 +162,7 @@ func TestLoginError(t *testing.T) {
 		"Invalid API key · Please run /login",
 		`API Error: 401 {"type":"error","error":{"type":"authentication_error","message":"OAuth token has expired."}}`,
 		"Your access token could not be refreshed because your refresh token was already used. Please log out and sign in again.",
+		"Failed to authenticate: this login reached its time limit and cannot be renewed. Run `claude auth login` to sign in again",
 	} {
 		if !LoginError.MatchString(s) {
 			t.Errorf("not a login error: %s", s)

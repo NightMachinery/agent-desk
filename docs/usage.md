@@ -1358,7 +1358,11 @@ it). Its notification class is `stopped`, which by default notifies like a
 blocking question: the desktop card on the machine it happened on, the
 remote channel when you are away, and Web Push always. Once the agent runs
 again, the desk marks the notice read, which takes the notification back.
-An agent on no desk node, or one that stopped more than a day before the
+Only the machine the agent runs on does that: the desk sync brings its
+notices to the other machines, which cannot see the agent. The live list
+under Stopped by an error shows only the agents of the machine whose
+dashboard you are on, so another machine's stopped agent reaches you as
+its notice. An agent on no desk node, or one that stopped more than a day before the
 server first saw it, is listed but not told.
 
 The server sees only what Paseo records as a failed turn. Claude Code ends

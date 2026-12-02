@@ -21,7 +21,10 @@ import (
 // The notice is the agent's: it goes to the node its session holds (else
 // to its nearest Paseo ancestor's), from that node's holder, so Reply on it
 // reaches the agent (or the parent that runs it). Once the agent runs again,
-// the desk marks the notice read, which takes the notification back.
+// the desk marks the notice read, which takes the notification back. Each
+// machine looks after the notices it filed, about its own Paseo agents: the
+// desk sync brings it the other machines' notices too, about agents it
+// cannot see, which it would otherwise take for agents that have run since.
 //
 // A usage-limit error is left to Out of quota and its auto-continue.
 
@@ -86,10 +89,10 @@ func (a *App) stoppedNotices() ([]string, error) {
 	for _, r := range recs {
 		byID[r.ID] = r
 	}
-	// The latest notice about each agent.
+	// The latest notice this machine filed about each agent.
 	last := map[string]store.Event{}
 	for _, e := range d.Events {
-		if m, ok := stoppedOf(e); ok {
+		if m, ok := stoppedOf(e); ok && e.Host == a.Host {
 			last[m.Paseo] = e
 		}
 	}
