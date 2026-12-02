@@ -34,14 +34,12 @@ func (a *App) archiveAgent(id string) (string, error) {
 	return "Archived " + name + ".", nil
 }
 
-// apiAgentAct acts on a Paseo agent: archive.
+// apiAgentAct acts on a Paseo agent: archive, on the machine it runs on
+// (body.Host; stoppedsync.go).
 func (s *server) apiAgentAct(app *App, body request) (any, error) {
 	switch body.Action {
 	case "archive":
-		note, err := app.archiveAgent(body.ID)
-		// Read Paseo's records again: the page reloads after this, and its
-		// views and the Out of quota list then leave the agent out.
-		expireLive()
+		note, err := s.actOn(app, stoppedAct{Host: body.Host, Action: "archive", Paseo: body.ID})
 		return map[string]string{"note": note}, err
 	}
 	return nil, usagef("agent action is archive")

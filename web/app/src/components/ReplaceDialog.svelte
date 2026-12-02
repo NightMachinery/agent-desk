@@ -13,8 +13,9 @@
   import { onMount } from 'svelte';
   import Sheet from './Sheet.svelte';
 
-  /** agent: a card of api/quota; presets: the config's [quota] profiles. */
-  let { agent = null, presets = [], onclose = () => {}, ondone = () => {} } = $props();
+  /** agent: a card of api/quota; presets: the [quota] profiles of its
+   * machine; remote: it runs on another machine, which starts the new agent. */
+  let { agent = null, presets = [], remote = false, onclose = () => {}, ondone = () => {} } = $props();
 
   const KEY = 'agent-desk:replace';
   const saved = (() => {
@@ -94,7 +95,7 @@
     starting = true;
     failed = '';
     try {
-      const res = await post('quota', { action: 'replace', id: agent.paseo, profile });
+      const res = await post('quota', { action: 'replace', id: agent.paseo, profile, host: agent.host });
       try {
         localStorage.setItem(KEY, JSON.stringify({ provider, models: { ...remembered, [provider]: { model, thinking } } }));
       } catch {
@@ -138,7 +139,8 @@
   <form bind:this={form} onsubmit={start}>
     <header>
       <p class="lead">A new agent recovers its partial work, takes over its role and desk nodes, and archives it.
-        {#if agent?.model}It ran <span class="mono">{agent.provider}/{agent.model}{agent.thinking ? '@' + agent.thinking : ''}</span>.{/if}</p>
+        {#if agent?.model}It ran <span class="mono">{agent.provider}/{agent.model}{agent.thinking ? '@' + agent.thinking : ''}</span>.{/if}
+        {#if remote}It runs on {agent.host}, which starts the new agent there; the providers and quota below are this machine's.{/if}</p>
     </header>
 
     <fieldset class="providers" disabled={starting}>

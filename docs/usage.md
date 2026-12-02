@@ -1359,11 +1359,35 @@ blocking question: the desktop card on the machine it happened on, the
 remote channel when you are away, and Web Push always. Once the agent runs
 again, the desk marks the notice read, which takes the notification back.
 Only the machine the agent runs on does that: the desk sync brings its
-notices to the other machines, which cannot see the agent. The live list
-under Stopped by an error shows only the agents of the machine whose
-dashboard you are on, so another machine's stopped agent reaches you as
-its notice. An agent on no desk node, or one that stopped more than a day before the
-server first saw it, is listed but not told.
+notices to the other machines, which cannot see the agent. An agent on no
+desk node, or one that stopped more than a day before the server first saw
+it, is listed but not told.
+
+### Every machine's stopped agents
+
+Stopped by an error and Out of quota (below) list the stopped agents of every machine the desk syncs with,
+not only the machine whose dashboard you are on. Another machine's card says
+**on <host>** before its provider, and its buttons (Resume, Ask parent,
+Replace, Archive, Auto-continue) run on that machine, as if pressed on its
+own dashboard; the dashboard waits for that machine's answer (up to a minute
+and a half) and shows it. Dismissing stays this dashboard's own. Replace
+offers this machine's providers and quota, and the agent's machine starts
+the new agent, so pick a provider it has too. The per-agent cache control
+shows only for this machine's agents.
+
+How it travels: each desk server sends its own list to the desks it syncs
+with once a minute, and the answer brings back the lists the other side has
+(a hub's own and those of its other peers), so a list is at most a minute or
+two old. The request is held open like a sync read, and an action on that
+machine's agent goes back down it. A machine that holds no request open is
+asked directly when this desk syncs with it, and through the hub otherwise.
+A list stops showing three minutes after its machine last sent one (it is
+asleep, say); pressing a button for an agent of a machine that is not in
+touch fails at once, and nothing is left to run when it wakes. Nothing of
+this is written to the desk. Sync peers are trusted with it: a peer can
+already deliver any message to this machine's agents, and an action reaches
+only this machine's agents, through its own dashboard's code.
+`agent-desk quota list` shows only this machine's agents.
 
 The server sees only what Paseo records as a failed turn. Claude Code ends
 some turns at an API error with an ordinary reply, which Paseo records as a
@@ -1689,6 +1713,9 @@ changing `[sync]`. What it does:
 - A message or answer for a session on another machine is not pushed over
   ssh while the sync with that machine is live (an exchange in the last two
   minutes); it rides the sync. `ssh_hosts` stays the fallback.
+- Each machine's stopped agents (Out of quota, Stopped by an error) go to
+  the others' dashboards, and their buttons work from any of them (see
+  "Every machine's stopped agents").
 
     agent-desk sync                 # mode, peers, last exchange, why one fails
     agent-desk sync now [<host>]    # exchange once from the command line, with no server

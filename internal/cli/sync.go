@@ -720,6 +720,7 @@ func (s *server) syncLoop(ctx context.Context) {
 		names[i] = t.Host
 		go s.syncPeerLoop(ctx, t, token, hub, true)
 		go s.syncPeerLoop(ctx, t, token, hub, false)
+		go s.stoppedPeerLoop(ctx, t, token, hub)
 	}
 	fmt.Fprintf(s.logger, "agent-desk: syncing with %s\n", strings.Join(names, ", "))
 	<-ctx.Done()

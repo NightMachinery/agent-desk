@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"maps"
 	"mime"
 	"net"
 	"net/http"
@@ -76,11 +75,18 @@ type server struct {
 	// forwarded trusts X-Forwarded-Host: set on a unix socket, which only
 	// its owner, the proxy in front, can reach.
 	forwarded bool
-	// quota caches the stopped agents for a little while: listing them
-	// reads every agent's last turn.
-	quotaMu   sync.Mutex
-	quotaAt   time.Time
-	quotaResp map[string]any
+	// quota caches this machine's stopped agents for a little while:
+	// listing them reads every agent's last turn.
+	quotaMu  sync.Mutex
+	quotaAt  time.Time
+	quotaOwn *stoppedList
+	// The other machines' stopped agents, and the actions on them waiting
+	// to be handed out (stoppedsync.go).
+	stoppedMu    sync.Mutex
+	remote       map[string]remoteStopped
+	pollers      map[string]*stoppedPoller
+	waiting      map[string]chan stoppedResult
+	stoppedDirty atomic.Bool // this machine's list changed: send it now
 	// The provider choices for Replace (apiProviders).
 	provMu         sync.Mutex
 	provResp       []ProviderChoice
@@ -237,6 +243,8 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /api/sync/media", s.apiSyncMedia)
 	mux.HandleFunc("GET /api/sync/media/{file}", s.apiSyncMedia)
 	mux.HandleFunc("PUT /api/sync/media/{file}", s.apiSyncMedia)
+	mux.HandleFunc("POST /api/sync/stopped", s.apiSyncStopped)
+	mux.HandleFunc("POST /api/sync/act", s.apiSyncAct)
 	s.voiceRoutes(mux)
 	mux.HandleFunc("GET /api/cache", s.apiCache)
 	mux.HandleFunc("POST /api/cache", s.action(s.apiCachePolicy))
@@ -335,6 +343,7 @@ type request struct {
 	// have their own.
 	Action  string `json:"action"`
 	Profile string `json:"profile"` // quota replace: the new agent's provider[/model][@thinking]
+	Host    string `json:"host"`    // quota, agent: the machine the agent runs on (empty: this one)
 	// task add: Title, Type and Parent (a task id); To is the node, Text
 	// the brief.
 	Title         string            `json:"title"`
@@ -1222,79 +1231,70 @@ func targetOf(d *desk.Desk, token string) (Target, error) {
 	return t, nil
 }
 
-// apiQuota lists the agents stopped at a usage limit (cached 30 s;
-// ?fresh=1 reads again).
+// apiQuota lists the stopped agents of this machine (cached 30 s; ?fresh=1
+// reads again) and of the other machines whose lists reached it
+// (stoppedsync.go), each with its host; "machines" says what each machine's
+// dashboard can do.
 func (s *server) apiQuota(w http.ResponseWriter, r *http.Request) {
-	// Under a focus, only the agents working inside it are listed. The desk
-	// is read before taking quotaMu.
-	var d *desk.Desk
+	// Under a focus, only the agents working inside it are listed.
+	d, _ := s.load(w)
+	if d == nil {
+		return
+	}
 	var focus []string
 	if r.URL.Query().Get("unfocused") != "1" {
-		d, _ = s.load(w)
-		if d == nil {
-			return
-		}
 		focus = d.FocusPrefixes()
 	}
-	s.mu.Lock()
-	c, configErr := s.a.config()
-	s.mu.Unlock()
-	s.quotaMu.Lock()
-	defer s.quotaMu.Unlock()
-	if r.URL.Query().Get("fresh") != "" || time.Since(s.quotaAt) >= 30*time.Second || s.quotaResp == nil {
-		if d == nil {
-			d, _ = s.load(w)
-			if d == nil {
-				return
-			}
-		}
-		if configErr != nil {
-			jsonError(w, http.StatusInternalServerError, configErr.Error())
-			return
-		}
-		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Minute)
-		defer cancel()
-		qs, err := s.a.quotaAgents(ctx, d, c)
-		if err != nil {
-			jsonError(w, http.StatusInternalServerError, err.Error())
-			return
-		}
-		s.quotaAt = time.Now()
-		profiles := c.Quota.Profiles
-		if profiles == nil {
-			profiles = []string{}
-		}
-		s.quotaResp = map[string]any{"agents": qs, "auto_continue": c.Quota.AutoContinueCommand != "",
-			"launch_ready": c.Tasks.LaunchCommand != "", "profiles": profiles}
+	maxAge := 30 * time.Second
+	if r.URL.Query().Get("fresh") != "" {
+		maxAge = 0
 	}
-	resp := maps.Clone(s.quotaResp)
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Minute)
+	defer cancel()
+	own, err := s.ownStopped(ctx, d, maxAge)
+	if err != nil {
+		jsonError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
 	hidden := s.a.quotaDismissed()
 	// An agent archived since the list was made leaves it now, not when
 	// the list is next made (that runs stopped_command, seconds long).
 	live := s.a.paseoLive()
+	seats := s.seatSnapshot()
 	kept := []QuotaAgent{}
-	for _, q := range resp["agents"].([]QuotaAgent) {
-		if live[q.Paseo] == "archived" {
-			continue
+	machines := map[string]stoppedMachine{own.Host: own.machine()}
+	add := func(q QuotaAgent, local bool) {
+		if local && live[q.Paseo] == "archived" {
+			return
 		}
 		inFocus := len(focus) == 0
 		for _, sc := range q.Scopes {
 			inFocus = inFocus || desk.InFocus(sc, focus)
 		}
-		if inFocus {
-			at, ok := hidden[q.Paseo]
-			q.Dismissed = ok && at == q.LastActive
-			kept = append(kept, q)
+		if !inFocus {
+			return
+		}
+		at, ok := hidden[q.Paseo]
+		q.Dismissed = ok && at == q.LastActive
+		if local {
+			if seat, ok := seats[q.Paseo]; ok {
+				q.Seat = &seat
+			}
+		}
+		kept = append(kept, q)
+	}
+	for _, q := range own.Agents {
+		add(q, true)
+	}
+	for _, l := range s.remoteLists() {
+		machines[l.Host] = l.machine()
+		for _, q := range l.Agents {
+			add(q, false)
 		}
 	}
-	seats := s.seatSnapshot()
-	for i := range kept {
-		if seat, ok := seats[kept[i].Paseo]; ok {
-			kept[i].Seat = &seat
-		}
-	}
-	resp["agents"] = kept
-	writeJSON(w, resp)
+	sort.SliceStable(kept, func(i, j int) bool { return kept[i].LastActive > kept[j].LastActive })
+	writeJSON(w, map[string]any{"agents": kept, "host": own.Host, "machines": machines,
+		"auto_continue": own.AutoContinue, "launch_ready": own.LaunchReady, "profiles": own.Profiles})
 }
 
 // seatTTL is how long the agents' seats are served before a background
@@ -1384,32 +1384,24 @@ func (s *server) apiAutoContinue(w http.ResponseWriter, r *http.Request) {
 }
 
 // apiQuotaAct acts on a stopped agent: auto-continue-on, auto-continue-off,
-// ask-parent, resume or replace (with an optional profile).
+// auto-continue-default, ask-parent, resume or replace (with an optional
+// profile), on the machine it runs on (body.Host; stoppedsync.go), or
+// dismisses or undismisses agents on this desk.
 func (s *server) apiQuotaAct(app *App, body request) (any, error) {
 	switch body.Action {
-	case "auto-continue-on", "auto-continue-off":
-		defer s.expireQuota()
-		return map[string]string{}, app.quotaAutoContinue(body.ID, body.Action == "auto-continue-on")
-	case "auto-continue-default":
-		defer s.expireQuota()
-		d, err := app.load()
-		if err != nil {
-			return nil, err
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
-		def, err := app.followAutoContinueDefault(ctx, d, body.ID)
-		state := "off"
-		if def.On {
-			state = "on"
-		}
-		return map[string]string{"note": "It follows its default again: " + state + " (" + def.From() + ")."}, err
+	case "auto-continue-on", "auto-continue-off", "auto-continue-default", "ask-parent", "replace", "resume":
+		note, err := s.actOn(app, stoppedAct{Host: body.Host, Action: body.Action, Paseo: body.ID, Profile: body.Profile})
+		return map[string]string{"note": note}, err
 	case "dismiss", "undismiss":
-		return map[string]string{}, app.quotaSetDismissed(body.list(body.ID), body.Action == "dismiss", nil, body.QuotaActivity)
-	case "ask-parent", "replace", "resume":
-		defer s.expireQuota()
-		out, err := app.quotaAct(body.Action, body.ID, body.Profile, false)
-		return map[string]string{"note": out}, err
+		// Another machine's agents have no record here: their last
+		// activity is the one its list gave.
+		elsewhere := map[string]string{}
+		for _, id := range body.list(body.ID) {
+			if q, ok := s.remoteAgent(id); ok {
+				elsewhere[id] = q.LastActive
+			}
+		}
+		return map[string]string{}, app.quotaSetDismissed(body.list(body.ID), body.Action == "dismiss", nil, body.QuotaActivity, elsewhere)
 	}
 	return nil, usagef("quota action is auto-continue-on, auto-continue-off, auto-continue-default, dismiss, undismiss, ask-parent, resume or replace")
 }
@@ -1418,6 +1410,7 @@ func (s *server) expireQuota() {
 	s.quotaMu.Lock()
 	s.quotaAt = time.Time{}
 	s.quotaMu.Unlock()
+	s.stoppedDirty.Store(true)
 }
 
 func (s *server) apiTarget(w http.ResponseWriter, r *http.Request) {

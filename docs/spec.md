@@ -665,6 +665,11 @@ One atomic commit group each. Stop after each phase and run its check.
      from Paseo's `lastError`, login errors marked, with Resume; one notice
      per failed turn (class `stopped`), read once the agent runs again.
      Built 2026-11-28 (docs/usage.md, "Agents stopped by an error").
+   - Every machine's stopped agents on every desk (asked by the user
+     2026-12-02, "desk should show error/out-of-quota from all machines!"):
+     each desk server sends its list over the sync, and the buttons on
+     another machine's agent run there, relayed back down the held request.
+     Built 2026-12-02 (docs/usage.md, "Every machine's stopped agents").
    - The screen lock (asked by the user 2026-11-17): one per machine, kind
      `screen` at `_desk/screen/<host>`; granted unasked only after the user
      has been idle 30 minutes, approved on the desk at any time otherwise;

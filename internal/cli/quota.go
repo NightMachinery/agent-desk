@@ -35,7 +35,10 @@ const (
 // QuotaAgent is one stopped agent.
 type QuotaAgent struct {
 	Paseo string `json:"paseo"`
-	Why   string `json:"why"` // StoppedQuota or StoppedError
+	// Host is the machine it runs on: the dashboard lists every machine's
+	// stopped agents (stoppedsync.go).
+	Host string `json:"host"`
+	Why  string `json:"why"` // StoppedQuota or StoppedError
 	// Error is what its failed turn said; Login, that it is a login error
 	// (the account is logged out), which only the user can fix.
 	Error      string     `json:"error,omitempty"`
@@ -131,7 +134,7 @@ func (a *App) quotaAgents(ctx context.Context, d *desk.Desk, c config.Config) ([
 	nodes := a.paseoHeld(d, byID)
 	for id, w := range why {
 		r := byID[id]
-		q := QuotaAgent{Paseo: id, Why: w, Title: r.Title, Provider: r.Provider, Model: r.Config.Model, Thinking: r.Config.Thinking, Cwd: r.Cwd, LastActive: r.LastActive,
+		q := QuotaAgent{Paseo: id, Host: a.Host, Why: w, Title: r.Title, Provider: r.Provider, Model: r.Config.Model, Thinking: r.Config.Thinking, Cwd: r.Cwd, LastActive: r.LastActive,
 			Children: []AgentRef{}, Nodes: nodes(id), Scopes: []string{}, AutoContinue: auto[id]}
 		if w == StoppedError {
 			q.Error = strings.TrimSpace(r.LastError)
@@ -386,7 +389,7 @@ func (a *App) quotaDismissed() map[string]string {
 // quotaDismiss hides stopped agent id (or, with on false, shows it again).
 func (a *App) quotaDismiss(id string, on bool) error {
 	if !on {
-		return a.quotaSetDismissed([]string{id}, false, nil, nil)
+		return a.quotaSetDismissed([]string{id}, false, nil, nil, nil)
 	}
 	qs, err := a.quotaLoad()
 	if err != nil {
@@ -396,12 +399,14 @@ func (a *App) quotaDismiss(id string, on bool) error {
 	for _, q := range qs {
 		stopped[q.Paseo] = q.LastActive
 	}
-	return a.quotaSetDismissed([]string{id}, true, stopped, nil)
+	return a.quotaSetDismissed([]string{id}, true, stopped, nil, nil)
 }
 
 // quotaSetDismissed writes the whole selection atomically. The dashboard
-// already displayed the stopped agents, so it only needs their own records.
-func (a *App) quotaSetDismissed(ids []string, on bool, stopped, displayed map[string]string) error {
+// already displayed the stopped agents, so it only needs their own records;
+// elsewhere has the last activity of other machines' agents, which have
+// none here.
+func (a *App) quotaSetDismissed(ids []string, on bool, stopped, displayed, elsewhere map[string]string) error {
 	if len(ids) == 0 || slices.Contains(ids, "") {
 		return usagef("choose an agent to dismiss or show again")
 	}
@@ -420,6 +425,9 @@ func (a *App) quotaSetDismissed(ids []string, on bool, stopped, displayed map[st
 		if stopped == nil {
 			rec, ok := ident.PaseoRecord(a.paseoHome(), id)
 			at, found = rec.LastActive, ok && rec.ID == id && rec.ArchivedAt == nil
+		}
+		if far, ok := elsewhere[id]; ok && !found {
+			at, found = far, true
 		}
 		if !found {
 			return fmt.Errorf("%s is not a stopped agent (agent-desk quota list)", id)

@@ -10,6 +10,9 @@
   // ancestor's) are listed.
   // Several can be selected (checkboxes in the list's Select mode, or
   // ⌘/Ctrl-click a card) to copy their Paseo ids, one per line.
+  // Every machine's stopped agents are listed: another machine's (a.host is
+  // not data.host) say where they run, and their buttons run there, relayed
+  // over the desk sync; what each machine can do is data.machines[host].
   import { availableText } from '../lib/quotatime.js';
   import { SvelteSet } from 'svelte/reactivity';
   import CopyIds from './CopyIds.svelte';
@@ -25,13 +28,16 @@
 
   let { why = 'quota', stamp = '', path = '', collapsed = false, count = $bindable(0), hiddenCount = $bindable(0) } = $props();
   const failedHere = $derived(why === 'error');
-  let data = $state({ agents: [], profiles: [] });
+  let data = $state(/** @type {any} */ ({ agents: [], profiles: [], host: '', machines: {} }));
   let busy = $state('');
   let replacing = $state(null); // the agent the Replace dialog is open for
   let showDismissed = $state(false);
   let revision = 0;
   let loadSeq = 0;
 
+  const remote = (a) => !!a.host && !!data.host && a.host !== data.host;
+  /** What the agent's machine offers: auto_continue, launch_ready, profiles. */
+  const machine = (a) => data.machines?.[a.host] ?? data;
   const inScope = (a) => !path || (a.scopes ?? []).some((sc) => sc === path || sc.startsWith(path + '/'));
   // The card names its desk nodes: several as "N nodes" with the paths in
   // the tooltip, one by its path unless it is this page's node.
@@ -133,7 +139,7 @@
     if (busy) return;
     busy = a.paseo + 'archive';
     try {
-      if (!(await archiveAgent(a.paseo, a.title))) return;
+      if (!(await archiveAgent(a.paseo, a.title, a.host))) return;
       revision++;
       data.agents = data.agents.filter((x) => x.paseo !== a.paseo);
     } finally {
@@ -145,7 +151,7 @@
   async function act(a, action, label, profile = '') {
     busy = a.paseo + action;
     try {
-      const res = await post('quota', { action, id: a.paseo, profile });
+      const res = await post('quota', { action, id: a.paseo, profile, host: a.host });
       toast(res.note || label, 'ok', 6000);
       await load(true);
     } catch (err) {
@@ -207,6 +213,7 @@
         </div>
       </div>
       <div class="meta faint">
+        {#if remote(a)}<span class="host" title={`It runs on ${a.host}: its buttons run there, through the desk sync`}>on {a.host}</span>{/if}
         <span>{a.provider}</span>
         {#if a.last_active}<span>stopped {ago(a.last_active)}</span>{/if}
         {#if !failedHere && availableText(a.seat, now)}<span class="seat" class:ok={a.seat.verdict === 'usable'} title={'Account ' + a.seat.account}>{availableText(a.seat, now)}</span>{/if}
@@ -219,14 +226,14 @@
         <div class="err">{#if a.login}<span class="login" title="The account is logged out, or its login expired: log it in again (Claude Code: /login; Codex: codex login), then press Resume">logged out</span>{/if}<span class="mono">{a.error}</span></div>
       {/if}
       <div class="acts">
-        {#if !failedHere && data.auto_continue}
+        {#if !failedHere && machine(a).auto_continue}
           <label class="toggle" title="Send it Continue. when its own quota returns (the auto-continue watcher)">
             <input type="checkbox" checked={a.auto_continue} {...off(undefined, [busy, BUSY])}
               onchange={() => act(a, a.auto_continue ? 'auto-continue-off' : 'auto-continue-on', a.auto_continue ? 'Auto-continue off.' : 'Auto-continue on.')} />
             Auto-continue
           </label>
         {/if}
-        <CacheControl paseo={a.paseo} />
+        {#if !remote(a)}<CacheControl paseo={a.paseo} />{/if}
         <div class="btns">
         {#if failedHere}
           <button data-cmd="quota-resume" class="btn small primary" {...off(`Tell it to carry on with the turn that failed${a.login ? ', once its account is logged in again' : ''} (prompt: resume-agent.md)`, [busy, BUSY])}
@@ -238,7 +245,7 @@
         {/if}
         <button class="btn small" data-cmd="quota-archive" {...off('Archive it in Paseo: it leaves this list (messaging it from the desk revives it)', [busy, BUSY])}
           onclick={() => archive(a)}>Archive</button>
-        {#if data.launch_ready}
+        {#if machine(a).launch_ready}
           <button class="btn small" data-cmd="quota-replace"
             {...off('Start a new agent on a provider you pick, that recovers its partial work, takes over its role and archives it (prompt: replace-agent.md)', [busy, BUSY])}
             onclick={() => (replacing = a)}>Replace…</button>
@@ -248,7 +255,7 @@
     </div>
   {/each}
   {#if replacing}
-    <ReplaceDialog agent={replacing} presets={data.profiles ?? []} onclose={() => (replacing = null)} ondone={() => load(true)} />
+    <ReplaceDialog agent={replacing} presets={machine(replacing).profiles ?? []} remote={remote(replacing)} onclose={() => (replacing = null)} ondone={() => load(true)} />
   {/if}
   {#if dismissed}
     <button data-keys="none" class="more faint" onclick={() => (showDismissed = !showDismissed)}>
@@ -360,6 +367,10 @@
     flex-wrap: wrap;
     gap: 0 6px;
     font-size: 12.5px;
+  }
+  .meta .host {
+    color: var(--accent);
+    font-weight: 600;
   }
   .meta .seat {
     color: var(--blocked);
