@@ -13,7 +13,7 @@ import { nav, navNext, step } from './nav.svelte.js';
 import { sel, toggle, toggleAll, clear } from './select.svelte.js';
 import { copy } from './format.js';
 import { tipText } from './tooltip.js';
-import { toast, bump } from './toast.svelte.js';
+import { toast, bump, undo, canUndo } from './toast.svelte.js';
 import { get, post } from './api.js';
 import { exportHref, download } from './exports.js';
 import { ui, setNav, toggleSection, toggleLater, showDeliverables, deliverableModeLabel, showTasks, taskModeLabel, showFinished, finishedModeLabel } from './ui.svelte.js';
@@ -508,6 +508,7 @@ C('prev-open', 'Back along your n steps (else the previous open item)', () => op
 C('search', 'Search', search);
 C('search-clear', 'Clear the search', () => go({ q: '', item: '' }, { replace: true }), { when: () => !!route.q, need: 'a search' });
 C('escape', 'Back out: selected field, visual mode, selection, item, page, search', escape, { palette: false });
+C('undo', 'Undo: press Undo on the newest toast that offers it', undo, { when: canUndo, need: 'a toast offering Undo (it lasts while the toast is up)' });
 
 // Going places.
 C('next-item', 'Next item', (n) => stepBy(n));

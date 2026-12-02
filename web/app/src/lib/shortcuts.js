@@ -78,6 +78,7 @@ const cheatsheet = [
       [[k('focus-item')], 'Scroll back to it (in a conversation, to the top)'],
       [[k('message')], 'Message its agent'],
       [[k('read'), k('unread')], 'Read (dismiss) or unread'],
+      [[k('undo')], "Undo, while a toast offers it"],
       [[k('pin')], 'Pin or unpin'],
       [[k('defer')], 'Defer or undefer'],
       [[k('close')], 'Close it'],

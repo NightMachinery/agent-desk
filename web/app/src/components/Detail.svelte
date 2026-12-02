@@ -298,7 +298,7 @@
     setTimeout(() => go({ item: next }), 0); // after the composer has finished with its draft
     toast(text, 'ok', 6000, {
       label: back ? 'Undo' : 'Back',
-      cmd: back ? '' : 'prev-open', // N does not undo
+      cmd: back ? 'undo' : 'prev-open', // N goes back without undoing
       run: () => {
         cancelArrival(next); // a glance, not a read
         if (back) back();

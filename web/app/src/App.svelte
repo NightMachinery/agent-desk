@@ -7,7 +7,7 @@
   import { hasDraft, onDraftChange, onItemDraftDropped } from './lib/drafts.js';
   import { act, change, onTaken, patchedPage, shown, ticket } from './lib/pending.svelte.js';
   import { startOutbox } from './lib/outbox.svelte.js';
-  import { toasts } from './lib/toast.svelte.js';
+  import { toasts, press } from './lib/toast.svelte.js';
   import { desk } from './lib/desk.svelte.js';
   import { untrack } from 'svelte';
   import { hold, lingerIds, moved, onLingerEnd } from './lib/linger.svelte.js';
@@ -410,7 +410,7 @@
         {#if t.action}
           <!-- action.cmd: the command whose key does the same, named on the button. -->
           {@const key = t.action.cmd ? keyFor(t.action.cmd) : ''}
-          <button class="toast-act" onclick={() => { const i = toasts.findIndex((x) => x.id === t.id); if (i >= 0) toasts.splice(i, 1); t.action.run(); }}>{t.action.label}{#if key}<kbd>{key}</kbd>{/if}</button>
+          <button class="toast-act" onclick={() => press(t)}>{t.action.label}{#if key}<kbd>{key}</kbd>{/if}</button>
         {/if}
       </div>
     {/key}

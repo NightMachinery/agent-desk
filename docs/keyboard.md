@@ -129,6 +129,9 @@ On a phone, or a window under 900 pixels wide, there is one pane at a time
   on as Settings say. `U`: mark unread; on a dismissed
   question, put it back in Needs you. `p`: pin or unpin. With a selection,
   these act on every selected item.
+- `u`: undo. It presses Undo on the newest toast that offers one (marking
+  read, a dismissal, a discarded draft, a deferral, a task checked off), so
+  it works while that toast is up; each Undo button shows `u`.
 - `x`: select or unselect it.
 - `yy` copies a link to it, `yi` its id, `ya` its agent's Paseo id, `yr`
   the session's resume command, `yp` the path, `yf` any event on screen by
