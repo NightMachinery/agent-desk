@@ -25,6 +25,9 @@
   const remote = $derived(item.event.host && item.event.host !== desk.host);
   const preview = $derived(previewLine(item.event.body));
   const picked = $derived(sel.ids.has(item.display_id));
+  // A question is never unread, and opening it leaves it waiting on you: it
+  // counts as read once dismissed or answered.
+  const read = $derived(item.event.kind === 'ask' ? !!(item.dismissed || item.question?.answer_id) : !item.unread);
 
   // Cmd-, ctrl- or shift-click selects instead of opening; so does any tap
   // while selecting.
@@ -88,7 +91,7 @@
   class:picked
   class:unread={item.unread}
   class:lingering={dimmed(item.event.id) && route.item !== item.display_id && !drafted}
-  class:read-open={route.item === item.display_id && !item.unread && !drafted}
+  class:read-open={route.item === item.display_id && read && !drafted}
   data-item={item.display_id}
   href={href({ item: item.display_id })}
   {onclick}

@@ -639,7 +639,9 @@ not count; shown inside a conversation, it has its own Open and Dismiss
 buttons (`O` and `D`), and either reads it), but the row stays where it
 is, dimmed once you open another, for a minute (Settings: "Keep a read item
 in the list for", per device). The icon beside its id marks it unread
-again, and the pin icon keeps it under Pinned.
+again, and the pin icon keeps it under Pinned. A question's row stays at
+full strength while it waits on you, open or not; it dims only once you
+answer or dismiss it.
 
 **Defer** (the clock icon beside the pin, `SPC b z`, or Defer in the
 selection bar) is for "not now, but don't lose it". A deferred question,
