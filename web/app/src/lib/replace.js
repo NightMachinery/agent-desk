@@ -75,3 +75,14 @@ export function parseProfile(s = '') {
   const slash = head.indexOf('/');
   return slash < 0 ? { provider: head, model: '', thinking } : { provider: head.slice(0, slash), model: head.slice(slash + 1), thinking };
 }
+
+/**
+ * The footer's words for a profile: "Codex · GPT 6.2 Sol · high", with the
+ * provider's and model's labels where Paseo gives them; '' for no provider.
+ */
+export function profileSummary(providers, provider, model = '', thinking = '') {
+  if (!provider) return '';
+  const p = (providers ?? []).find((x) => x.id === provider);
+  const m = model ? ((p?.models ?? []).find((x) => x.id === model)?.label ?? model) : '';
+  return `${p?.label ?? provider} · ${m || 'default model'}${thinking ? ' · ' + thinking : ''}`;
+}

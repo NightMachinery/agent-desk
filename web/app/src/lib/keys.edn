@@ -329,7 +329,9 @@
   "r"       :quota-replace
   "d"       :quota-dismiss
   "p"       :quota-ask-parent
-  "y"       :quota-copy-ids}
+  "y"       :quota-copy-ids
+  "t"       :quota-caretaker
+  "T"       :quota-caretaker-release}
 
  :settings
  {"o"       :section-order

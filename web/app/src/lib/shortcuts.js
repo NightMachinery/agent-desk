@@ -28,6 +28,7 @@ const buttonCmds = {
   'bulk-read': 'read',
   prev: 'prev-item',
   next: 'next-item',
+  'quota-caretaker-card': 'quota-caretaker',
 };
 /** Buttons whose key is not a command's: the composer sends on its own. */
 const fixedKeys = { send: '⌘ RET' };

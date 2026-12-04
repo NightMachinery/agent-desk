@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pickProvider, pickModel, pickThinking, profileOf, parseProfile } from './replace.js';
+import { pickProvider, pickModel, pickThinking, profileOf, parseProfile, profileSummary } from './replace.js';
 
 const opus = { id: 'claude-opus-5-5', thinking: ['low', 'medium', 'high'], default_thinking: 'medium' };
 const fable = { id: 'claude-fable-5-2', thinking: ['low', 'high'], default_thinking: 'high' };
@@ -50,4 +50,12 @@ test('profile strings round-trip', () => {
   assert.equal(profileOf('agy'), 'agy');
   assert.deepEqual(parseProfile('codex/gpt-6.2-sol@high'), { provider: 'codex', model: 'gpt-6.2-sol', thinking: 'high' });
   assert.deepEqual(parseProfile('claude@low'), { provider: 'claude', model: '', thinking: 'low' });
+});
+
+test('the footer names the provider and model by their labels', () => {
+  const ps = [{ id: 'codex', label: 'Codex', models: [{ ...sol, label: 'GPT 6.2 Sol' }] }];
+  assert.equal(profileSummary(ps, 'codex', 'gpt-6.2-sol', 'high'), 'Codex · GPT 6.2 Sol · high');
+  assert.equal(profileSummary(ps, 'codex'), 'Codex · default model');
+  assert.equal(profileSummary(ps, 'gone', 'x'), 'gone · x');
+  assert.equal(profileSummary(ps, ''), '');
 });

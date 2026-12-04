@@ -13,11 +13,15 @@
   // Every machine's stopped agents are listed: another machine's (a.host is
   // not data.host) say where they run, and their buttons run there, relayed
   // over the desk sync; what each machine can do is data.machines[host].
+  // Out of quota only: a care-taker (CaretakerDialog) can cover the picked
+  // agents, or one, until their quota returns; a card under care names it.
   import { availableText } from '../lib/quotatime.js';
   import { SvelteSet } from 'svelte/reactivity';
   import CopyIds from './CopyIds.svelte';
   import CacheControl from './CacheControl.svelte';
   import ReplaceDialog from './ReplaceDialog.svelte';
+  import CaretakerDialog from './CaretakerDialog.svelte';
+  import { canCare, caretakerName, quotaBack } from '../lib/caretaker.js';
   import { archiveAgent } from '../lib/agents.js';
   import { sel } from '../lib/select.svelte.js';
   import { get, post } from '../lib/api.js';
@@ -31,6 +35,7 @@
   let data = $state(/** @type {any} */ ({ agents: [], profiles: [], host: '', machines: {} }));
   let busy = $state('');
   let replacing = $state(null); // the agent the Replace dialog is open for
+  let caring = $state(/** @type {any[] | null} */ (null)); // the agents the Care-taker dialog is open for
   let showDismissed = $state(false);
   let revision = 0;
   let loadSeq = 0;
@@ -84,6 +89,22 @@
     if (await copy(ids.join('\n'))) toast(`Copied ${ids.length} Paseo id${ids.length === 1 ? '' : 's'}, one per line.`, 'ok');
     else toast('Could not copy: the browser refused the clipboard.', 'error');
   }
+  // The picked agents a care-taker can cover; the card's button opens for
+  // them when its own agent is among them, else for its agent alone.
+  const pickedCare = $derived(shown.filter((a) => picked.has(a.paseo) && canCare(a, machine(a))));
+  function openCare(a = null) {
+    caring = !a || (picked.has(a.paseo) && pickedCare.some((x) => x.paseo === a.paseo)) ? pickedCare : [a];
+  }
+  // Each ward's machine has its own presets; the dialog offers them all.
+  const carePresets = (wards) => [...new Set(wards.flatMap((a) => machine(a).profiles ?? []))];
+  async function release(a) {
+    if (busy) return;
+    const name = a.title || short(a.paseo);
+    if (!window.confirm(`End the care of ${name}?\n\nIts care-taker (“${caretakerName(a.care)}”) stops covering it. Its care log waits for it and reaches it when it wakes.`)) return;
+    await act(a, 'caretaker-release', 'Ended its care.');
+  }
+  const localTime = (iso) => (iso ? new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '');
+
   function cardClick(e, a) {
     if (!(e.metaKey || e.ctrlKey || (picking && e.shiftKey))) return;
     if (e.target.closest('button, a, input, label, select, .menu')) return;
@@ -183,6 +204,13 @@
       <button data-keys="none" class="btn small" {...off(undefined, [!picked.size, 'Select agents first'], [busy, BUSY])} onclick={() => dismiss(shownIds.filter((id) => picked.has(id)), !showDismissed)}>
         {showDismissed ? 'Undismiss selected' : 'Dismiss selected'}
       </button>
+      {#if !failedHere}
+        <button class="btn small" data-cmd="quota-caretaker" onclick={() => openCare()}
+          {...off('Start one care-taker for the selected agents: it covers their urgent and routine work until their quota returns (prompt: caretaker.md)',
+            [!picked.size, 'Select agents first'],
+            [!pickedCare.length, 'None of the selected agents can get a care-taker: each is covered already, has its quota back, or its machine cannot start agents'],
+            [busy, BUSY])}>Care-taker…</button>
+      {/if}
       {#if picked.size && !sel.mode}
         <button data-keys="none" class="icon" title="Clear the selection" aria-label="Clear the selection" onclick={() => picked.clear()}>
           <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" /></svg>
@@ -219,6 +247,8 @@
         {#if !failedHere && availableText(a.seat, now)}<span class="seat" class:ok={a.seat.verdict === 'usable'} title={'Account ' + a.seat.account}>{availableText(a.seat, now)}</span>{/if}
         {#if a.parent}<span>parent {a.parent.title || short(a.parent.paseo)}{#if a.parent.stopped}&nbsp;(out of quota too){/if}</span>{/if}
         {#if a.children.length}<span>{a.children.length} subagent{a.children.length > 1 ? 's' : ''}{#if a.children.some((c) => c.stopped)}, {a.children.filter((c) => c.stopped).length} out of quota{/if}</span>{/if}
+        {#if !failedHere && a.care?.state === 'covering'}<span class="care" title={`Its care-taker has covered it since ${localTime(a.care.since)}: it does this agent's urgent and routine work until its quota returns`}>covered by {caretakerName(a.care)}</span>
+        {:else if !failedHere && a.care?.state === 'released'}<span class="care ended" title="Its care ended before its quota returned: its care log reaches it when it wakes">care ended, log waits</span>{/if}
         {#if nodes(a).length > 1}<span class="nodes" title={nodes(a).join('\n')}>{nodes(a).length} nodes</span>
         {:else if nodes(a).length && nodes(a)[0] !== path}<span class="mono">{nodes(a)[0]}</span>{/if}
       </div>
@@ -250,12 +280,26 @@
             {...off('Start a new agent on a provider you pick, that recovers its partial work, takes over its role and archives it (prompt: replace-agent.md)', [busy, BUSY])}
             onclick={() => (replacing = a)}>Replace…</button>
         {/if}
+        {#if !failedHere && machine(a).launch_ready}
+          {#if a.care?.state === 'covering'}
+            <button class="btn small" data-cmd="quota-caretaker-release" {...off('End its care: its care-taker stops covering it, and its care log reaches it when it wakes', [busy, BUSY])}
+              onclick={() => release(a)}>End care</button>
+          {:else}
+            <button class="btn small" data-cmd="quota-caretaker-card"
+              {...off(`Start a care-taker that covers its urgent and routine work until its quota returns, and logs what it does for it${picked.has(a.paseo) && pickedCare.length > 1 ? ' (with the other selected agents)' : ''} (prompt: caretaker.md)`, [quotaBack(a), 'Its quota is back: it needs no care-taker'], [busy, BUSY])}
+              onclick={() => openCare(a)}>Care-taker…</button>
+          {/if}
+        {/if}
         </div>
       </div>
     </div>
   {/each}
   {#if replacing}
     <ReplaceDialog agent={replacing} presets={machine(replacing).profiles ?? []} remote={remote(replacing)} onclose={() => (replacing = null)} ondone={() => load(true)} />
+  {/if}
+  {#if caring}
+    <CaretakerDialog wards={caring} host={data.host} presets={carePresets(caring)}
+      onclose={() => { caring = null; load(true); }} />
   {/if}
   {#if dismissed}
     <button data-keys="none" class="more faint" onclick={() => (showDismissed = !showDismissed)}>
@@ -377,6 +421,15 @@
   }
   .meta .seat.ok {
     color: var(--ok);
+  }
+  .meta .care {
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .meta .care.ended {
+    color: inherit;
+    font-weight: normal;
+    font-style: italic;
   }
   .meta .nodes {
     cursor: help;

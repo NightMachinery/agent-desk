@@ -234,7 +234,9 @@ swallows the next key, so it never runs a short key by accident.
   that section: `a` archive, `r` replace, `d` dismiss, `p` ask its parent
   to reassign it, `c` resume (stopped by an error), `y` copy the picked ids
   (also `y q`). With focus on an agent's
-  card, they act on that agent, else on the first.
+  card, they act on that agent, else on the first. Out of quota only: `t`
+  start a care-taker for the selected agents, or for that one, and `T` end
+  the agent's care ([care-takers](usage.md#care-takers)).
 - Settings: `o` / `O` the section order or back to the default, `a` / `A`
   the auto-navigation kinds or back to the default, `c` fewer views first
   on or off, `d` oldest or newest first within a kind, `r` render
