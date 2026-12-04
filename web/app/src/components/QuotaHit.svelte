@@ -21,6 +21,7 @@
   import CacheControl from './CacheControl.svelte';
   import ReplaceDialog from './ReplaceDialog.svelte';
   import CaretakerDialog from './CaretakerDialog.svelte';
+  import LoginDialog from './LoginDialog.svelte';
   import { canCare, caretakerName, quotaBack } from '../lib/caretaker.js';
   import { archiveAgent } from '../lib/agents.js';
   import { sel } from '../lib/select.svelte.js';
@@ -35,6 +36,7 @@
   let data = $state(/** @type {any} */ ({ agents: [], profiles: [], host: '', machines: {} }));
   let busy = $state('');
   let replacing = $state(null); // the agent the Replace dialog is open for
+  let loggingIn = $state(null); // the agent the Log in dialog is open for
   let caring = $state(/** @type {any[] | null} */ (null)); // the agents the Care-taker dialog is open for
   let showDismissed = $state(false);
   let revision = 0;
@@ -253,7 +255,7 @@
         {:else if nodes(a).length && nodes(a)[0] !== path}<span class="mono">{nodes(a)[0]}</span>{/if}
       </div>
       {#if a.error}
-        <div class="err">{#if a.login}<span class="login" title="The account is logged out, or its login expired: log it in again (Claude Code: /login; Codex: codex login), then press Resume">logged out</span>{/if}<span class="mono">{a.error}</span></div>
+        <div class="err">{#if a.login}<span class="login" title="The account is logged out, or its login expired: press Log in…, then Resume">logged out</span>{/if}<span class="mono">{a.error}</span></div>
       {/if}
       <div class="acts">
         {#if !failedHere && machine(a).auto_continue}
@@ -265,8 +267,12 @@
         {/if}
         {#if !remote(a)}<CacheControl paseo={a.paseo} />{/if}
         <div class="btns">
+        {#if failedHere && a.login}
+          <button data-cmd="quota-login" class="btn small primary" {...off(`Log ${a.provider} in again${remote(a) ? ` on ${a.host}` : ''}: open its sign-in page and paste back the code it gives`, [busy, BUSY])}
+            onclick={() => (loggingIn = a)}>Log in…</button>
+        {/if}
         {#if failedHere}
-          <button data-cmd="quota-resume" class="btn small primary" {...off(`Tell it to carry on with the turn that failed${a.login ? ', once its account is logged in again' : ''} (prompt: resume-agent.md)`, [busy, BUSY])}
+          <button data-cmd="quota-resume" class="btn small" class:primary={!a.login} {...off(`Tell it to carry on with the turn that failed${a.login ? ', once its account is logged in again' : ''} (prompt: resume-agent.md)`, [busy, BUSY])}
             onclick={() => act(a, 'resume', 'Told it to carry on.')}>Resume</button>
         {/if}
         {#if a.parent && !a.parent.stopped}
@@ -294,6 +300,10 @@
       </div>
     </div>
   {/each}
+  {#if loggingIn}
+    <LoginDialog agent={loggingIn} remote={remote(loggingIn)} onclose={() => { loggingIn = null; load(true); }}
+      onresume={() => act(loggingIn, 'resume', 'Told it to carry on.')} />
+  {/if}
   {#if replacing}
     <ReplaceDialog agent={replacing} presets={machine(replacing).profiles ?? []} remote={remote(replacing)} onclose={() => (replacing = null)} ondone={() => load(true)} />
   {/if}

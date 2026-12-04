@@ -84,6 +84,10 @@ type stoppedAct struct {
 	// caretaker: the agents it covers, and the user's instructions for it.
 	Targets []string `json:"targets,omitempty"`
 	Note    string   `json:"note,omitempty"`
+	// login-finish and login-cancel: the login (login.go), and the code
+	// its sign-in page gave. login-start logs Profile in.
+	Login string `json:"login,omitempty"`
+	Code  string `json:"code,omitempty"`
 }
 
 type stoppedResult struct {
@@ -124,6 +128,7 @@ var remoteActions = map[string]bool{
 	"auto-continue-on": true, "auto-continue-off": true, "auto-continue-default": true,
 	"ask-parent": true, "replace": true, "resume": true, "archive": true,
 	"caretaker": true, "caretaker-release": true,
+	"login-start": true, "login-finish": true, "login-cancel": true,
 }
 
 // ownStopped is this machine's list, made again when it is older than
@@ -287,6 +292,8 @@ func (s *server) runAct(app *App, act stoppedAct) (string, error) {
 		defer cancel()
 		// The dashboard's user ends it, whatever session the server runs in.
 		return app.caretakerRelease(ctx, "", []string{act.Paseo}, ident.From{})
+	case "login-start", "login-finish", "login-cancel":
+		return s.runLogin(act)
 	case "archive":
 		note, err := app.archiveAgent(act.Paseo)
 		// Read Paseo's records again: the page reloads after this, and its

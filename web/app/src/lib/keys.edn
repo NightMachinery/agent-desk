@@ -327,6 +327,7 @@
  :quota
  {"a"       :quota-archive
   "c"       :quota-resume
+  "l"       :quota-login
   "r"       :quota-replace
   "d"       :quota-dismiss
   "p"       :quota-ask-parent
@@ -358,4 +359,6 @@
  :keyless [:deliverables-unread :deliverables-latest :deliverables-all ; SPC t d cycles them
            :list-show :list-sort                    ; SPC t a, h, o and r set them
            :compose                                 ; i does it, and returns to the box Esc left
-           :deferred-launch :deferred-launch-top]}  ; they start agents: by name only
+           :deferred-launch :deferred-launch-top     ; they start agents: by name only
+           :login-open                              ; Tab and Enter reach it in its dialog
+           :deliverable-telegram]}                  ; by name only, beside the download

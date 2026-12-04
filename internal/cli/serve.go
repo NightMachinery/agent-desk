@@ -46,6 +46,7 @@ type server struct {
 	// open across an upgrade offers to reload.
 	build           string
 	closing         chan struct{} // closed on shutdown: event streams end
+	logins          loginSessions // provider logins under way (login.go)
 	acNudge         chan struct{} // an auto-continue setting changed: apply the defaults now
 	closeOnce       sync.Once
 	voice           voiceHub
@@ -1382,6 +1383,19 @@ func (s *server) apiQuotaAct(app *App, body request) (any, error) {
 	case "auto-continue-on", "auto-continue-off", "auto-continue-default", "ask-parent", "replace", "resume":
 		note, err := s.actOn(app, stoppedAct{Host: body.Host, Action: body.Action, Paseo: body.ID, Profile: body.Profile})
 		return map[string]string{"note": note}, err
+	case "login-start":
+		note, err := s.actOn(app, stoppedAct{Host: body.Host, Action: body.Action, Profile: body.Profile})
+		if err != nil {
+			return nil, err
+		}
+		var st loginStarted
+		if err := json.Unmarshal([]byte(note), &st); err != nil {
+			return nil, fmt.Errorf("%s answered the login with something else: %v", body.Host, err)
+		}
+		return st, nil
+	case "login-finish", "login-cancel":
+		note, err := s.actOn(app, stoppedAct{Host: body.Host, Action: body.Action, Login: body.ID, Code: body.Text})
+		return map[string]string{"note": note}, err
 	case "dismiss", "undismiss":
 		// Another machine's agents have no record here: their last
 		// activity is the one its list gave.
@@ -1393,7 +1407,7 @@ func (s *server) apiQuotaAct(app *App, body request) (any, error) {
 		}
 		return map[string]string{}, app.quotaSetDismissed(body.list(body.ID), body.Action == "dismiss", nil, body.QuotaActivity, elsewhere)
 	}
-	return nil, usagef("quota action is auto-continue-on, auto-continue-off, auto-continue-default, dismiss, undismiss, ask-parent, resume, replace, caretaker or caretaker-release")
+	return nil, usagef("quota action is auto-continue-on, auto-continue-off, auto-continue-default, dismiss, undismiss, ask-parent, resume, replace, caretaker caretaker-release, login-start, login-finish or login-cancel")
 }
 
 func (s *server) expireQuota() {

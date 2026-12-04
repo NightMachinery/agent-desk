@@ -1387,6 +1387,18 @@ the account is logged in again). From a terminal, `agent-desk quota list`
 lists these agents too ("stopped by an error: ..."), and `agent-desk quota
 resume <paseo-id> [--dry-run]` resumes one.
 
+A **logged out** card also has **Log in…** (`l` in the section). It runs
+Paseo's own login (`paseo provider login <provider>`) on the agent's
+machine, for the agent's provider, so it logs that provider in for every
+agent using it there. The dialog shows the sign-in link (Open, or Copy to
+open it elsewhere). For Claude, the sign-in page then shows a code: paste it
+and press Log in. For a device-code login, as Codex's, enter the code the
+dialog shows on the page and press Signed in. Then **Resume it** tells the
+agent to carry on. The code goes to the login process's input, never to a
+command line, and the desk stores and logs none of it; closing the dialog
+cancels the login, and one left open ends after 10 minutes. It needs a Paseo
+daemon with provider login on that machine.
+
 Once per failed turn, the dashboard server files a notice about it: under
 the node the agent's session holds (else its nearest Paseo ancestor's), from
 that node's holder, so Reply on it reaches the agent (or the parent running
@@ -1405,7 +1417,7 @@ it, is listed but not told.
 
 Stopped by an error and Out of quota (below) list the stopped agents of every machine the desk syncs with,
 not only the machine whose dashboard you are on. Another machine's card says
-**on <host>** before its provider, and its buttons (Resume, Ask parent,
+**on <host>** before its provider, and its buttons (Resume, Log in, Ask parent,
 Replace, Archive, Auto-continue) run on that machine, as if pressed on its
 own dashboard; the dashboard waits for that machine's answer (up to a minute
 and a half) and shows it. Dismissing stays this dashboard's own. Replace
