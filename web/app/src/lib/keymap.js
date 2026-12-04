@@ -22,6 +22,7 @@ import {
   commands, commandItems, keysOf, keyFor, applies, describeKey, describeCommand, setVisual, syncMode, selectedField, selectField,
 } from './keys.svelte.js';
 import { failed } from './errors.svelte.js';
+import { killBackward } from './killbackward.js';
 import { PLACES, load as loadRecent, use as useRecent, byRecent } from './recent.js';
 import { taskForm } from './taskform.js';
 import { layout, screen, reachable, setHidden, setFull, setSide, setListWidth, saveLayout, resetLayout, paneLabel } from './layout.svelte.js';
@@ -627,6 +628,7 @@ C('message', 'Message its agent', message);
 C('reply-to-cancel', 'Message: stop replying to a thread entry (send about the open item)', () => click('reply-to-cancel'), tagged('reply-to-cancel', 'a reply started with an entry\'s reply button'));
 C('compose', 'Write in the first message box', focusComposer);
 C('insert', 'Back into the selected field (the one Esc left), else the first message box', insert);
+C('kill-word-backward', 'In a text box: delete the blanks, the line break, or the word or punctuation before the cursor (as in Doom)', () => void killBackward(document.activeElement), { palette: false });
 C('take', 'Take the recommendation or the default', () => click('quick', 'Not an open question'), tagged('quick', 'an open question with a recommendation or default'));
 C('read', 'Mark read and go to the next open item, as n does (a question: dismiss it)', after(markRead));
 C('unread', 'Mark unread (a question: back to Needs you)', after(markUnread));

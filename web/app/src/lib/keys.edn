@@ -287,7 +287,8 @@
  :insert
  {"M-x"     :m-x
   "M-'"     :voice-toggle
-  "M-a"     :task-at}
+  "M-a"     :task-at
+  "M-DEL"   :kill-word-backward}
 
  ; The context maps hold the keys typed after the localleader (, or SPC m):
  ; what only the open thing has. The same letter means the same idea across

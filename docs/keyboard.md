@@ -13,7 +13,10 @@ own keys"). This page explains the model.
 - **Insert**: a text box or a dropdown has focus, and keys type. `Esc`,
   `C-g` or `C-[` leaves it, keeping the text, and the box stays *selected*
   (a dashed outline): keys are commands again, you can move around, and `i`
-  goes back into it with the cursor where it was. In a message box,
+  goes back into it with the cursor where it was. `M-DEL`
+  (Option/Alt+Backspace) deletes backward as in Doom: the blanks before the
+  cursor, else the line break, else the word or the punctuation run, never
+  past the start of the line. In a message box,
   ⌘/Ctrl+Enter sends. In a question's multiple choices it moves to the
   next unanswered question (with the cursor in its text field), and sends
   the answer once none other is open.
