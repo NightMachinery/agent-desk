@@ -290,7 +290,7 @@ func TestCaretaker(t *testing.T) {
 		t.Fatalf("second handback message: %v", toWard)
 	}
 	toTaker, _ = f.sent(f.keeper_, mark)
-	if len(toTaker) != 1 || !strings.Contains(toTaker[0], "You had no warning of this") || !strings.Contains(toTaker[0], "No ward remains: you are done. Go dormant") {
+	if len(toTaker) != 1 || !strings.Contains(toTaker[0], "You had no warning of this") || !strings.Contains(toTaker[0], "No ward remains: your care is over. If the user gave you other work") {
 		t.Fatalf("dormant: %v", toTaker)
 	}
 	cares = f.cares(t)

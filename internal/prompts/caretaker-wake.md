@@ -20,5 +20,5 @@ From the desk, about your wards (care {{.Care}}):
 {{if .Remaining}}
 You still cover: {{range $i, $w := .Remaining}}{{if $i}}; {{end}}{{$w.Title}} ({{$w.Short}}){{end}}.
 {{- else}}
-No ward remains: you are done. Go dormant: run `agent-desk standby` where agent-quotas runs, then end your turn.
+No ward remains: your care is over. If the user gave you other work (a care-taker started by hand often has some), carry on with it. Otherwise go dormant: run `agent-desk standby` where agent-quotas runs, then end your turn.
 {{- end}}
