@@ -64,13 +64,15 @@ type Seat struct {
 
 // Account is one account's usage snapshot, as much as the desk reads.
 // BlockedUntil is the latest reset among its blocking windows (Unix
-// seconds), when it is blocked.
+// seconds), when it is blocked. FetchedAt (Unix seconds) is when the usage
+// behind the verdict was read from the provider.
 type Account struct {
 	ID             string   `json:"id"`
 	Label          string   `json:"label"`
 	Verdict        string   `json:"verdict"`
 	BlockedUntil   *float64 `json:"blocked_until"`
 	BlockedReasons []string `json:"blocked_reasons"`
+	FetchedAt      *float64 `json:"fetched_at"`
 }
 
 // Accounts reads every account's last snapshot (no refresh).

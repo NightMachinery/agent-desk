@@ -1567,9 +1567,11 @@ What happens then:
   agent-quotas knows the time), it tells the care-taker to finish or park that
   ward's work and write a final note.
 - When the ward's quota is back, or the ward runs again for another reason
-  (you resumed it), the desk **hands back**: the ward's nodes return to its
-  own session, its care log is filed as a notice on its node, and the ward is
-  sent the log, which wakes it. The care-taker is told to stop working for it.
+  (you resumed it), the desk **hands back**. Quota counts as back only on
+  usage agent-quotas read after the ward stopped: an older reading predates
+  the limit it hit, so until the next one its quota shows as unknown. At the
+  handback the ward's nodes return to its own session, its care log is filed
+  as a notice on its node, and the ward is sent the log, which wakes it. The care-taker is told to stop working for it.
 - When no ward remains, the care-taker is told to go dormant (`agent-desk
   standby`, then end its turn). It is not archived.
 

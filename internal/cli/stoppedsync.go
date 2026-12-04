@@ -151,7 +151,7 @@ func (s *server) ownStopped(ctx context.Context, d *desk.Desk, maxAge time.Durat
 	}
 	seats := s.seatSnapshot()
 	for i := range qs {
-		if seat, ok := seats[qs[i].Paseo]; ok {
+		if seat, ok := seatFor(seats, qs[i].Paseo, qs[i].LastActive); ok {
 			qs[i].Seat = &seat
 		}
 	}

@@ -292,16 +292,16 @@ func (a *App) seats(ctx context.Context) (map[string]QuotaSeat, error) {
 	if err != nil {
 		return nil, err
 	}
-	until := map[string]*float64{}
+	until, fetched := map[string]*float64{}, map[string]*float64{}
 	for _, acc := range accounts {
-		until[acc.ID] = acc.BlockedUntil
+		until[acc.ID], fetched[acc.ID] = acc.BlockedUntil, acc.FetchedAt
 	}
 	seats := map[string]QuotaSeat{}
 	for _, ag := range list.Agents {
 		if ag.Seat == nil || ag.Seat.Account == "" {
 			continue
 		}
-		seat := QuotaSeat{Account: ag.Seat.Account, Verdict: ag.Seat.Verdict}
+		seat := QuotaSeat{Account: ag.Seat.Account, Verdict: ag.Seat.Verdict, CheckedAt: fetched[ag.Seat.Account]}
 		if seat.Verdict == "blocked" {
 			seat.AvailableAt = ag.Seat.AvailableAt
 			if seat.AvailableAt == nil {
@@ -388,7 +388,7 @@ func (a *App) caretakerStart(ids []string, profile, note string, dryRun bool) (s
 			return "", fmt.Errorf("%s already has a care-taker (%s, care %s): end that care first (agent-desk caretaker release %s --care %s)",
 				id, q.Care.Caretaker, q.Care.ID, id, q.Care.ID)
 		}
-		if seat, ok := seats[id]; ok && seat.Verdict == "usable" {
+		if seat, ok := seatFor(seats, id, q.LastActive); ok && seat.Verdict == "usable" {
 			// The watcher would hand back to it at once, which wakes it.
 			return "", fmt.Errorf("%s has quota again: resume it instead (it needs no care-taker)", agentName(q.Title, id))
 		}
@@ -1121,7 +1121,7 @@ func (a *App) caretakerTick(ctx context.Context) (bool, []string, error) {
 				say("%s: %s was archived; its care ended", care.ID, name)
 				continue
 			}
-			seat, seated := seats[w.Paseo]
+			seat, seated := seatFor(seats, w.Paseo, rec.LastActive)
 			back := seated && seat.Verdict == "usable"
 			// It runs again when it has left the stopped list and was
 			// prompted since its care began: a list that merely misses

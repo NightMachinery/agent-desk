@@ -1277,7 +1277,7 @@ func (s *server) apiQuota(w http.ResponseWriter, r *http.Request) {
 		at, ok := hidden[q.Paseo]
 		q.Dismissed = ok && at == q.LastActive
 		if local {
-			if seat, ok := seats[q.Paseo]; ok {
+			if seat, ok := seatFor(seats, q.Paseo, q.LastActive); ok {
 				q.Seat = &seat
 			}
 		}

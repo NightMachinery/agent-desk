@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -70,11 +71,35 @@ type QuotaAgent struct {
 }
 
 // QuotaSeat is a stopped agent's account: Verdict usable, blocked or
-// unknown; AvailableAt (Unix seconds) when a blocked one resets.
+// unknown; AvailableAt (Unix seconds) when a blocked one resets; CheckedAt
+// (Unix seconds) when the keeper last read the account's usage.
 type QuotaSeat struct {
 	Account     string   `json:"account"`
 	Verdict     string   `json:"verdict"`
 	AvailableAt *float64 `json:"available_at,omitempty"`
+	CheckedAt   *float64 `json:"checked_at,omitempty"`
+}
+
+// seatFor is agent id's seat for an agent last active at lastActive (RFC
+// 3339, from its Paseo record), where seats has one. A usable verdict from
+// usage read before then predates the limit the agent hit, so it says
+// nothing yet: the seat is unknown until the keeper reads the account again.
+// Without this, an agent just stopped at its limit shows its quota as back.
+func seatFor(seats map[string]QuotaSeat, id, lastActive string) (QuotaSeat, bool) {
+	seat, ok := seats[id]
+	if !ok || seat.Verdict != "usable" || seat.CheckedAt == nil {
+		return seat, ok
+	}
+	stopped, err := time.Parse(time.RFC3339Nano, lastActive)
+	if err == nil && unixTimeExact(*seat.CheckedAt).Before(stopped) {
+		seat.Verdict = "unknown"
+	}
+	return seat, ok
+}
+
+func unixTimeExact(s float64) time.Time {
+	sec := math.Floor(s)
+	return time.Unix(int64(sec), int64((s-sec)*1e9))
 }
 
 // AgentRef names another Paseo agent.

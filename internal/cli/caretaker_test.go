@@ -19,6 +19,7 @@ type careFixture struct {
 	env                       map[string]string
 	stopped                   map[string]bool // what stopped_command lists
 	seats                     map[string]*keeper.Seat
+	fetched                   map[string]float64 // when the keeper read each account's usage
 	lead, sub, coord, keeper_ string
 	keeperSess                string
 }
@@ -35,7 +36,7 @@ func newCareFixture(t *testing.T) *careFixture {
 	h := newHarness(t)
 	f := &careFixture{h: h, env: map[string]string{"PASEO_HOME": h.paseo},
 		stopped: map[string]bool{careLeadID: true, careSubID: true},
-		seats:   map[string]*keeper.Seat{},
+		seats:   map[string]*keeper.Seat{}, fetched: map[string]float64{},
 		lead:    careLeadID, sub: careSubID, coord: careCoordID, keeper_: careTakerID, keeperSess: sessD}
 	writePaseoRecord(t, h.paseo, careLeadID, sessA, "", "Eval lead")
 	writePaseoRecord(t, h.paseo, careCoordID, sessC, "", "Coordinator")
@@ -50,7 +51,11 @@ func newCareFixture(t *testing.T) *careFixture {
 			}
 			writeJSON(w, keeper.List{Enabled: true, Agents: agents})
 		case "/v1/accounts":
-			writeJSON(w, map[string]any{"accounts": []keeper.Account{}})
+			accounts := []keeper.Account{}
+			for id, at := range f.fetched {
+				accounts = append(accounts, keeper.Account{ID: id, FetchedAt: &at})
+			}
+			writeJSON(w, map[string]any{"accounts": accounts})
 		default:
 			t.Errorf("unexpected keeper request: %s", r.URL)
 		}
@@ -302,6 +307,65 @@ func TestCaretaker(t *testing.T) {
 
 // A ward missing from the stopped list for a moment keeps its care: it only
 // counts as running again once it was prompted since the care began.
+// setLastActive sets Paseo agent id's last activity in its record.
+func setLastActive(t *testing.T, home, id string, at time.Time) {
+	t.Helper()
+	path := filepath.Join(home, "agents", "Users-example-code", id+".json")
+	b, err := os.ReadFile(path)
+	must(t, err)
+	rec := map[string]any{}
+	must(t, json.Unmarshal(b, &rec))
+	rec["lastActivityAt"] = at.UTC().Format(time.RFC3339Nano)
+	b, _ = json.Marshal(rec)
+	must(t, os.WriteFile(path, b, 0o644))
+}
+
+// A usable verdict from usage read before the agent stopped at its limit
+// predates the limit: its quota is not back. The care starts, and the
+// watcher hands back only once the keeper has read the account since.
+func TestCaretakerStaleUsable(t *testing.T) {
+	f := newCareFixture(t)
+	h := f.h
+	h.ok(f.as(sessA, f.lead), "", "join", "r1/eval")
+	setLastActive(t, h.paseo, f.lead, h.now.Add(-time.Minute))
+	f.seats[f.lead] = &keeper.Seat{Account: "claude:work", Verdict: "usable"}
+	f.fetched["claude:work"] = float64(h.now.Add(-5 * time.Minute).Unix())
+	h.ok(f.env, "", "quota", "caretaker", f.lead)
+	if lines := f.tick(t); len(lines) != 0 {
+		t.Fatalf("handed back on usage read before the stop: %v", lines)
+	}
+	if w := f.cares(t)[0].Wards[0]; w.State != careCovering {
+		t.Fatalf("ward %s after a stale verdict", w.State)
+	}
+	f.fetched["claude:work"] = float64(h.now.Unix())
+	if lines := f.tick(t); len(lines) == 0 || !strings.Contains(lines[0], "handed back to Eval lead (its quota is back)") {
+		t.Fatalf("no handback on fresh usage: %v", lines)
+	}
+}
+
+func TestSeatFor(t *testing.T) {
+	stop := "2026-12-04T18:07:54.681Z"
+	at := func(s string) *float64 {
+		tm, _ := time.Parse(time.RFC3339Nano, s)
+		v := float64(tm.UnixNano()) / 1e9
+		return &v
+	}
+	seats := map[string]QuotaSeat{
+		"before":  {Verdict: "usable", CheckedAt: at("2026-12-04T18:05:00Z")},
+		"after":   {Verdict: "usable", CheckedAt: at("2026-12-04T18:10:05Z")},
+		"blocked": {Verdict: "blocked", CheckedAt: at("2026-12-04T18:05:00Z")},
+		"untimed": {Verdict: "usable"},
+	}
+	for id, want := range map[string]string{"before": "unknown", "after": "usable", "blocked": "blocked", "untimed": "usable"} {
+		if got, ok := seatFor(seats, id, stop); !ok || got.Verdict != want {
+			t.Errorf("%s: %q, want %q", id, got.Verdict, want)
+		}
+	}
+	if _, ok := seatFor(seats, "none", stop); ok {
+		t.Error("a seat for an agent the keeper did not name")
+	}
+}
+
 func TestCaretakerStoppedListGlitch(t *testing.T) {
 	f := newCareFixture(t)
 	h := f.h
