@@ -337,35 +337,68 @@ type caretakerWard struct {
 // caretakerStart starts one care-taker for the agents out of quota ids. It
 // returns what it did; with dryRun, the prompt it would start it with.
 func (a *App) caretakerStart(ids []string, profile, note string, dryRun bool) (string, error) {
+	out, _, err := a.caretakerBegin(ids, profile, note, dryRun, false)
+	return out, err
+}
+
+// caretakerSelf records a care for ids whose care-taker is this session, a
+// Paseo agent the user started by hand, adopts it, and prints the brief a
+// launched care-taker gets.
+func (a *App) caretakerSelf(ids []string, note string) error {
+	text, careID, err := a.caretakerBegin(ids, "", note, false, true)
+	if err != nil {
+		return err
+	}
+	if err := a.caretakerAdopt(careID); err != nil {
+		return fmt.Errorf("recorded care %s, but could not adopt it: %v (run agent-desk caretaker adopt %s)", careID, err, careID)
+	}
+	fmt.Fprintf(a.Stdout, "\nThe brief a launched care-taker gets (caretaker.md); the adopt step is done:\n\n%s\n", text)
+	return nil
+}
+
+// caretakerBegin records a care for ids and, unless self, starts its
+// care-taker through launch_command. With self the caller's session is the
+// care-taker, and the text returned is its brief.
+func (a *App) caretakerBegin(ids []string, profile, note string, dryRun, self bool) (string, string, error) {
+	var from ident.From
+	if self {
+		from = ident.Resolve(a.Env)
+		if from.Paseo == "" || from.Session == "" {
+			return "", "", errors.New("--self: this session is not a Paseo agent's; the desk wakes a care-taker through Paseo, so start one with agent-desk quota caretaker <ids> instead")
+		}
+		if slices.Contains(ids, from.Paseo) {
+			return "", "", errors.New("--self: a care-taker cannot cover itself")
+		}
+	}
 	ids = slices.DeleteFunc(slices.Clone(ids), func(s string) bool { return strings.TrimSpace(s) == "" })
 	slices.Sort(ids)
 	ids = slices.Compact(ids)
 	if len(ids) == 0 {
-		return "", usagef("name the agents out of quota the care-taker covers (agent-desk quota list)")
+		return "", "", usagef("name the agents out of quota the care-taker covers (agent-desk quota list)")
 	}
 	c, err := a.config()
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	d, err := a.load()
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	qs, err := a.quotaAgents(ctx, d, c)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	seats, _ := a.seats(ctx) // the reset times, where the keeper runs
 	unlock, err := a.careLock()
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	defer unlock()
 	cares, err := a.careLoad()
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	now := a.Now()
 	care := Care{ID: newCareID(), Created: a.stamp(), Profile: profile, Note: strings.TrimSpace(note)}
@@ -381,16 +414,16 @@ func (a *App) caretakerStart(ids []string, profile, note string, dryRun bool) (s
 		}
 		switch {
 		case q == nil:
-			return "", fmt.Errorf("%s is not a stopped agent (agent-desk quota list)", id)
+			return "", "", fmt.Errorf("%s is not a stopped agent (agent-desk quota list)", id)
 		case q.Why != StoppedQuota:
-			return "", fmt.Errorf("%s stopped with an error, not at a usage limit: resume or replace it instead", id)
+			return "", "", fmt.Errorf("%s stopped with an error, not at a usage limit: resume or replace it instead", id)
 		case q.Care != nil && q.Care.State == careCovering:
-			return "", fmt.Errorf("%s already has a care-taker (%s, care %s): end that care first (agent-desk caretaker release %s --care %s)",
+			return "", "", fmt.Errorf("%s already has a care-taker (%s, care %s): end that care first (agent-desk caretaker release %s --care %s)",
 				id, q.Care.Caretaker, q.Care.ID, id, q.Care.ID)
 		}
 		if seat, ok := seatFor(seats, id, q.LastActive); ok && seat.Verdict == "usable" {
 			// The watcher would hand back to it at once, which wakes it.
-			return "", fmt.Errorf("%s has quota again: resume it instead (it needs no care-taker)", agentName(q.Title, id))
+			return "", "", fmt.Errorf("%s has quota again: resume it instead (it needs no care-taker)", agentName(q.Title, id))
 		}
 		w := caretakerWard{quotaPromptData: promptData(*q), Provider: q.Provider, Short: short8(id)}
 		w.Title = agentName(q.Title, id)
@@ -408,10 +441,21 @@ func (a *App) caretakerStart(ids []string, profile, note string, dryRun bool) (s
 	}
 	text, err := prompts.Render(a.promptsDir(), "caretaker.md", data)
 	if err != nil || dryRun {
-		return text, err
+		return text, "", err
+	}
+	if self {
+		care.Caretaker = AgentRef{Paseo: from.Paseo, Title: "care-taker " + strings.Join(names, ", ")}
+		if rec, ok := ident.PaseoRecord(a.paseoHome(), from.Paseo); ok && rec.Title != "" {
+			care.Caretaker.Title = rec.Title
+		}
+		care.Session = from.Session
+		if err := a.careSave(append(cares, care)); err != nil {
+			return "", "", err
+		}
+		return text, care.ID, nil
 	}
 	if c.Tasks.LaunchCommand == "" {
-		return "", errors.New("no launch_command in [tasks]: it starts the care-taker (see docs/usage.md)")
+		return "", "", errors.New("no launch_command in [tasks]: it starts the care-taker (see docs/usage.md)")
 	}
 	title := strings.Join(names[:min(len(names), 2)], ", ")
 	if len(names) > 2 {
@@ -424,17 +468,17 @@ func (a *App) caretakerStart(ids []string, profile, note string, dryRun bool) (s
 	in, _ := json.Marshal(p)
 	out, err := a.runExt(ctx, in, "sh", "-c", c.Tasks.LaunchCommand)
 	if err != nil {
-		return "", fmt.Errorf("launch_command: %v: %s", err, clipLine(out, 300))
+		return "", "", fmt.Errorf("launch_command: %v: %s", err, clipLine(out, 300))
 	}
 	care.Caretaker = AgentRef{Paseo: lastLine(out), Title: "care-taker " + title}
 	if err := a.careSave(append(cares, care)); err != nil {
-		return "", fmt.Errorf("started %s, but could not record the care: %v", care.Caretaker.Paseo, err)
+		return "", "", fmt.Errorf("started %s, but could not record the care: %v", care.Caretaker.Paseo, err)
 	}
 	agents := "1 agent"
 	if len(ids) > 1 {
 		agents = fmt.Sprintf("%d agents", len(ids))
 	}
-	return fmt.Sprintf("Started %s as care-taker for %s (care %s).", care.Caretaker.Paseo, agents, care.ID), nil
+	return fmt.Sprintf("Started %s as care-taker for %s (care %s).", care.Caretaker.Paseo, agents, care.ID), care.ID, nil
 }
 
 // --- the care-taker's commands -----------------------------------------------

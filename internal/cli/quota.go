@@ -362,7 +362,7 @@ func (a *App) cmdQuota(args []string) error {
 		}
 		return a.quotaDismiss(o.pos[0], args[0] == "dismiss")
 	case "caretaker":
-		o, err := parse(args[1:], []string{"dry-run"}, []string{"profile", "note"}, 1, -1)
+		o, err := parse(args[1:], []string{"dry-run", "self"}, []string{"profile", "note"}, 1, -1)
 		if err != nil {
 			return err
 		}
@@ -371,6 +371,12 @@ func (a *App) cmdQuota(args []string) error {
 			if note, err = a.stdinText(); err != nil {
 				return err
 			}
+		}
+		if o.bools["self"] {
+			if o.bools["dry-run"] || o.vals["profile"] != "" {
+				return usagef("--self takes no --dry-run or --profile: this session is the care-taker")
+			}
+			return a.caretakerSelf(o.pos, note)
 		}
 		out, err := a.caretakerStart(o.pos, o.vals["profile"], note, o.bools["dry-run"])
 		if out != "" {

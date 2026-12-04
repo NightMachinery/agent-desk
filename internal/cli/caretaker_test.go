@@ -37,7 +37,7 @@ func newCareFixture(t *testing.T) *careFixture {
 	f := &careFixture{h: h, env: map[string]string{"PASEO_HOME": h.paseo},
 		stopped: map[string]bool{careLeadID: true, careSubID: true},
 		seats:   map[string]*keeper.Seat{}, fetched: map[string]float64{},
-		lead:    careLeadID, sub: careSubID, coord: careCoordID, keeper_: careTakerID, keeperSess: sessD}
+		lead: careLeadID, sub: careSubID, coord: careCoordID, keeper_: careTakerID, keeperSess: sessD}
 	writePaseoRecord(t, h.paseo, careLeadID, sessA, "", "Eval lead")
 	writePaseoRecord(t, h.paseo, careCoordID, sessC, "", "Coordinator")
 	writePaseoRecord(t, h.paseo, careSubID, sessB, careCoordID, "Plot helper")
@@ -341,6 +341,39 @@ func TestCaretakerStaleUsable(t *testing.T) {
 	if lines := f.tick(t); len(lines) == 0 || !strings.Contains(lines[0], "handed back to Eval lead (its quota is back)") {
 		t.Fatalf("no handback on fresh usage: %v", lines)
 	}
+}
+
+// --self: a Paseo agent the user started by hand becomes the care-taker. No
+// launch_command runs; it adopts the ward's node and gets the brief.
+func TestCaretakerSelf(t *testing.T) {
+	f := newCareFixture(t)
+	h := f.h
+	const node = "example-proj/r1/eval"
+	h.ok(f.as(sessA, f.lead), "", "join", "r1/eval")
+	f.blocked(f.lead, 2*time.Hour)
+	taker := f.as(f.keeperSess, f.keeper_)
+	h.fails(taker, "", "cannot cover itself", "quota", "caretaker", "--self", f.keeper_)
+	h.fails(f.env, "", "not a Paseo agent", "quota", "caretaker", "--self", f.lead)
+	mark := len(*h.calls)
+	out := h.ok(taker, "", "quota", "caretaker", "--self", f.lead)
+	for _, c := range (*h.calls)[mark:] {
+		if strings.Contains(c, "printf LAUNCH") {
+			t.Fatal("--self ran launch_command")
+		}
+	}
+	for _, s := range []string{"You are the care-taker of care-", "Took over 1 node.", "the adopt step is done", "Eval lead (" + f.lead + ")"} {
+		if !strings.Contains(out, s) {
+			t.Fatalf("output lacks %q:\n%s", s, out)
+		}
+	}
+	if got := f.holder(t, node); got != f.keeperSess {
+		t.Fatalf("node held by %q, want the care-taker", got)
+	}
+	cares := f.cares(t)
+	if len(cares) != 1 || cares[0].Caretaker.Paseo != f.keeper_ || cares[0].Wards[0].State != careCovering {
+		t.Fatalf("care: %+v", cares)
+	}
+	h.ok(taker, "", "caretaker", "note", f.lead[:8], "Watched", "the", "job.")
 }
 
 func TestSeatFor(t *testing.T) {

@@ -1587,10 +1587,16 @@ is told to go on.
 From a terminal:
 
     agent-desk quota caretaker <paseo-id>... [--profile claude/opus@high] [--note 'Only watch the jobs.'] [--dry-run]
+    agent-desk quota caretaker <paseo-id>... --self      # run by an agent you started by hand: it becomes the care-taker
     agent-desk caretaker list [--all]                    # the cares and their wards
     agent-desk caretaker status --care care-3f9a1c [--format json]
     agent-desk caretaker release [<paseo-id>...] --care care-3f9a1c   # end care early
     agent-desk caretaker tick                            # look at the wards once
+
+With `--self`, no agent is launched: the Paseo agent running the command
+records the care, adopts it at once and prints the brief a launched
+care-taker gets. Use it when you have already started the agent, for
+example by telling one to look after another.
 
 The care-taker itself runs `agent-desk caretaker adopt <care-id>` once, then
 `agent-desk caretaker note <ward>` (the note on stdin) after each step;
