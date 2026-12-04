@@ -674,6 +674,7 @@ C('task-undefer', 'Task: undefer it (back to open)', () => click('task-undefer')
 C('task-drop-why', 'Task: drop it with a reason (inconclusive, not worth it, or your own)', () => click('task-drop-why'), tagged('task-drop-why', 'an open task'));
 C('task-reopen', 'Task: reopen it, saying what is still wrong', () => click('task-reopen'), tagged('task-reopen', 'a finished task'));
 C('deliverable-download', 'Deliverable: download its first file', () => click('deliverable-download'), tagged('deliverable-download', 'a deliverable with a file'));
+C('deliverable-telegram', 'Deliverable: send its files to your Telegram chat', () => click('deliverable-telegram'), tagged('deliverable-telegram', 'a deliverable with a file, on a machine with Telegram set up'));
 // Discard the draft in the box (or New task form) that has focus, else the first one with one.
 function discardDraft() {
   const mine = document.activeElement?.closest?.('.composer, form.add')?.querySelector('[data-cmd="draft-discard"]');

@@ -439,6 +439,26 @@
     kind === 'deliverable' && deliversSomething(inThread ? { openURL, media: files } : { openURL, media: item?.media ?? [], body: e?.body ?? '' }),
   );
   const openHost = $derived(openURL ? openLabel(openURL) : '');
+  // Telegram: the files offered for download go to the user's chat, from
+  // this machine. Taking them that way reads the deliverable, as
+  // downloading does.
+  let toTelegram = $state(false);
+  async function sendTelegram() {
+    const display = it.display_id, id = e.id;
+    toTelegram = true;
+    try {
+      const r = await post('telegram', { id: display });
+      toast(r.note || 'Sent to Telegram.', 'ok');
+      if (it?.display_id === display && waitsForOpen && it.unread && !it.deferred && !autoRead.has(id) && !hasDraft(display)) {
+        cancelArrival(display);
+        readNow();
+      }
+    } catch (err) {
+      failed(err);
+    } finally {
+      toTelegram = false;
+    }
+  }
   async function copyText(text, what) {
     toast((await copy(text)) ? `${what} copied.` : text, 'ok');
   }
@@ -593,6 +613,12 @@
               <span class="faint">{m.name}: {m.gone}</span>
             {/if}
           {/each}
+          {#if desk.telegram && files.some((m) => m.url)}
+            <button data-cmd="deliverable-telegram" class="btn big" disabled={toTelegram} onclick={sendTelegram}
+              title={files.length > 1 ? 'Send its files to your Telegram chat' : 'Send the file to your Telegram chat'}
+              ><Icon name="send" /> {toTelegram ? 'Sending…' : 'Telegram'}</button
+            >
+          {/if}
         </div>
         <!-- A caption names its file only when there are several to tell apart. -->
         {#each files.filter((m) => m.caption && m.caption !== m.name) as m (m.sha256)}

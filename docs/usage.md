@@ -975,6 +975,40 @@ inbox scoped to the item's node. A notification click has no terminal to show
 an error, so every `open`, what `open_command` printed to stderr and any
 failure also go to `hooks.log` in the desk directory.
 
+### Send to Telegram
+
+A deliverable's files (the ones the dashboard offers as downloads: an APK, a
+PDF, an archive) can go to your Telegram chat through a bot of your own,
+with no other service. Make a bot with @BotFather, send it any message so
+it may write to you, and put its token and your numeric user id (@userinfobot
+tells you) in `telegram.toml` beside `config.toml`, readable only by you
+(`chmod 600`; the desk refuses the file otherwise, since it holds the token):
+
+    bot_token = "123456:ABC..."
+    chat_id   = "123456789"
+    auto_send = [".apk"]       # these go as soon as a deliverable carries one
+    # api_url = "http://127.0.0.1:8081"   # a local Bot API server
+    # max_upload_mb = 2000                # what that server takes (default 50)
+
+- The **Telegram** button beside a deliverable's download buttons sends all
+  of its files, each with the deliverable's title, its caption, the node and
+  a link to the item (with `base_url`). Taking the files this way reads the
+  deliverable, as downloading does. The button shows only on a machine with
+  `telegram.toml`, and the files go from that machine. `agent-desk telegram
+  <id>` does the same from a shell, and `agent-desk telegram --test` sends a
+  test message.
+- **auto_send** names file extensions (`.apk`, `.tar.gz`) whose files go as
+  soon as a deliverable carrying one is filed. Each machine sends only the
+  deliverables filed on it, so several machines with the same
+  `telegram.toml` never send one twice. A failed send is tried again after
+  30 seconds, 2 minutes and 10 minutes; each try goes to `hooks.log`.
+- Telegram's own Bot API server takes files up to 50 MB. A bigger one is not
+  uploaded: a message names it and links to the item instead. A [local Bot
+  API server](https://github.com/tdlib/telegram-bot-api) takes up to 2000 MB;
+  name it with `api_url` and raise `max_upload_mb`.
+- A store other than `~/.agents/desk` without its own `AGENT_DESK_CONFIG`
+  reads no `telegram.toml`, as it runs none of your hooks.
+
 ## Settings
 
 A **setting** is a named value that the desk looks up for each event. You

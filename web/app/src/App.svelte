@@ -72,6 +72,7 @@
         globalHost = a.params.host;
       }
       desk.host = v.host;
+      desk.telegram = !!v.telegram;
       error = '';
     },
     fail: (key, e) => {

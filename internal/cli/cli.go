@@ -286,6 +286,8 @@ User side:
                                       and publish it on the tailnet ([host] in the config)
   agent-desk gc [--dry-run] [--days N]   delete attachments of items read or answered long ago
                                       (media_keep_days, default 30)
+  agent-desk telegram <id>... | --test   send a deliverable's files to your Telegram chat, or a test
+                                      message (telegram.toml beside config.toml)
 
 Store: ${AGENT_DESK_HOME:-~/.agents/desk}. See docs/usage.md.
 `
@@ -464,6 +466,8 @@ func (a *App) run(args []string) error {
 		return a.cmdDeliver(rest)
 	case "notify-run":
 		return a.cmdNotifyRun(rest)
+	case "telegram":
+		return a.cmdTelegram(rest)
 	case "render":
 		o, err := parse(rest, []string{"print"}, nil, 0, 2)
 		if err != nil {

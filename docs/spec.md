@@ -681,6 +681,15 @@ One atomic commit group each. Stop after each phase and run its check.
      nodes and wakes the agent with its log). Updates wait in the log
      because a message to an agent at its limit is a failed turn. Built
      2026-12-04 (docs/usage.md, "Care-takers").
+   - Send to Telegram (asked by the user 2026-12-04, "add a button to
+     deliverables with file attachments to deliver to my Telegram ... always
+     auto-deliver certain file extensions ... decouple desk from our other
+     code so we can later publish it"): the desk's own Bot API client and a
+     private `telegram.toml` beside `config.toml`, not the author's `tsend`;
+     a Telegram button on deliverables with files, and `auto_send`
+     extensions sent by the machine that filed the deliverable, so it goes
+     once. Files over the Bot API's 50 MB become a message with a link.
+     Built 2026-12-04 (docs/usage.md, "Send to Telegram").
    - The screen lock (asked by the user 2026-11-17): one per machine, kind
      `screen` at `_desk/screen/<host>`; granted unasked only after the user
      has been idle 30 minutes, approved on the desk at any time otherwise;

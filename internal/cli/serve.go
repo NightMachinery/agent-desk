@@ -210,6 +210,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/read", s.write(s.apiRead))
 	mux.HandleFunc("POST /api/seen", s.action(s.apiSeen))
 	mux.HandleFunc("POST /api/deliver", s.action(s.apiDeliver))
+	mux.HandleFunc("POST /api/telegram", s.action(s.apiTelegram))
 	mux.HandleFunc("POST /api/pin", s.write(s.apiPin))
 	mux.HandleFunc("POST /api/unpin", s.write(s.apiUnpin))
 	mux.HandleFunc("POST /api/defer", s.write(s.apiDefer))
@@ -821,6 +822,9 @@ type viewResponse struct {
 	// Paths are what a set can be made of: every project, each followed by
 	// its runs.
 	Paths []string `json:"paths"`
+	// Telegram: telegram.toml is set up here, so deliverables' files can be
+	// sent to the user's chat.
+	Telegram bool `json:"telegram,omitempty"`
 }
 
 type screenInfo struct {
@@ -954,6 +958,7 @@ func (s *server) apiView(w http.ResponseWriter, r *http.Request) {
 		Sets:   setInfos(d), Focus: focusInfo(d, f), Unfocused: unfocused && len(d.FocusPrefixes()) > 0,
 		Paths: setPaths(d),
 	}
+	_, resp.Telegram, _ = s.a.telegramConfig()
 	projects, hosts := map[string]bool{}, map[string]bool{}
 	for _, e := range d.Events {
 		p, _, _ := desk.Split(e.Path)

@@ -254,8 +254,12 @@ func (a *App) raisable(d *desk.Desk, e store.Event, imported, force bool) bool {
 // machine's desktop notification when the settings name this machine (or,
 // with force, always). Either way, notifications whose items no longer need
 // the user are taken back. The work runs in a detached notify-run, so a slow
-// notifier never holds up an agent's write.
+// notifier never holds up an agent's write. A deliverable written here also
+// sends its auto_send files to Telegram (autoSend).
 func (a *App) announce(evs []store.Event, imported, force bool) {
+	if !imported {
+		a.autoSend(evs)
+	}
 	c, err := a.config()
 	if err != nil {
 		fmt.Fprintf(a.Stderr, "agent-desk: warning: %v\n", err)
