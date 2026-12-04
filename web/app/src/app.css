@@ -138,7 +138,10 @@ button {
   color: var(--panel);
 }
 
+/* Keeps its own background: .btn:hover's light one outranks .btn.primary and
+   left white text on light grey, which a tap on a phone makes stick. */
 .btn.primary:hover:not(:disabled) {
+  background: var(--text);
   opacity: 0.88;
 }
 
