@@ -1571,12 +1571,19 @@ What happens then:
   usage agent-quotas read after the ward stopped: an older reading predates
   the limit it hit, so until the next one its quota shows as unknown. At the
   handback the ward's nodes return to its own session, its care log is filed
-  as a notice on its node, and the ward is sent the log, which wakes it. The care-taker is told to stop working for it.
+  as a notice on its node, and the ward is sent the log, which wakes it. The
+  care-taker is told to stop working for it.
 - When no ward remains, the care-taker is told to go dormant (`agent-desk
   standby`, then end its turn). It is not archived.
 
 Auto-continue is left as it is. If its `Continue.` reaches a ward before the
 handback does, the ward runs for up to a minute before its log arrives.
+
+A care-taker can run out of quota itself, or stop with another error. Nothing
+covers its wards from then on, so start it on an account with room. The desk
+still hands back to each ward at its reset, and that message says the
+care-taker is not running: what its log left open is the ward's to finish.
+What the desk had to tell the care-taker waits until it can run again.
 
 **End care** on a ward's card (`T`) ends its care early: its nodes go back at
 once, and its log follows when it wakes. Archiving the care-taker does that

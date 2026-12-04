@@ -264,6 +264,9 @@ User side:
   agent-desk quota caretaker <paseo-id>... [--profile P] [--note TEXT|-] [--dry-run]
                                       start one care-taker that covers these agents' urgent and
                                       routine work until their quota returns
+  agent-desk quota caretaker <paseo-id>... --self [--note TEXT|-]
+                                      run by a Paseo agent already started: it becomes their
+                                      care-taker, adopts them and prints the care-taker's brief
   agent-desk caretaker list [--all] | status [--care ID] [--format json]
   agent-desk caretaker release [<paseo-id>...] [--care ID]   end a care before the quota returns
   agent-desk caretaker tick           look at the wards once (the server does, twice a minute):

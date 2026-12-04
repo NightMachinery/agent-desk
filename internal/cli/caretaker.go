@@ -960,11 +960,21 @@ type careHandbackData struct {
 	Caretaker, CaretakerID string
 	Since, Until           string
 	// Warned: the care-taker was told to wrap up before this. Released: it
-	// had stopped covering before the ward woke.
-	Warned, Released bool
-	Log, LogPath     string
-	Clipped          bool // Log is only the newest entries
-	Nodes            []string
+	// had stopped covering before the ward woke. CaretakerStopped: the
+	// care-taker is not running (stopped with an error such as its own
+	// usage limit, or archived), so it finishes nothing and answers nothing.
+	Warned, Released, CaretakerStopped bool
+	Log, LogPath                       string
+	Clipped                            bool // Log is only the newest entries
+	Nodes                              []string
+}
+
+// caretakerStopped reports whether care's care-taker is not running: its
+// Paseo record is gone or archived, or its last turn ended in an error (how
+// Paseo records an agent stopped at its own usage limit).
+func (a *App) caretakerStopped(care *Care) bool {
+	rec, ok := ident.PaseoRecord(a.paseoHome(), care.Caretaker.Paseo)
+	return !ok || rec.ArchivedAt != nil || rec.LastStatus == "error"
 }
 
 // careHandback gives ward w of care its role back: once, its desk nodes
@@ -1025,7 +1035,7 @@ func (a *App) careHandback(ctx context.Context, d *desk.Desk, care *Care, w *War
 	tail, clipped := careLogTail(log, careLogInline)
 	data := careHandbackData{ID: w.Paseo, Title: name, Caretaker: care.Caretaker.String(), CaretakerID: care.Caretaker.Paseo,
 		Since: stampClock(w.Since, now), Until: stampClock(w.Until, now),
-		Warned: w.WarnedFor != 0, Released: w.State == careReleased,
+		Warned: w.WarnedFor != 0, Released: w.State == careReleased, CaretakerStopped: a.caretakerStopped(care),
 		Log: tail, LogPath: a.careLogPath(care.ID, w.Paseo), Clipped: clipped, Nodes: careNodePaths(w.Nodes)}
 	text, err := prompts.Render(a.promptsDir(), "caretaker-handback.md", data)
 	if err != nil {

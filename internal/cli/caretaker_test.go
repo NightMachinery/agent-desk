@@ -310,12 +310,18 @@ func TestCaretaker(t *testing.T) {
 // setLastActive sets Paseo agent id's last activity in its record.
 func setLastActive(t *testing.T, home, id string, at time.Time) {
 	t.Helper()
+	setPaseoField(t, home, id, "lastActivityAt", at.UTC().Format(time.RFC3339Nano))
+}
+
+// setPaseoField sets one field of agent id's stored Paseo record.
+func setPaseoField(t *testing.T, home, id, key string, value any) {
+	t.Helper()
 	path := filepath.Join(home, "agents", "Users-example-code", id+".json")
 	b, err := os.ReadFile(path)
 	must(t, err)
 	rec := map[string]any{}
 	must(t, json.Unmarshal(b, &rec))
-	rec["lastActivityAt"] = at.UTC().Format(time.RFC3339Nano)
+	rec[key] = value
 	b, _ = json.Marshal(rec)
 	must(t, os.WriteFile(path, b, 0o644))
 }
@@ -340,6 +346,42 @@ func TestCaretakerStaleUsable(t *testing.T) {
 	f.fetched["claude:work"] = float64(h.now.Unix())
 	if lines := f.tick(t); len(lines) == 0 || !strings.Contains(lines[0], "handed back to Eval lead (its quota is back)") {
 		t.Fatalf("no handback on fresh usage: %v", lines)
+	}
+}
+
+// A care-taker that has itself stopped (Paseo records its last turn as an
+// error, as at its own usage limit) finishes nothing and answers nothing:
+// the handback tells the ward so, and does not suggest asking it.
+func TestCaretakerStoppedItself(t *testing.T) {
+	f := newCareFixture(t)
+	h := f.h
+	h.ok(f.as(sessA, f.lead), "", "join", "r1/eval")
+	f.blocked(f.lead, time.Hour)
+	h.ok(f.env, "", "quota", "caretaker", f.lead)
+	h.ok(f.as(f.keeperSess, f.keeper_), "", "caretaker", "adopt", f.cares(t)[0].ID)
+	setPaseoField(t, h.paseo, f.keeper_, "lastStatus", "error")
+	f.stopped[f.keeper_] = true
+	_, mark := f.sent(f.lead, 0)
+	f.seats[f.lead] = &keeper.Seat{Account: "claude:work", Verdict: "usable"}
+	f.tick(t)
+	got, _ := f.sent(f.lead, mark)
+	if len(got) != 1 || !strings.Contains(got[0], "The care-taker is not running now") || strings.Contains(got[0], "paseo send") {
+		t.Fatalf("handback from a stopped care-taker: %q", got)
+	}
+	if told, _ := f.sent(f.keeper_, mark); len(told) != 0 {
+		t.Fatalf("a care-taker at its limit was sent %q", told)
+	}
+	// One that runs is still the one to ask, when it had no warning.
+	setPaseoField(t, h.paseo, f.keeper_, "lastStatus", "running")
+	f.stopped[f.keeper_] = false
+	h.ok(f.as(sessB, f.sub), "", "join", "r1/plot")
+	f.blocked(f.sub, time.Hour)
+	h.ok(f.env, "", "quota", "caretaker", f.sub)
+	_, mark = f.sent(f.sub, 0)
+	f.seats[f.sub] = &keeper.Seat{Account: "claude:work", Verdict: "usable"}
+	f.tick(t)
+	if got, _ := f.sent(f.sub, mark); len(got) != 1 || strings.Contains(got[0], "is not running now") || !strings.Contains(got[0], "paseo send") {
+		t.Fatalf("handback from a running care-taker: %q", got)
 	}
 }
 
