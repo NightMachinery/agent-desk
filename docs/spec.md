@@ -670,6 +670,17 @@ One atomic commit group each. Stop after each phase and run its check.
      each desk server sends its list over the sync, and the buttons on
      another machine's agent run there, relayed back down the held request.
      Built 2026-12-02 (docs/usage.md, "Every machine's stopped agents").
+   - Care-takers (asked by the user 2026-12-04, "care-taker on desk for
+     out-of-quota agents: select possibly multiple agents, launch dialogue
+     for a care-taker that continues their urgent and routine tasks until
+     quota resets, and keep sending them updates ... hands back control to
+     each agent as it wakes up. When no agent remains, care-taker goes
+     dormant"): one launched agent adopts the selected agents' desk nodes
+     and logs what it does for each; the desk server, not the care-taker,
+     holds the alarm (it warns ten minutes before a reset, then returns the
+     nodes and wakes the agent with its log). Updates wait in the log
+     because a message to an agent at its limit is a failed turn. Built
+     2026-12-04 (docs/usage.md, "Care-takers").
    - The screen lock (asked by the user 2026-11-17): one per machine, kind
      `screen` at `_desk/screen/<host>`; granted unasked only after the user
      has been idle 30 minutes, approved on the desk at any time otherwise;

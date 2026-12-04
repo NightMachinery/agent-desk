@@ -64,6 +64,9 @@ type QuotaAgent struct {
 	// Seat: the account it runs on and when that has quota again, from
 	// the agent-quotas keeper; absent when the keeper has not said.
 	Seat *QuotaSeat `json:"seat,omitempty"`
+	// Care: the care-taker covering it until its quota returns
+	// (caretaker.go); absent when it has none.
+	Care *CareRef `json:"care,omitempty"`
 }
 
 // QuotaSeat is a stopped agent's account: Verdict usable, blocked or
@@ -130,6 +133,7 @@ func (a *App) quotaAgents(ctx context.Context, d *desk.Desk, c config.Config) ([
 		auto, _ = a.autoContinueList(ctx, c)
 	}
 	hidden := a.quotaDismissed()
+	cared := a.careRefs()
 	ref := func(id string) AgentRef { return AgentRef{Paseo: id, Title: byID[id].Title, Stopped: stopped[id]} }
 	nodes := a.paseoHeld(d, byID)
 	for id, w := range why {
@@ -142,6 +146,9 @@ func (a *App) quotaAgents(ctx context.Context, d *desk.Desk, c config.Config) ([
 		}
 		if at, ok := hidden[id]; ok && at == r.LastActive {
 			q.Dismissed = true
+		}
+		if care, ok := cared[id]; ok && w == StoppedQuota {
+			q.Care = &care
 		}
 		for x, seen := id, 0; x != "" && seen < 32; x, seen = byID[x].Parent(), seen+1 {
 			if n := nodes(x); len(n) > 0 {
@@ -247,7 +254,7 @@ func promptData(q QuotaAgent) quotaPromptData {
 
 func (a *App) cmdQuota(args []string) error {
 	if len(args) == 0 {
-		return usagef("quota list | auto-continue on|off|default <paseo-id> | defaults [--dry-run] | dismiss|undismiss <paseo-id> | resume <paseo-id> | ask-parent <paseo-id> | replace <paseo-id> [--profile P]")
+		return usagef("quota list | auto-continue on|off|default <paseo-id> | defaults [--dry-run] | dismiss|undismiss <paseo-id> | resume <paseo-id> | ask-parent <paseo-id> | replace <paseo-id> [--profile P] | caretaker <paseo-id>... [--profile P] [--note TEXT]")
 	}
 	switch args[0] {
 	case "list":
@@ -285,6 +292,9 @@ func (a *App) cmdQuota(args []string) error {
 			}
 			if q.Dismissed {
 				extra += ", dismissed"
+			}
+			if q.Care != nil && q.Care.State == careCovering {
+				extra += ", covered by " + caretakerName(q.Care.Caretaker)
 			}
 			if q.Why == StoppedError {
 				extra += ", stopped by an error: " + clipLine(q.Error, 200)
@@ -326,6 +336,22 @@ func (a *App) cmdQuota(args []string) error {
 			return err
 		}
 		return a.quotaDismiss(o.pos[0], args[0] == "dismiss")
+	case "caretaker":
+		o, err := parse(args[1:], []string{"dry-run"}, []string{"profile", "note"}, 1, -1)
+		if err != nil {
+			return err
+		}
+		note := o.vals["note"]
+		if note == "-" {
+			if note, err = a.stdinText(); err != nil {
+				return err
+			}
+		}
+		out, err := a.caretakerStart(o.pos, o.vals["profile"], note, o.bools["dry-run"])
+		if out != "" {
+			fmt.Fprintln(a.Stdout, out)
+		}
+		return err
 	case "ask-parent", "replace", "resume":
 		o, err := parse(args[1:], []string{"dry-run"}, []string{"profile"}, 1, 1)
 		if err != nil {

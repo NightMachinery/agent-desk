@@ -243,6 +243,12 @@ The API, all JSON:
   or `undismiss`.
   Dismiss and Undismiss also accept `targets` for multiple agent ids.
   `quota_activity` carries the last activity shown for each selected agent.
+  `caretaker` starts one care-taker on machine `host` for the agents in
+  `targets` (all of that machine), with `profile` and, in `text`, the user's
+  instructions; `caretaker-release` ends the care of agent `id`. An agent
+  under care carries `care`: `{id, caretaker: {paseo, title}, since, state}`,
+  `state` being `covering` or `released` (its care ended and its log waits
+  for it to wake). `internal/cli/caretaker.go` has the whole of it.
 - `GET api/providers?fresh=`: the providers the Replace dialog offers:
   each enabled, available Paseo provider as `{id, label, models: [{id,
   label, description, thinking, default_thinking}], account, account_label,

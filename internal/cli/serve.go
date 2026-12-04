@@ -1316,32 +1316,8 @@ func (s *server) seatSnapshot() map[string]QuotaSeat {
 func (s *server) refreshSeats() {
 	ctx, cancel := context.WithTimeout(context.Background(), cacheRefreshTimeout)
 	defer cancel()
-	var seats map[string]QuotaSeat
 	app, _, _ := s.userApp()
-	if client, err := app.keeperClient(); err == nil {
-		list, err1 := client.Agents(ctx, true)
-		accounts, err2 := client.Accounts(ctx)
-		if err1 == nil && err2 == nil {
-			until := map[string]*float64{}
-			for _, acc := range accounts {
-				until[acc.ID] = acc.BlockedUntil
-			}
-			seats = map[string]QuotaSeat{}
-			for _, a := range list.Agents {
-				if a.Seat == nil || a.Seat.Account == "" {
-					continue
-				}
-				seat := QuotaSeat{Account: a.Seat.Account, Verdict: a.Seat.Verdict}
-				if seat.Verdict == "blocked" {
-					seat.AvailableAt = a.Seat.AvailableAt
-					if seat.AvailableAt == nil {
-						seat.AvailableAt = until[seat.Account]
-					}
-				}
-				seats[a.ID] = seat
-			}
-		}
-	}
+	seats, _ := app.seats(ctx) // nil where the keeper does not answer: the last ones stay
 	s.seatMu.Lock()
 	if seats != nil {
 		s.seats = seats
@@ -1386,9 +1362,18 @@ func (s *server) apiAutoContinue(w http.ResponseWriter, r *http.Request) {
 // apiQuotaAct acts on a stopped agent: auto-continue-on, auto-continue-off,
 // auto-continue-default, ask-parent, resume or replace (with an optional
 // profile), on the machine it runs on (body.Host; stoppedsync.go), or
-// dismisses or undismisses agents on this desk.
+// dismisses or undismisses agents on this desk. caretaker starts one
+// care-taker there for the agents out of quota in targets (and id), with
+// the profile and, in text, the user's instructions; caretaker-release ends
+// the care of one (caretaker.go).
 func (s *server) apiQuotaAct(app *App, body request) (any, error) {
 	switch body.Action {
+	case "caretaker":
+		note, err := s.actOn(app, stoppedAct{Host: body.Host, Action: body.Action, Targets: body.list(body.ID), Profile: body.Profile, Note: body.Text})
+		return map[string]string{"note": note}, err
+	case "caretaker-release":
+		note, err := s.actOn(app, stoppedAct{Host: body.Host, Action: body.Action, Paseo: body.ID})
+		return map[string]string{"note": note}, err
 	case "auto-continue-on", "auto-continue-off", "auto-continue-default", "ask-parent", "replace", "resume":
 		note, err := s.actOn(app, stoppedAct{Host: body.Host, Action: body.Action, Paseo: body.ID, Profile: body.Profile})
 		return map[string]string{"note": note}, err
@@ -1403,7 +1388,7 @@ func (s *server) apiQuotaAct(app *App, body request) (any, error) {
 		}
 		return map[string]string{}, app.quotaSetDismissed(body.list(body.ID), body.Action == "dismiss", nil, body.QuotaActivity, elsewhere)
 	}
-	return nil, usagef("quota action is auto-continue-on, auto-continue-off, auto-continue-default, dismiss, undismiss, ask-parent, resume or replace")
+	return nil, usagef("quota action is auto-continue-on, auto-continue-off, auto-continue-default, dismiss, undismiss, ask-parent, resume, replace, caretaker or caretaker-release")
 }
 
 func (s *server) expireQuota() {
@@ -1783,6 +1768,7 @@ func (a *App) cmdServe(args []string) error {
 	go s.taskChangeLoop(ctx)
 	go s.autoContinueLoop(ctx)
 	go s.stoppedNoticeLoop(ctx)
+	go s.caretakerLoop(ctx)
 	if release := a.claimDesk(shown); release != nil {
 		defer release()
 		go s.syncLoop(ctx)

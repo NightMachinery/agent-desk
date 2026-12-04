@@ -49,7 +49,9 @@ over ssh), done reports filed when a session ends, the agent skill, and a web
 dashboard (`agent-desk serve`) that is also usable entirely from the
 keyboard. In Emacs, [emacs/agent-desk.el](emacs/agent-desk.el) answers,
 marks and pins items from the rendered org files. A [Paseo plugin](paseo-plugin/OVERVIEW.md)
-shows what waits on you inside Paseo, and is one command to disable. From the desk you can message any agent; the message reaches its
+shows what waits on you inside Paseo, and is one command to disable. Agents that ran out of quota can get a
+[care-taker](docs/usage.md#care-takers): one agent that covers their urgent and routine work until their quota
+returns, then hands each its role back with a log of what it did. From the desk you can message any agent; the message reaches its
 session (steered into the running turn, or queued until it ends), and the
 agent's response comes back to the desk as part of the conversation. The
 dashboard queues sends and retries delivery in the background. When

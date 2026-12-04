@@ -162,6 +162,16 @@ type velocityData struct {
 var reminderSamples = map[string]any{
 	"nag-no-task.md":  noTaskData{Node: "proj/run/coord", Occasion: OnUser, Open: []taskRef{{"w-1a2b", "An open task"}}},
 	"nag-velocity.md": velocityData{Node: "proj/run/coord", Task: "w-1a2b", Age: "5h"},
+	"caretaker.md": caretakerData{Care: "care-1a2b3c", Lead: "10 minutes", Note: "Only watch the jobs.", AnyKin: true,
+		Agents: []caretakerWard{{Provider: "claude", Short: "11111111", Reset: "at 21:30 (in 2h 14m)", quotaPromptData: quotaPromptData{
+			ID: "11111111-0000-4000-8000-000000000001", Title: "Eval lead", Cwd: "/home/me/proj", Parent: "Coordinator (2222)",
+			Children: "Plot helper (3333)", Nodes: []promptNode{{Path: "proj/run/eval", Join: "run/eval", Project: "proj"}}}}}},
+	"caretaker-wake.md": careWakeData{Care: "care-1a2b3c",
+		Events:    []careWakeEvent{{Kind: "warn", ID: "11111111-0000-4000-8000-000000000001", Short: "11111111", Title: "Eval lead", When: "at 21:30 (in 10m)"}},
+		Remaining: []careWakeEvent{{ID: "11111111-0000-4000-8000-000000000001", Short: "11111111", Title: "Eval lead"}}},
+	"caretaker-handback.md": careHandbackData{ID: "11111111-0000-4000-8000-000000000001", Title: "Eval lead",
+		Caretaker: "care-taker Eval lead (4444)", CaretakerID: "4444", Since: "14:02", Until: "21:30",
+		Log: "### 2026-12-04 15:10\n\nCollected seed 4.", LogPath: "/home/me/.agents/desk/care/care-1a2b3c/1111.md", Nodes: []string{"proj/run/eval"}},
 }
 
 // renderReminder fills a reminder's template; when the user's copy fails,

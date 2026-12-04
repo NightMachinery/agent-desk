@@ -1449,6 +1449,9 @@ each of them. For each:
 - **Archive** archives it in Paseo (`paseo archive`, after you confirm), so
   it leaves the list for good, at once and on every open page. Messaging it from the desk revives it. The
   keyboard command is `quota-archive`.
+- **Care-taker…** starts one agent that covers its urgent and routine work
+  until its quota returns, for it alone or for every agent you selected; see
+  [Care-takers](#care-takers).
 
 ### Auto-continue defaults
 
@@ -1511,6 +1514,7 @@ The same from a terminal:
     agent-desk quota ask-parent <paseo-id> [--dry-run]     # --dry-run prints the prompt
     agent-desk quota resume <paseo-id> [--dry-run]         # an agent stopped by an error
     agent-desk quota replace <paseo-id> [--profile claude/opus@high] [--dry-run]
+    agent-desk quota caretaker <paseo-id>... [--profile claude/opus@high] [--note TEXT]   # see Care-takers
     agent-desk quota dismiss|undismiss <paseo-id>
 
 The prompts are `internal/prompts/reassign-role.md`, `replace-agent.md`
@@ -1533,6 +1537,78 @@ several agents together.
 
     [quota]
     profiles = ['codex/gpt-6.1-terra@high', 'claude/opus@high']   # the Replace menu
+
+### Care-takers
+
+A **care-taker** is one agent you start to cover agents out of quota until
+their quota returns. The agents it covers are its **wards**. It does their
+urgent and routine work: collecting a job or subagent that finishes, the
+next steps their plan already fixes, your desk messages to them. Decisions
+and anything hard to undo it leaves to them. What it did for a ward goes
+into that ward's **care log**.
+
+To start one, select agents under Out of quota (the list's Select mode, or
+⌘/Ctrl-click their cards) and press **Care-taker…** in the selection bar, or
+press it on one card (`t` in the section). The dialog lists the wards (untick
+any), the providers with their quota, model and effort as in Replace, and
+takes optional instructions for the care-taker. Wards on several machines get
+one care-taker on each machine. An agent that already has a care-taker, or
+whose quota is back, cannot be picked.
+
+What happens then:
+
+- The care-taker **adopts** its wards: it takes over the desk nodes they
+  hold, so your replies on their items reach it, and it writes there as their
+  role. A ward's card says **care-taker <its name>**.
+- It never messages a sleeping ward: a message to an agent at its limit
+  starts a turn that fails. Its updates go into the ward's care log instead.
+- The desk server watches the wards twice a minute, so the care-taker needs
+  no alarm of its own. Ten minutes before a ward's quota returns (where
+  agent-quotas knows the time), it tells the care-taker to finish or park that
+  ward's work and write a final note.
+- When the ward's quota is back, or the ward runs again for another reason
+  (you resumed it), the desk **hands back**: the ward's nodes return to its
+  own session, its care log is filed as a notice on its node, and the ward is
+  sent the log, which wakes it. The care-taker is told to stop working for it.
+- When no ward remains, the care-taker is told to go dormant (`agent-desk
+  standby`, then end its turn). It is not archived.
+
+Auto-continue is left as it is. If its `Continue.` reaches a ward before the
+handback does, the ward runs for up to a minute before its log arrives.
+
+**End care** on a ward's card (`T`) ends its care early: its nodes go back at
+once, and its log follows when it wakes. Archiving the care-taker does that
+for all its wards, and an archived ward just leaves the care. If a reset
+passes with the ward still blocked (another window holds it), the care-taker
+is told to go on.
+
+From a terminal:
+
+    agent-desk quota caretaker <paseo-id>... [--profile claude/opus@high] [--note 'Only watch the jobs.'] [--dry-run]
+    agent-desk caretaker list [--all]                    # the cares and their wards
+    agent-desk caretaker status --care care-3f9a1c [--format json]
+    agent-desk caretaker release [<paseo-id>...] --care care-3f9a1c   # end care early
+    agent-desk caretaker tick                            # look at the wards once
+
+The care-taker itself runs `agent-desk caretaker adopt <care-id>` once, then
+`agent-desk caretaker note <ward>` (the note on stdin) after each step;
+`status` and `release` act on its own care without `--care`.
+
+The prompts are `caretaker.md` (it starts the care-taker, and says what
+counts as urgent and routine), `caretaker-wake.md` (what the desk tells the
+care-taker) and `caretaker-handback.md` (what a ward is sent). A file of the
+same name in `~/.config/agent-desk/prompts/` replaces any of them. The
+care-taker starts through `[tasks] launch_command`, in the wards' working
+directory when they share one. Cares are kept in `<desk>/caretakers.json` and
+the logs in `<desk>/care/<care-id>/<ward-id>.md`, on the machine the agents
+run on, for 30 days after a care ends.
+
+The watcher needs `[quota] stopped_command`. Without agent-quotas there are
+no reset times: the care-taker gets no warning, and a ward is handed back
+only once it runs again. A machine with no desk server runs the watcher from
+cron:
+
+    * * * * * "$HOME/go/bin/agent-desk" caretaker tick >>"$HOME/.local/state/agent-desk-caretaker.log" 2>&1
 
 ## Paseo prompt cache
 

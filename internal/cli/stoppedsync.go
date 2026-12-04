@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/NightMachinery/agent-desk/internal/desk"
+	"github.com/NightMachinery/agent-desk/internal/ident"
 )
 
 // Every machine's stopped agents, on every desk. A machine's stopped list
@@ -80,6 +81,9 @@ type stoppedAct struct {
 	Action  string `json:"action"`
 	Paseo   string `json:"paseo"`
 	Profile string `json:"profile,omitempty"`
+	// caretaker: the agents it covers, and the user's instructions for it.
+	Targets []string `json:"targets,omitempty"`
+	Note    string   `json:"note,omitempty"`
 }
 
 type stoppedResult struct {
@@ -119,6 +123,7 @@ type stoppedPoller struct {
 var remoteActions = map[string]bool{
 	"auto-continue-on": true, "auto-continue-off": true, "auto-continue-default": true,
 	"ask-parent": true, "replace": true, "resume": true, "archive": true,
+	"caretaker": true, "caretaker-release": true,
 }
 
 // ownStopped is this machine's list, made again when it is older than
@@ -273,6 +278,15 @@ func (s *server) runAct(app *App, act stoppedAct) (string, error) {
 	case "ask-parent", "replace", "resume":
 		defer s.expireQuota()
 		return app.quotaAct(act.Action, act.Paseo, act.Profile, false)
+	case "caretaker":
+		defer s.expireQuota()
+		return app.caretakerStart(act.Targets, act.Profile, act.Note, false)
+	case "caretaker-release":
+		defer s.expireQuota()
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		// The dashboard's user ends it, whatever session the server runs in.
+		return app.caretakerRelease(ctx, "", []string{act.Paseo}, ident.From{})
 	case "archive":
 		note, err := app.archiveAgent(act.Paseo)
 		// Read Paseo's records again: the page reloads after this, and its

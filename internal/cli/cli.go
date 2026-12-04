@@ -261,6 +261,14 @@ User side:
   agent-desk quota dismiss|undismiss <paseo-id>   hide it from Out of quota until it runs again
   agent-desk quota ask-parent <paseo-id> [--dry-run]   ask its parent to hand its role on
   agent-desk quota replace <paseo-id> [--profile P] [--dry-run]   start an agent to take over
+  agent-desk quota caretaker <paseo-id>... [--profile P] [--note TEXT|-] [--dry-run]
+                                      start one care-taker that covers these agents' urgent and
+                                      routine work until their quota returns
+  agent-desk caretaker list [--all] | status [--care ID] [--format json]
+  agent-desk caretaker release [<paseo-id>...] [--care ID]   end a care before the quota returns
+  agent-desk caretaker tick           look at the wards once (the server does, twice a minute):
+                                      warn before a reset, hand a role back to an agent that woke
+      a care-taker itself runs: caretaker adopt <care-id>, caretaker note <ward> <<'N' ... N
   agent-desk open <id|path>       what a notification click runs (open_command)
   agent-desk export | import [--notify] | snapshot <file> | render
   agent-desk render --print [node PATH | item ID | inbox [PATH]]
@@ -393,6 +401,8 @@ func (a *App) run(args []string) error {
 		return a.cmdCache(cmd, rest)
 	case "quota":
 		return a.cmdQuota(rest)
+	case "caretaker":
+		return a.cmdCaretaker(rest)
 	case "get":
 		return a.cmdGet(rest)
 	case "pin":
