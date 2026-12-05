@@ -38,4 +38,6 @@ test('accountName: kind and keeper label, else the provider id', () => {
   assert.equal(accountName({ provider: 'antigravity', seat: { account: 'agy:m', label: 'm' } }), 'Antigravity m');
   assert.equal(accountName({ provider: 'x', seat: { account: 'newkind:a', label: 'a' } }), 'Newkind a');
   assert.equal(accountName({ provider: 'claude' }), 'claude');
+  assert.equal(accountName({ provider: 'opencode', seat: { account: 'opencode:openrouter', label: 'OpenRouter' } }), 'OpenRouter');
+  assert.equal(accountName({ provider: 'opencode', seat: { account: 'opencode:alibaba-model-studio' } }), 'alibaba-model-studio');
 });

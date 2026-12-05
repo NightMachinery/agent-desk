@@ -24,10 +24,14 @@ export function availableText(seat, now = Date.now()) {
 }
 
 const KINDS = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity', gemini: 'Gemini' };
+// Kinds whose accounts are named by their label alone: an OpenCode seat is
+// a provider ("OpenRouter", "Alibaba Cloud Token Plan"), not OpenCode's.
+const LABEL_ONLY = new Set(['opencode']);
 
 /**
  * The account an agent runs on, as the user names it: its kind and its
- * agent-quotas label ("Claude work", "Antigravity m"); the Paseo provider id
+ * agent-quotas label ("Claude work", "Antigravity m", "OpenRouter" for an
+ * OpenCode seat); the Paseo provider id
  * when the keeper has not seated it.
  * @param {any} a a card of api/quota
  */
@@ -36,5 +40,6 @@ export function accountName(a) {
   const label = a?.seat?.label || id.split(':')[1] || '';
   if (!id || !label) return a?.provider ?? '';
   const kind = id.split(':')[0];
+  if (LABEL_ONLY.has(kind)) return label;
   return `${KINDS[kind] ?? kind.charAt(0).toUpperCase() + kind.slice(1)} ${label}`;
 }
