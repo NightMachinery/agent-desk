@@ -1,7 +1,7 @@
 // npm test (node --test)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { availableText } from './quotatime.js';
+import { accountName, availableText } from './quotatime.js';
 
 const now = new Date(2026, 10, 19, 19, 16, 0).getTime();
 const at = (d) => d.getTime() / 1000;
@@ -30,4 +30,12 @@ test('minutes only, past due, unknown time', () => {
   assert.equal(availableText({ verdict: 'blocked', available_at: at(new Date(2026, 10, 19, 19, 40)) }, now).split(',')[0], 'quota back in 24m');
   assert.equal(availableText({ verdict: 'blocked', available_at: at(new Date(2026, 10, 19, 19, 0)) }, now), 'quota due back now');
   assert.equal(availableText({ verdict: 'blocked' }, now), 'quota used up; reset time unknown');
+});
+
+test('accountName: kind and keeper label, else the provider id', () => {
+  assert.equal(accountName({ provider: 'handoff-claude-0cb9', seat: { account: 'claude:work', label: 'work' } }), 'Claude work');
+  assert.equal(accountName({ provider: 'claude', seat: { account: 'claude:default' } }), 'Claude default');
+  assert.equal(accountName({ provider: 'antigravity', seat: { account: 'agy:m', label: 'm' } }), 'Antigravity m');
+  assert.equal(accountName({ provider: 'x', seat: { account: 'newkind:a', label: 'a' } }), 'Newkind a');
+  assert.equal(accountName({ provider: 'claude' }), 'claude');
 });

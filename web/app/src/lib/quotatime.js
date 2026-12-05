@@ -22,3 +22,19 @@ export function availableText(seat, now = Date.now()) {
   const day = sameDay ? '' : when.toLocaleDateString([], { weekday: 'short' }) + ' ';
   return `quota back in ${span}, at ${day}${clock}`;
 }
+
+const KINDS = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity', gemini: 'Gemini' };
+
+/**
+ * The account an agent runs on, as the user names it: its kind and its
+ * agent-quotas label ("Claude work", "Antigravity m"); the Paseo provider id
+ * when the keeper has not seated it.
+ * @param {any} a a card of api/quota
+ */
+export function accountName(a) {
+  const id = a?.seat?.account ?? '';
+  const label = a?.seat?.label || id.split(':')[1] || '';
+  if (!id || !label) return a?.provider ?? '';
+  const kind = id.split(':')[0];
+  return `${KINDS[kind] ?? kind.charAt(0).toUpperCase() + kind.slice(1)} ${label}`;
+}

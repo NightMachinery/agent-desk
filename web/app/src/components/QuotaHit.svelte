@@ -15,7 +15,7 @@
   // over the desk sync; what each machine can do is data.machines[host].
   // Out of quota only: a care-taker (CaretakerDialog) can cover the picked
   // agents, or one, until their quota returns; a card under care names it.
-  import { availableText } from '../lib/quotatime.js';
+  import { accountName, availableText } from '../lib/quotatime.js';
   import { SvelteSet } from 'svelte/reactivity';
   import CopyIds from './CopyIds.svelte';
   import CacheControl from './CacheControl.svelte';
@@ -244,7 +244,7 @@
       </div>
       <div class="meta faint">
         {#if remote(a)}<span class="host" title={`It runs on ${a.host}: its buttons run there, through the desk sync`}>on {a.host}</span>{/if}
-        <span>{a.provider}</span>
+        <span title={`Paseo provider ${a.provider}${a.seat?.account ? `, account ${a.seat.account}` : ''}`}>{accountName(a)}</span>
         {#if a.last_active}<span>stopped {ago(a.last_active)}</span>{/if}
         {#if !failedHere && availableText(a.seat, now)}<span class="seat" class:ok={a.seat.verdict === 'usable'} title={'Account ' + a.seat.account}>{availableText(a.seat, now)}</span>{/if}
         {#if a.parent}<span>parent {a.parent.title || short(a.parent.paseo)}{#if a.parent.stopped}&nbsp;(out of quota too){/if}</span>{/if}
@@ -268,7 +268,7 @@
         {#if !remote(a)}<CacheControl paseo={a.paseo} />{/if}
         <div class="btns">
         {#if failedHere && a.login}
-          <button data-cmd="quota-login" class="btn small primary" {...off(`Log ${a.provider} in again${remote(a) ? ` on ${a.host}` : ''}: open its sign-in page and paste back the code it gives`, [busy, BUSY])}
+          <button data-cmd="quota-login" class="btn small primary" {...off(`Log ${accountName(a)} in again${remote(a) ? ` on ${a.host}` : ''}: open its sign-in page and paste back the code it gives`, [busy, BUSY])}
             onclick={() => (loggingIn = a)}>Log in…</button>
         {/if}
         {#if failedHere}

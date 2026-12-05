@@ -292,16 +292,16 @@ func (a *App) seats(ctx context.Context) (map[string]QuotaSeat, error) {
 	if err != nil {
 		return nil, err
 	}
-	until, fetched := map[string]*float64{}, map[string]*float64{}
+	until, fetched, label := map[string]*float64{}, map[string]*float64{}, map[string]string{}
 	for _, acc := range accounts {
-		until[acc.ID], fetched[acc.ID] = acc.BlockedUntil, acc.FetchedAt
+		until[acc.ID], fetched[acc.ID], label[acc.ID] = acc.BlockedUntil, acc.FetchedAt, acc.Label
 	}
 	seats := map[string]QuotaSeat{}
 	for _, ag := range list.Agents {
 		if ag.Seat == nil || ag.Seat.Account == "" {
 			continue
 		}
-		seat := QuotaSeat{Account: ag.Seat.Account, Verdict: ag.Seat.Verdict, CheckedAt: fetched[ag.Seat.Account]}
+		seat := QuotaSeat{Account: ag.Seat.Account, Label: label[ag.Seat.Account], Verdict: ag.Seat.Verdict, CheckedAt: fetched[ag.Seat.Account]}
 		if seat.Verdict == "blocked" {
 			seat.AvailableAt = ag.Seat.AvailableAt
 			if seat.AvailableAt == nil {

@@ -75,6 +75,7 @@ type QuotaAgent struct {
 // (Unix seconds) when the keeper last read the account's usage.
 type QuotaSeat struct {
 	Account     string   `json:"account"`
+	Label       string   `json:"label,omitempty"` // the account's name in agent-quotas (work, default)
 	Verdict     string   `json:"verdict"`
 	AvailableAt *float64 `json:"available_at,omitempty"`
 	CheckedAt   *float64 `json:"checked_at,omitempty"`

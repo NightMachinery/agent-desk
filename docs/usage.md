@@ -1390,7 +1390,9 @@ resume <paseo-id> [--dry-run]` resumes one.
 A **logged out** card also has **Log in…** (`l` in the section). It runs
 Paseo's own login (`paseo provider login <provider>`) on the agent's
 machine, for the agent's provider, so it logs that provider in for every
-agent using it there. The dialog shows the sign-in link (Open, or Copy to
+agent using it there. The card and the dialog name the account as
+agent-quotas does ("Claude work", "Claude default"), so you sign in with
+the right one; hovering the name shows the Paseo provider id. The dialog shows the sign-in link (Open, or Copy to
 open it elsewhere). For Claude, the sign-in page then shows a code: paste it
 and press Log in. For a device-code login, as Codex's, enter the code the
 dialog shows on the page and press Signed in. Then **Resume it** tells the

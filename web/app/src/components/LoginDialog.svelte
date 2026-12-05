@@ -9,6 +9,7 @@
   import { toast } from '../lib/toast.svelte.js';
   import { copy, short } from '../lib/format.js';
   import { off } from '../lib/why.js';
+  import { accountName } from '../lib/quotatime.js';
   import Sheet from './Sheet.svelte';
 
   /** agent: a card of api/quota marked login; remote: it runs on another
@@ -76,12 +77,12 @@
 </script>
 
 <!-- A Sheet, so the keys work in it; Escape, a tap outside, q and Cancel close it. -->
-<Sheet title={`Log in ${agent?.provider ?? ''}`} done="" width={540}
+<Sheet title={`Log in ${accountName(agent)}`} done="" width={540}
   bind:open={() => true, (v) => { if (!v) close(); }}>
   <form onsubmit={done ? (e) => { e.preventDefault(); resume(); } : finish}>
     <p class="lead">
       “{agent?.title || short(agent?.paseo ?? '')}” stopped because its account is logged out.
-      This logs <span class="mono">{agent?.provider}</span> in again{remote ? ` on ${agent.host}` : ''}, for every agent that uses it there.
+      This logs <b>{accountName(agent)}</b> (Paseo provider <span class="mono">{agent?.provider}</span>) in again{remote ? ` on ${agent.host}` : ''}, for every agent that uses it there.
     </p>
 
     {#if starting}
@@ -91,7 +92,7 @@
     {:else if login}
       <ol>
         <li>
-          Sign in on this page, with the account this provider should use:
+          Sign in on this page, with the {accountName(agent)} account:
           <div class="link">
             <a class="btn primary" href={login.url} target="_blank" rel="noopener noreferrer" data-cmd="login-open"
               onclick={() => setTimeout(() => codeInput?.focus(), 300)}>Open the sign-in page</a>
