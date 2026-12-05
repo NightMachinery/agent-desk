@@ -6,7 +6,8 @@
   // call and stores it in the Keychain only if that works. The fields are
   // passwords, never autofilled, and cleared after every try; the answer
   // shows the last four characters at most. mode 'remove' asks before
-  // deleting the Keychain items.
+  // deleting the Keychain items. Keys live on the hub desk's machine (host),
+  // whichever desk opens the dialog; this desk forwards them there.
   import { post } from '../lib/api.js';
   import { toast } from '../lib/toast.svelte.js';
   import { copy } from '../lib/format.js';
@@ -16,7 +17,8 @@
 
   /** connector: an entry of CONNECTORS; status: its entry of api/credentials
    * (present, source, last4, keychain, fields), or null when unknown. */
-  let { connector, status = null, mode = 'connect', onclose = () => {}, onchange = (_s) => {} } = $props();
+  let { connector, status = null, mode = 'connect', host = '', onclose = () => {}, onchange = (_s) => {} } = $props();
+  let savedOn = $state('');
 
   let values = $state(/** @type {Record<string, string>} */ ({}));
   let busy = $state(false);
@@ -35,7 +37,8 @@
     failed = '';
     try {
       const res = await post('credentials', { name: connector.name, values: { ...values } });
-      done = res.message || 'Works: saved.';
+      done = res.message || 'Works.';
+      savedOn = res.host || host;
       onchange(res.credential);
     } catch (err) {
       failed = err.message;
@@ -52,7 +55,8 @@
     try {
       const res = await post('credentials', { name: connector.name, remove: true });
       onchange(res.credential);
-      toast(`Removed the ${connector.short} from the Keychain.`, 'ok', 3000);
+      const on = res.host || host;
+      toast(`Removed the ${connector.short} from ${on ? `${on}’s` : 'the'} Keychain.`, 'ok', 3000);
       onclose();
     } catch (err) {
       failed = err.message;
@@ -71,7 +75,7 @@
   {#if mode === 'remove'}
     <div class="body">
       <p class="lead">
-        This deletes the {connector.short} (<span class="mono">{status?.last4 ?? ''}</span>) from this Mac’s Keychain.
+        This deletes the {connector.short} (<span class="mono">{status?.last4 ?? ''}</span>) from {host ? `${host}’s` : 'the'} Keychain.
         {connector.removes}
         It stays valid at the provider: revoke it there too if you no longer want it.
       </p>
@@ -87,10 +91,11 @@
     <form class="body" onsubmit={save} autocomplete="off">
       {#if done}
         <p class="ok">{done}</p>
-        <p class="faint small">Saved in the Keychain as <span class="mono">{status?.last4 ?? ''}</span>; the seat is being read again with it.</p>
+        <p class="faint small">Saved on {savedOn || 'this machine'}, in its Keychain, as <span class="mono">{status?.last4 ?? ''}</span>; the seats there are read again with it.</p>
       {:else}
       <p class="lead">{connector.unlocks}</p>
       <p class="access"><b>Least access:</b> {connector.access}</p>
+      {#if host}<p class="faint small">The key is kept on {host}, the hub desk’s machine, whichever desk you save it from.</p>{/if}
 
       {#if status?.present}
         <p class="faint small">

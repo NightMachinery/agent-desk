@@ -45,13 +45,16 @@
   });
 
   // The optional keys (api/credentials): present or not, never a secret.
+  // They live on the hub desk's machine (credsHost), whichever desk shows them.
   let creds = $state(/** @type {Record<string, any>} */ ({}));
   let credsNote = $state('');
+  let credsHost = $state('');
   async function loadCreds() {
     try {
       const r = await get('credentials');
       creds = Object.fromEntries((r.available ? r.credentials ?? [] : []).map((c) => [c.name, c]));
       credsNote = r.available ? '' : r.message || '';
+      credsHost = r.host || '';
     } catch (err) {
       credsNote = err.message;
     }
@@ -64,6 +67,7 @@
   function connected(status) {
     if (status?.name) creds = { ...creds, [status.name]: status };
     load();
+    loadCreds();
   }
 
   /** A date as the tiles show it: "Tue 1 Dec". */
@@ -191,7 +195,7 @@
             {@const st = creds[name]}
             <div class="connect">
               {#if st?.present}
-                <span class="faint small">{c.short}: connected <span class="mono">{st.last4}</span>{st.source === 'env' ? ' (environment)' : ''}</span>
+                <span class="faint small">{c.short}: connected{credsHost ? ` on ${credsHost}` : ''} <span class="mono">{st.last4}</span>{st.source === 'env' ? ' (environment)' : ''}</span>
                 {#if st.source !== 'env'}
                   <span class="connect-acts">
                     <button class="btn ghost small" data-cmd={c.cmd} onclick={() => (connecting = { name, mode: 'connect' })}>Replace</button>
@@ -200,6 +204,8 @@
                 {/if}
               {:else if st || !credsNote}
                 <button class="btn small" data-cmd={c.cmd} onclick={() => (connecting = { name, mode: 'connect' })}>Connect {c.short}</button>
+              {:else}
+                <span class="faint small">{credsNote}</span>
               {/if}
             </div>
           {/each}
@@ -297,7 +303,7 @@
 </section>
 
 {#if connecting && CONNECTORS[connecting.name]}
-  <ConnectDialog connector={CONNECTORS[connecting.name]} status={creds[connecting.name] ?? null} mode={connecting.mode}
+  <ConnectDialog connector={CONNECTORS[connecting.name]} status={creds[connecting.name] ?? null} mode={connecting.mode} host={credsHost}
     onclose={() => (connecting = null)} onchange={connected} />
 {/if}
 

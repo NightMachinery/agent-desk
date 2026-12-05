@@ -1767,11 +1767,29 @@ fields and press **Check and save**: agent-quotas makes one read-only call
 with it (OpenRouter's activity, or Alibaba's seat details) and shows
 "Works: ..." or the provider's refusal. A key that fails is never saved.
 
-The key travels from the browser to the desk and on to the agent-quotas
-daemon over its owner-only unix socket (`POST /v1/credentials/<name>`),
-which writes it to the macOS Keychain through `security -i` on stdin, so it
-never appears in a command line, a log or the desk's records; the page gets
-back the last four characters at most. **Remove** deletes the Keychain
+Keys are kept in one place: the hub desk's machine (`[sync] hub`, see
+"Several machines"), whichever desk opens the dialog. A desk with no hub
+(sync off, or `mode = "peers"`) is its own keeper. The tile says
+"connected on <hub>", and the dialog "Saved on <hub>".
+
+The key travels from the browser to the desk. On the hub it goes on to the
+agent-quotas daemon over its owner-only unix socket
+(`POST /v1/credentials/<name>`). On any other desk, the desk server
+forwards it to the hub's desk server in a direct request, authenticated
+with the sync token the hub already trusts (`POST /api/sync/credentials`),
+and the hub hands it to its own agent-quotas. If the hub cannot be reached,
+or does not trust this desk, the dialog says so and nothing is saved: the
+key never falls back to this machine's Keychain. agent-quotas writes it to
+the Keychain through `security -i` on stdin, so it never appears in a
+command line or a log. It is never an event, message or slot, so it never
+enters the desk's event store, which every machine replicates; the page gets
+back the last four characters at most.
+
+agent-quotas reads the key-dependent figures on the hub's machine: the
+whole-account OpenRouter history and the Token Plan's exact Credits. Another
+machine's Spend page shows its own agent-quotas' figures (its OpenCode calls,
+the credit its own OpenRouter key sees, the `bl` percentages), not the hub's,
+so the exact Credits are on the hub's dashboard. **Remove** deletes the Keychain
 items; revoke the key at the provider too if you no longer want it. A key
 set through an environment variable shows as "(environment)" and cannot be
 replaced or removed here. On a machine without a Keychain (not macOS), the
@@ -1924,6 +1942,9 @@ changing `[sync]`. What it does:
 - Each machine's stopped agents (Out of quota, Stopped by an error) go to
   the others' dashboards, and their buttons work from any of them (see
   "Every machine's stopped agents").
+- In hub mode, the optional agent-quotas keys of the Spend page's Connect
+  dialogs are kept on the hub; the other desks forward them there in a
+  direct request, never as events (see "Connecting keys").
 
     agent-desk sync                 # mode, peers, last exchange, why one fails
     agent-desk sync now [<host>]    # exchange once from the command line, with no server

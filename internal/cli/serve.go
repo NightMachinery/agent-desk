@@ -252,6 +252,8 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /api/spend", s.apiSpend)
 	mux.HandleFunc("GET /api/credentials", s.apiCredentials)
 	mux.HandleFunc("POST /api/credentials", s.apiCredentialPut)
+	mux.HandleFunc("GET /api/sync/credentials", s.apiSyncCredentials)
+	mux.HandleFunc("POST /api/sync/credentials", s.apiSyncCredentials)
 	mux.HandleFunc("POST /api/cache", s.action(s.apiCachePolicy))
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, http.StatusNotFound, "no such API")

@@ -25,6 +25,12 @@ import (
 
 func fakeKeeper(t *testing.T, h *harness, handler http.HandlerFunc) {
 	t.Helper()
+	writeConfig(t, h, fmt.Sprintf("[keeper]\nsocket = %q\n", fakeKeeperSocket(t, handler)))
+}
+
+// fakeKeeperSocket serves handler as agent-quotas on a unix socket.
+func fakeKeeperSocket(t *testing.T, handler http.HandlerFunc) string {
+	t.Helper()
 	lockPaths.Clear()
 	t.Cleanup(lockPaths.Clear)
 	// macOS Unix socket addresses have a tight length limit.
@@ -37,7 +43,7 @@ func fakeKeeper(t *testing.T, h *harness, handler http.HandlerFunc) {
 	server := &httptest.Server{Listener: l, Config: &http.Server{Handler: handler}}
 	server.Start()
 	t.Cleanup(server.Close)
-	writeConfig(t, h, fmt.Sprintf("[keeper]\nsocket = %q\n", socket))
+	return socket
 }
 
 func TestKeeperPolicyAndHistory(t *testing.T) {
