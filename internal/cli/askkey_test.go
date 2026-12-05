@@ -48,6 +48,9 @@ func TestAskKeySupersedes(t *testing.T) {
 	if d.SupersededBy(e1) == "" || d.Item(e1).SupersededBy != q3 {
 		t.Fatalf("q1 superseded by %q", d.Item(e1).SupersededBy)
 	}
+	if e3, _ := d.Resolve(q3); len(d.Replaced(e3)) != 1 || d.Display(d.Replaced(e3)[0]) != q1 {
+		t.Fatalf("q3 replaces %v, want only %s (not the answered one)", d.Replaced(e3), q1)
+	}
 	if ea, _ := d.Resolve(answered); d.SupersededBy(ea) != "" || d.AnswerID(ea.ID) == "" {
 		t.Fatal("an answered question was superseded")
 	}

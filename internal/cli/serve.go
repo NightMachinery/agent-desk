@@ -1446,17 +1446,20 @@ type itemResponse struct {
 	Thread []Entry    `json:"thread"`
 	// ThreadOf: the thread shown is not this item's own but that of the
 	// item (display id) or node (path) it belongs to; ThreadTitle names it.
-	ThreadOf    string      `json:"thread_of,omitempty"`
-	ThreadTitle string      `json:"thread_title,omitempty"`
-	Target      *Target     `json:"target,omitempty"`
-	File        string      `json:"file,omitempty"`
-	FileText    string      `json:"file_text,omitempty"`
-	Report      string      `json:"report,omitempty"`
-	Default     string      `json:"default,omitempty"`
-	Answered    bool        `json:"answered"`
-	Superseded  string      `json:"superseded,omitempty"` // a newer text of this slot
-	Media       []MediaView `json:"media,omitempty"`
-	Task        *desk.Task  `json:"task,omitempty"`
+	ThreadOf    string  `json:"thread_of,omitempty"`
+	ThreadTitle string  `json:"thread_title,omitempty"`
+	Target      *Target `json:"target,omitempty"`
+	File        string  `json:"file,omitempty"`
+	FileText    string  `json:"file_text,omitempty"`
+	Report      string  `json:"report,omitempty"`
+	Default     string  `json:"default,omitempty"`
+	Answered    bool    `json:"answered"`
+	Superseded  string  `json:"superseded,omitempty"` // a newer text of this slot
+	// Replaces: the older items of its key (--key) this one superseded, by
+	// display id, oldest first, so they stay reachable.
+	Replaces []string    `json:"replaces,omitempty"`
+	Media    []MediaView `json:"media,omitempty"`
+	Task     *desk.Task  `json:"task,omitempty"`
 	// Subtasks are the task's steps (task add --parent), finished ones too.
 	Subtasks    []desk.Task `json:"subtasks,omitempty"`
 	LaunchReady bool        `json:"launch_ready,omitempty"`
@@ -1487,6 +1490,9 @@ func (s *server) apiItem(w http.ResponseWriter, r *http.Request) {
 	resp := itemResponse{Item: it, Node: desk.NodeOf(e), From: f, Resume: ResumeCommand(f), Thread: []Entry{},
 		Report: desk.MetaString(e, "report"), Default: desk.MetaString(e, "default"),
 		Answered: it.Question != nil && it.Question.AnswerID != ""}
+	for _, id := range d.Replaced(e) {
+		resp.Replaces = append(resp.Replaces, d.Display(id))
+	}
 	if e.Kind == "task" {
 		for _, t := range d.Tasks(desk.Filter{All: true}) {
 			if t.Event.ID == e.ID {

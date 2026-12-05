@@ -773,6 +773,21 @@ func (d *Desk) SupersededBy(e store.Event) string {
 	return by
 }
 
+// Replaced are the items e superseded, oldest first.
+func (d *Desk) Replaced(e store.Event) []string {
+	k := supersedeKey(e)
+	if k == "" || d.latestKeyed[k] != e.ID {
+		return nil
+	}
+	var out []string
+	for _, x := range d.Events {
+		if x.ID != e.ID && supersedeKey(x) == k && d.SupersededBy(x) == e.ID {
+			out = append(out, x.ID)
+		}
+	}
+	return out
+}
+
 // Retires are the items a new item e would supersede: those of its key in
 // its project that are current now (the newest, if not already replaced;
 // for questions, unanswered).

@@ -632,7 +632,13 @@
           <div class="faint">A newer one has replaced this: <a data-cmd="open-replacement" class="link" href={href({ item: it.superseded_by })}>{it.superseded_by}</a>.</div>
         {/if}
       </div>
-    {:else if it.superseded_by}
+    {/if}
+    {#if item.replaces?.length}
+      <div class="replaced faint">
+        Replaces {#each item.replaces as r, i (r)}{i ? ', ' : ''}<a class="link" href={href({ item: r })}>{r}</a>{/each}: older {kind === 'deliverable' ? 'versions' : isQuestion ? 'questions' : 'reports'} of the same key{isQuestion ? ', closed unanswered' : ''}.
+      </div>
+    {/if}
+    {#if it.superseded_by && kind !== 'deliverable'}
       <div class="replaced faint">
         {retired ? 'A newer question of the same key has replaced this one, unanswered' : 'A newer report of the same key has replaced this one'}:
         {#if retired}<span class="mono">{it.superseded_by}</span>{:else}<a data-cmd="open-replacement" class="link" href={href({ item: it.superseded_by })}>{it.superseded_by}</a>{/if}.
