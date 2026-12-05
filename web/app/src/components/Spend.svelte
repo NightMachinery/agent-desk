@@ -168,12 +168,10 @@
         <div class="tile">
           <div class="tile-label">{seat.label}{#if seat.from}<span class="from" title={`Balance and quota as ${seat.from} reads them`}>from {seat.from}</span>{/if}</div>
           {#if seat.credit}
-            <div class="hero">{money(seat.credit.remaining)}</div>
-            <div class="faint small">credit left of {money(seat.credit.total)}</div>
-            <div class="meter" role="meter" aria-valuemin="0" aria-valuemax={seat.credit.total} aria-valuenow={seat.credit.remaining}
-              aria-label={`${seat.label}: credit left`}>
-              <span style:width={`${Math.max(0, Math.min(100, (100 * seat.credit.remaining) / (seat.credit.total || 1)))}%`}></span>
-            </div>
+            <!-- The credit left and the spend only: the total ever bought says
+                 nothing about what is left, so no "of $N" and no meter. -->
+            <div class="hero" class:blocked={seat.credit.remaining <= 0}>{money(seat.credit.remaining)}</div>
+            <div class="faint small">credit left</div>
             {#if seat.credit.spent_today != null}
               <div class="spent">
                 <span><b>{money(seat.credit.spent_today)}</b> today</span>

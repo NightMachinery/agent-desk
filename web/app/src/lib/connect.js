@@ -47,7 +47,7 @@ export const CONNECTORS = {
     short: 'Alibaba AccessKey',
     title: 'Connect an Alibaba Cloud AccessKey',
     unlocks:
-      "The Token Plan then shows its exact Credits (used, total and the renewal) from Model Studio's seat API, not only percentages.",
+      "For a Token Plan Team Edition: its seats then show their exact Credits (used, total and the renewal) from Model Studio's seat API. A Personal Edition plan has no such API: Alibaba shows its usage only in the console, so this key reads nothing for it (sign in the Alibaba CLI instead: npm i -g bailian-cli, then bl auth login --oauth --console-site international).",
     removes: "The Token Plan goes back to the Alibaba CLI's percentages, when it is signed in.",
     access:
       'Give it to a RAM user of its own that may only read Token Plan seats (the policy below), never your main account’s key.',
