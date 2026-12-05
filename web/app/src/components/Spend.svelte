@@ -8,6 +8,8 @@
   import { get } from '../lib/api.js';
   import { go } from '../lib/route.svelte.js';
   import { spendModel, money, tokens, RANGES } from '../lib/spend.js';
+  import { CONNECTORS } from '../lib/connect.js';
+  import ConnectDialog from './ConnectDialog.svelte';
 
 
   let days = $state(14);
@@ -41,6 +43,31 @@
     const poll = setInterval(() => document.visibilityState === 'visible' && load(), 60000);
     return () => clearInterval(poll);
   });
+
+  // The optional keys (api/credentials): present or not, never a secret.
+  let creds = $state(/** @type {Record<string, any>} */ ({}));
+  let credsNote = $state('');
+  async function loadCreds() {
+    try {
+      const r = await get('credentials');
+      creds = Object.fromEntries((r.available ? r.credentials ?? [] : []).map((c) => [c.name, c]));
+      credsNote = r.available ? '' : r.message || '';
+    } catch (err) {
+      credsNote = err.message;
+    }
+  }
+  $effect(() => {
+    loadCreds();
+  });
+  /** The Connect dialog open now: {name, mode}, or null. */
+  let connecting = $state(/** @type {{name: string, mode: string} | null} */ (null));
+  function connected(status) {
+    if (status?.name) creds = { ...creds, [status.name]: status };
+    load();
+  }
+
+  /** A date as the tiles show it: "Tue 1 Dec". */
+  const day = (unix) => new Date(unix * 1000).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
 
   const m = $derived(doc ? spendModel(doc) : null);
   const total = $derived(m ? m.days.reduce((s, d) => s + d.cost, 0) : 0);
@@ -147,10 +174,35 @@
               </div>
               <div class="faint small">Account-wide, UTC days.</div>
             {/if}
+          {:else if seat.quota}
+            {@const left = Math.max(0, 100 - seat.quota.used_percent)}
+            <div class="hero" class:blocked={seat.verdict === 'blocked'}>{Math.floor(left)}% left</div>
+            <div class="faint small">{seat.quota.text || `${seat.quota.label}${seat.quota.resets_at ? `; renews ${day(seat.quota.resets_at)}` : ''}`}</div>
+            <div class="meter" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow={left} aria-label={`${seat.label}: quota left`}>
+              <span class:low={left < 15} style:width={`${left}%`}></span>
+            </div>
+            <div class="faint small">{seat.tokens ? `${tokens(seat.tokens)} tokens in ${days} days` : `no calls in ${days} days`}</div>
           {:else}
             <div class="hero verdict {seat.verdict}">{seat.verdict === 'usable' ? 'Usable' : seat.verdict === 'blocked' ? 'Out of quota' : 'Unknown'}</div>
             <div class="faint small">{seat.tokens ? `${tokens(seat.tokens)} tokens in ${days} days` : `no calls in ${days} days`}</div>
           {/if}
+          {#each (seat.credentials ?? []).filter((n) => CONNECTORS[n]) as name (name)}
+            {@const c = CONNECTORS[name]}
+            {@const st = creds[name]}
+            <div class="connect">
+              {#if st?.present}
+                <span class="faint small">{c.short}: connected <span class="mono">{st.last4}</span>{st.source === 'env' ? ' (environment)' : ''}</span>
+                {#if st.source !== 'env'}
+                  <span class="connect-acts">
+                    <button class="btn ghost small" data-cmd={c.cmd} onclick={() => (connecting = { name, mode: 'connect' })}>Replace</button>
+                    <button class="btn ghost small" data-keys="none" onclick={() => (connecting = { name, mode: 'remove' })}>Remove</button>
+                  </span>
+                {/if}
+              {:else if st || !credsNote}
+                <button class="btn small" data-cmd={c.cmd} onclick={() => (connecting = { name, mode: 'connect' })}>Connect {c.short}</button>
+              {/if}
+            </div>
+          {/each}
         </div>
       {/each}
       <div class="tile">
@@ -239,10 +291,15 @@
     </details>
     <p class="faint small foot">
       {doc.timezone} days since {doc.since}, except where a source above says UTC.
-      {#if m.sources.some((s) => s.wide)}OpenRouter's bars cover the whole account.{:else}Calls made outside OpenCode are not in the charts; the credit and "spent" figures above are the whole account's. An OpenRouter management key in the Keychain would cover the whole account (see agent-quotas' README).{/if}
+      {#if m.sources.some((s) => s.wide)}OpenRouter's bars cover the whole account.{:else}Calls made outside OpenCode are not in the charts; the credit and "spent" figures above are the whole account's. An OpenRouter management key (Connect, on its tile) would cover the whole account.{/if}
     </p>
   {/if}
 </section>
+
+{#if connecting && CONNECTORS[connecting.name]}
+  <ConnectDialog connector={CONNECTORS[connecting.name]} status={creds[connecting.name] ?? null} mode={connecting.mode}
+    onclose={() => (connecting = null)} onchange={connected} />
+{/if}
 
 <style>
   .spend-page {
@@ -280,6 +337,10 @@
   .hero.blocked { color: var(--blocked); }
   .meter { height: 6px; border-radius: 3px; background: var(--sunken); margin: 8px 0; overflow: hidden; }
   .meter span { display: block; height: 100%; background: var(--ok); border-radius: 3px; }
+  .meter span.low { background: var(--blocked); }
+  .connect { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+  .connect-acts { display: flex; gap: 4px; margin-left: auto; }
+  .mono { font-family: var(--mono); }
   .spent { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; color: var(--muted); }
   .spent b { color: var(--text); font-variant-numeric: tabular-nums; }
   .chart { min-width: 0; margin: 0 0 18px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 12px 6px; }

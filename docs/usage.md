@@ -1728,9 +1728,10 @@ agents' OpenCode calls cost, from the agent-quotas daemon on this machine
 - a tile per OpenCode seat: for OpenRouter, the credit left in large type,
   a meter of it against the credit bought, and what the key spent today,
   this week and this month (OpenRouter's figures for the whole account, in
-  UTC days, including calls made outside OpenCode); for a flat-rate plan
-  such as Alibaba's Token Plan, whether the seat is usable and the tokens
-  used, since such a plan has no per-call price;
+  UTC days, including calls made outside OpenCode); for Alibaba's Token
+  Plan, the share of its quota left, with the exact Credits ("N of M Credits
+  used") once an AccessKey is connected, or else whether the seat is usable,
+  and the tokens used, since such a plan has no per-call price;
 - the total cost, tokens and calls through OpenCode in the range;
 - **Cost per day** and **Tokens per day**, stacked bars per model, in this
   machine's local days. Hover or tap a day for its breakdown. A model keeps
@@ -1742,11 +1743,41 @@ The range is 7, 14, 30 or 90 days (`, w`, `, f`, `, m`, `, q`; `, t`
 toggles the table). Under each chart's title, a line per provider says
 where its figures come from. By default that is OpenCode's own records,
 which cover only the calls OpenCode made on this machine. With an
-OpenRouter management key stored for agent-quotas (in the macOS Keychain;
-the command is in agent-quotas' README), OpenRouter's bars cover the whole
+OpenRouter management key connected (below), OpenRouter's bars cover the whole
 account instead, from OpenRouter's activity history: the last 30 completed
 days in UTC, with today still from OpenCode's records. Without
 agent-quotas, or with one too old to report spend, the page says so.
+
+### Connecting keys
+
+Two optional keys show more, and a seat's tile offers the one it can use:
+**Connect OpenRouter management key** (`, o`) on an OpenRouter seat, for
+the whole account's history, and **Connect Alibaba AccessKey** (`, a`) on a
+Token Plan seat, for its exact Credits. Once connected, the tile says so
+with the key's last four characters, and offers **Replace** (the same key)
+and **Remove**.
+
+The dialog says what the key unlocks and the least access to give it,
+opens the page that creates it in a new tab, and lists the steps. For
+Alibaba that is the international RAM console: a user of its own with
+OpenAPI access only, granted a custom policy that allows nothing but
+`modelstudio:GetSubscriptionSeatDetails` (the dialog shows the JSON, with a
+Copy button). Paste the key (both halves for Alibaba) into the password
+fields and press **Check and save**: agent-quotas makes one read-only call
+with it (OpenRouter's activity, or Alibaba's seat details) and shows
+"Works: ..." or the provider's refusal. A key that fails is never saved.
+
+The key travels from the browser to the desk and on to the agent-quotas
+daemon over its owner-only unix socket (`POST /v1/credentials/<name>`),
+which writes it to the macOS Keychain through `security -i` on stdin, so it
+never appears in a command line, a log or the desk's records; the page gets
+back the last four characters at most. **Remove** deletes the Keychain
+items; revoke the key at the provider too if you no longer want it. A key
+set through an environment variable shows as "(environment)" and cannot be
+replaced or removed here. On a machine without a Keychain (not macOS), the
+dialog names the environment variables to set for agent-quotas instead:
+`OPENROUTER_MANAGEMENT_KEY`, or `ALIBABA_CLOUD_ACCESS_KEY_ID` and
+`ALIBABA_CLOUD_ACCESS_KEY_SECRET`.
 
 ## Notes for agents only
 

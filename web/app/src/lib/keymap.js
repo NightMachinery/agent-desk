@@ -572,6 +572,10 @@ C('spend-days-14', 'Spend: show the last 14 days', () => click('spend-days-14'),
 C('spend-days-30', 'Spend: show the last 30 days', () => click('spend-days-30'), tagged('spend-days-30', 'the Spend page'));
 C('spend-days-90', 'Spend: show the last 90 days', () => click('spend-days-90'), tagged('spend-days-90', 'the Spend page'));
 C('spend-table', 'Spend: show or hide the table of every day and model', () => click('spend-table'), tagged('spend-table', 'the Spend page'));
+C('connect-openrouter', 'Spend: connect (or replace) an OpenRouter management key, for whole-account history',
+  () => click('connect-openrouter'), tagged('connect-openrouter', 'the Spend page, with an OpenRouter seat'));
+C('connect-alibaba', "Spend: connect (or replace) an Alibaba AccessKey, for the Token Plan's exact Credits",
+  () => click('connect-alibaba'), tagged('connect-alibaba', 'the Spend page, with a Token Plan seat'));
 C('task-at', 'New task: pick where it goes (searchable, recent first)', () => taskForm.pick?.(), { when: () => !!taskForm.pick, need: 'the New task form' });
 C('verbatim-more', 'Verbatim log: show older messages', () => click('verbatim-more'), tagged('verbatim-more', 'the Verbatim log with older messages'));
 C('recordings', 'Recordings (voice messages)', recordings);
