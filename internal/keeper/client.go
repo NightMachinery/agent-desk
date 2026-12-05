@@ -94,6 +94,35 @@ func (c Client) Spend(ctx context.Context, days int) (json.RawMessage, error) {
 	return raw, err
 }
 
+// credentialTimeout covers a credential write: the provider's check call,
+// then the Keychain.
+const credentialTimeout = 60 * time.Second
+
+// Credentials lists agent-quotas' optional keys (GET /v1/credentials):
+// present or not, where from, the last four characters; never a secret.
+func (c Client) Credentials(ctx context.Context) (json.RawMessage, error) {
+	var raw json.RawMessage
+	err := c.request(ctx, readTimeout, http.MethodGet, "/v1/credentials", nil, nil, &raw)
+	return raw, err
+}
+
+// SetCredential hands a pasted key to agent-quotas over its owner-only
+// socket (POST /v1/credentials/{name}); it checks the key and stores it in
+// the Keychain only if the check passes.
+func (c Client) SetCredential(ctx context.Context, name string, values map[string]string) (json.RawMessage, error) {
+	var raw json.RawMessage
+	err := c.request(ctx, credentialTimeout, http.MethodPost, "/v1/credentials/"+url.PathEscape(name), nil,
+		map[string]any{"values": values}, &raw)
+	return raw, err
+}
+
+// DeleteCredential removes a key (DELETE /v1/credentials/{name}).
+func (c Client) DeleteCredential(ctx context.Context, name string) (json.RawMessage, error) {
+	var raw json.RawMessage
+	err := c.request(ctx, credentialTimeout, http.MethodDelete, "/v1/credentials/"+url.PathEscape(name), nil, nil, &raw)
+	return raw, err
+}
+
 func (a Agent) Cold(now time.Time) bool {
 	return a.Big && a.CacheExpiresAt != nil && *a.CacheExpiresAt < float64(now.Unix())+float64(now.Nanosecond())/1e9
 }
