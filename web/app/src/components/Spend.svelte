@@ -15,6 +15,8 @@
   let days = $state(14);
   let doc = $state.raw(/** @type {any} */ (null));
   let message = $state('');
+  /** The hub desk's figures, on a desk that is not the hub: {host, ok, message}. */
+  let hub = $state.raw(/** @type {any} */ (null));
   let loading = $state(true);
 
   let seq = 0;
@@ -26,6 +28,7 @@
       if (mine !== seq) return;
       doc = r.available ? r.spend : null;
       message = r.available ? (r.spend?.error ?? '') : r.message || 'Spend is unavailable';
+      hub = r.hub ?? null;
     } catch (err) {
       if (mine === seq) message = err.message;
     } finally {
@@ -157,12 +160,13 @@
   </div>
 
   {#if message}<div class="banner">{message}</div>{/if}
+  {#if hub?.message}<div class="notice" role="status">{hub.message}</div>{/if}
 
   {#if m}
     <div class="tiles">
       {#each m.seats as seat (seat.id)}
         <div class="tile">
-          <div class="tile-label">{seat.label}</div>
+          <div class="tile-label">{seat.label}{#if seat.from}<span class="from" title={`Balance and quota as ${seat.from} reads them`}>from {seat.from}</span>{/if}</div>
           {#if seat.credit}
             <div class="hero">{money(seat.credit.remaining)}</div>
             <div class="faint small">credit left of {money(seat.credit.total)}</div>
@@ -336,6 +340,8 @@
   .banner { padding: 8px 12px; border-radius: 8px; background: var(--blocked-soft); color: var(--blocked); margin-bottom: 12px; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 10px; margin-bottom: 16px; }
   .tile { min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
+  .notice { padding: 8px 12px; border-radius: 8px; background: var(--sunken); color: var(--muted); margin-bottom: 12px; font-size: 13px; }
+  .from { margin-left: 8px; font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--muted); }
   .tile-label { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
   .hero { font-size: 30px; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; margin: 2px 0; }
   .hero.verdict { font-size: 22px; }

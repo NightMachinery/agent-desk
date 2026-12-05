@@ -10,7 +10,8 @@ const MAX_NAMED = 7;
 /** A dollar amount: "$12.34", "<$0.01", "$1.2k"; on an axis, "$5". */
 export function money(v, axis = false) {
   if (v == null || Number.isNaN(v)) return '';
-  if (axis) return v >= 1000 ? `$${+(v / 1000).toFixed(1)}k` : `$${+v.toFixed(v < 1 && v > 0 ? 2 : 0)}`;
+  // An axis tick keeps its fraction below $10 ($1.5, not a second "$2").
+  if (axis) return v >= 1000 ? `$${+(v / 1000).toFixed(1)}k` : `$${+v.toFixed(v < 10 ? 2 : 0)}`;
   if (v > 0 && v < 0.005) return '<$0.01';
   if (v >= 10000) return `$${(v / 1000).toFixed(1)}k`;
   return `$${v.toFixed(2)}`;
@@ -108,8 +109,10 @@ export function spendModel(doc) {
 function sourceLines(doc, label) {
   return (doc.sources ?? []).map((s) => {
     if (s.source === 'openrouter-activity') {
+      // host: the hub desk's machine read it (another desk shows its figures).
+      const from = s.host ? `from ${s.host}, which reads OpenRouter's activity` : "from OpenRouter's activity";
       return { provider: s.provider, wide: true,
-        text: `${label(s.provider)}: the whole account, from OpenRouter's activity (UTC days to ${s.through}); today from OpenCode's records` };
+        text: `${label(s.provider)}: the whole account, ${from} (UTC days to ${s.through}); today from ${s.host ? "this machine's" : "OpenCode's"} records` };
     }
     return { provider: s.provider, wide: false,
       text: `${label(s.provider)}: calls through OpenCode on this machine${s.note ? ` (${s.note.replace(/:.*$/, '')})` : ''}` };

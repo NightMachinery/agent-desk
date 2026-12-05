@@ -22,6 +22,9 @@ type spendResponse struct {
 	Available bool            `json:"available"`
 	Message   string          `json:"message,omitempty"`
 	Spend     json.RawMessage `json:"spend,omitempty"`
+	// Hub says whether the hub desk's account-wide readings are in Spend
+	// (a desk that is not the hub asks it; see spendhub.go).
+	Hub *spendHub `json:"hub,omitempty"`
 }
 
 const spendTimeout = 20 * time.Second
@@ -37,7 +40,7 @@ func (s *server) apiSpend(w http.ResponseWriter, r *http.Request) {
 		days = n
 	}
 	app, _, _ := s.userApp()
-	writeJSON(w, app.spend(r.Context(), days))
+	writeJSON(w, app.spendWithHub(r.Context(), days))
 }
 
 func (a *App) spend(ctx context.Context, days int) spendResponse {

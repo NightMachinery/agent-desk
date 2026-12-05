@@ -1787,9 +1787,22 @@ back the last four characters at most.
 
 agent-quotas reads the key-dependent figures on the hub's machine: the
 whole-account OpenRouter history and the Token Plan's exact Credits. Another
-machine's Spend page shows its own agent-quotas' figures (its OpenCode calls,
-the credit its own OpenRouter key sees, the `bl` percentages), not the hub's,
-so the exact Credits are on the hub's dashboard. **Remove** deletes the Keychain
+machine's desk shows them too: its Spend page asks the hub's desk server for
+its spend figures (`GET /api/sync/spend`, with the sync token; figures only,
+never a key) and merges them with its own agent-quotas':
+
+- **From the hub** (account-wide): OpenRouter's rows on the UTC days its
+  activity covers, which already include this machine's calls, so this
+  machine's own rows for those days are dropped instead of counted twice;
+  each seat's credit (the balance, and what the hub's key spent today, this
+  week and this month) and plan quota (the exact Credits). A tile with them
+  says "from <hub>", and the chart's source line names the hub.
+- **From this machine** (per machine): its OpenCode calls (today's
+  OpenRouter calls, and every other provider's rows).
+
+If the hub does not answer within 10 seconds, or refuses this desk, the page
+shows this machine's own figures with a line saying so ("<hub> unreachable,
+showing this Mac's own figures"). **Remove** deletes the Keychain
 items; revoke the key at the provider too if you no longer want it. A key
 set through an environment variable shows as "(environment)" and cannot be
 replaced or removed here. On a machine without a Keychain (not macOS), the
@@ -1944,7 +1957,8 @@ changing `[sync]`. What it does:
   "Every machine's stopped agents").
 - In hub mode, the optional agent-quotas keys of the Spend page's Connect
   dialogs are kept on the hub; the other desks forward them there in a
-  direct request, never as events (see "Connecting keys").
+  direct request, never as events, and show the hub's account-wide spend
+  figures (see "Connecting keys").
 
     agent-desk sync                 # mode, peers, last exchange, why one fails
     agent-desk sync now [<host>]    # exchange once from the command line, with no server

@@ -52,7 +52,15 @@ test('sources say which figures cover the whole account', () => {
   assert.match(m.sources[0].text, /^alibaba-model-studio: calls through OpenCode on this machine$/);
   assert.equal(m.sources[1].wide, true);
   assert.match(m.sources[1].text, /^OpenRouter: the whole account.*2025-12-31/);
+  const hub = spendModel({ since: '2026-01-01', days: 1, rows: [], seats: [],
+    sources: [{ provider: 'openrouter', source: 'openrouter-activity', through: '2025-12-31', host: 'hubhost' }] });
+  assert.equal(hub.sources[0].text,
+    "openrouter: the whole account, from hubhost, which reads OpenRouter's activity (UTC days to 2025-12-31); today from this machine's records");
   const none = spendModel({ since: '2026-01-01', days: 1, rows: [], seats: [],
     sources: [{ provider: 'openrouter', source: 'opencode-db', note: 'no OpenRouter management key stored: calls through OpenCode only' }] });
   assert.equal(none.sources[0].text, 'openrouter: calls through OpenCode on this machine (no OpenRouter management key stored)');
+});
+
+test('axis ticks keep their fractions below $10', () => {
+  assert.deepEqual([0, 0.5, 1, 1.5, 2, 15, 2500].map((v) => money(v, true)), ['$0', '$0.5', '$1', '$1.5', '$2', '$15', '$2.5k']);
 });

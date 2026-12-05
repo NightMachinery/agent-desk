@@ -174,7 +174,7 @@ func (s *server) apiCredentials(w http.ResponseWriter, r *http.Request) {
 		var out credentialsResponse
 		if err := app.askHub(r.Context(), *hub, nil, &out); err != nil {
 			writeJSON(w, credentialsResponse{Host: host,
-				Message: fmt.Sprintf("Keys are kept on the hub, %s, which cannot be reached now (%v)", host, err)})
+				Message: fmt.Sprintf("Keys are kept on the hub, %s, which cannot be reached now (%s)", host, hubReason(err))})
 			return
 		}
 		out.Host = host
@@ -203,7 +203,7 @@ func (s *server) apiCredentialPut(w http.ResponseWriter, r *http.Request) {
 	default:
 		if err := app.askHub(r.Context(), *hub, &req, &ans); err != nil {
 			ans = credentialAnswer{Status: http.StatusServiceUnavailable, Host: host,
-				Error: fmt.Sprintf("The hub, %s, cannot be reached (%v): nothing was saved", host, err)}
+				Error: fmt.Sprintf("The hub, %s, cannot be reached (%s): nothing was saved", host, hubReason(err))}
 		}
 		ans.Host = host
 	}
