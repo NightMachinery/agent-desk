@@ -43,6 +43,9 @@
   const e = $derived(it?.event);
   const kind = $derived(it ? kindOf(it) : '');
   const isQuestion = $derived(e?.kind === 'ask');
+  // A question a newer one of the same key replaced (ask --key) is closed:
+  // nothing is sent to its session, so it has no answer or message box.
+  const retired = $derived(isQuestion && !!it?.superseded_by);
   const pending = $derived(pendingMessages([e?.id, it?.display_id, item?.thread_of], item?.thread));
   const answerQueued = $derived(pending.some((m) => m.kind === 'answer' && !m.blocked));
   const crumbs = $derived(
@@ -489,6 +492,7 @@
       </button>
       <span class="chip {kind}">{kind === 'slot' ? `Slot · ${item.slot}` : kindLabel[kind]}</span>
       {#if isQuestion && item.answered}<span class="chip ok">Answered</span>{/if}
+      {#if it.superseded_by}<span class="chip">Superseded</span>{/if}
       {#if it.dismissed}<span class="chip">Dismissed</span>{/if}
       {#if it.deferred}<span class="chip">Deferred</span>{/if}
       {#if it.unread}<span class="chip default">Unread</span>{/if}
@@ -541,7 +545,7 @@
       <CopyIds paseo={item.from?.paseo} resume={item.resume} />
     </div>
 
-    {#if isQuestion && !item.answered && e.meta?.screen}
+    {#if isQuestion && !item.answered && !retired && e.meta?.screen}
       <div class="task-bar">
         <span class="faint">Asks for the screen on {e.meta.screen.host} for {e.meta.screen.minutes ? `${e.meta.screen.minutes} min` : e.meta.screen.for}</span>
         <span class="spacer"></span>
@@ -625,8 +629,13 @@
           <div class="caption">{#if files.length > 1}{m.name}: {/if}<Markdown text={m.caption} literalText /></div>
         {/each}
         {#if it.superseded_by}
-          <div class="faint">A newer one has replaced this: <a class="link" href={href({ item: it.superseded_by })}>{it.superseded_by}</a>.</div>
+          <div class="faint">A newer one has replaced this: <a data-cmd="open-replacement" class="link" href={href({ item: it.superseded_by })}>{it.superseded_by}</a>.</div>
         {/if}
+      </div>
+    {:else if it.superseded_by}
+      <div class="replaced faint">
+        {retired ? 'A newer question of the same key has replaced this one, unanswered' : 'A newer report of the same key has replaced this one'}:
+        {#if retired}<span class="mono">{it.superseded_by}</span>{:else}<a data-cmd="open-replacement" class="link" href={href({ item: it.superseded_by })}>{it.superseded_by}</a>{/if}.
       </div>
     {/if}
     {#if !inThread}
@@ -691,7 +700,12 @@
       </div>
     {/if}
 
-    {#if isQuestion && !item.answered && !answerQueued}
+    {#if retired}
+      <section class="act replaced-act">
+        <span>Nothing is sent to this question’s session any more: answer the newer one.</span>
+        <a data-cmd="open-replacement" class="btn small primary" href={href({ item: it.superseded_by })}>Open {it.superseded_by}</a>
+      </section>
+    {:else if isQuestion && !item.answered && !answerQueued}
       {#if e.meta?.choices}
         <section class="act">
           <Choices choices={e.meta.choices} draft={'choices:' + it.display_id} bind:lines={choiceLines} bind:count={choiceCount} onsubmit={() => answerBox?.sendNow()} />
@@ -720,7 +734,7 @@
       </section>
     {/if}
 
-    {#if item.target}
+    {#if item.target && !retired}
       <section class="act msgbox" class:dock={dock === 'reply'} {...boxFocus('reply')}>
         {#if replyingTo}
           <ReplyingTo to={replyingTo} back={it.display_id} oncancel={() => (replyingTo = null)} />
@@ -742,7 +756,7 @@
     {/if}
 
     <div class="foot">
-      {#if isQuestion && !item.answered && !e.meta?.screen}
+      {#if isQuestion && !item.answered && !retired && !e.meta?.screen}
         {#if it.dismissed}
           <button data-cmd="undismiss" class="btn small" onclick={() => mark(false)}>Back to Needs you</button>
         {:else}
@@ -1015,6 +1029,17 @@
     border-top: 1px solid var(--line);
   }
   /* The answer box under a question's choices continues their section. */
+  .replaced {
+    margin: 8px 0;
+    font-size: 13px;
+  }
+  .replaced-act {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 13px;
+  }
   .act.after-choices {
     margin-top: 12px;
     padding-top: 0;

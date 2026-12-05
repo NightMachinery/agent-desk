@@ -142,6 +142,9 @@
           {#if t.open}
             <span class="chip {t.event.level === 'blocked' ? 'blocked' : 'default'}">{t.event.level === 'blocked' ? 'blocked: waiting for your answer' : 'has a default'}</span>
             {#if t.display_id !== current}<a class="btn small" href={href({ item: t.display_id })}>Answer</a>{/if}
+          {:else if t.superseded_by}
+            <span class="chip">superseded</span>
+            <a class="btn small" href={href({ item: t.superseded_by })}>Open {t.superseded_by}</a>
           {:else}
             <span class="chip ok">answered</span>
           {/if}

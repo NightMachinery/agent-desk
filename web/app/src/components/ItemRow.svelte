@@ -26,8 +26,9 @@
   const preview = $derived(previewLine(item.event.body));
   const picked = $derived(sel.ids.has(item.display_id));
   // A question is never unread, and opening it leaves it waiting on you: it
-  // counts as read once dismissed or answered.
-  const read = $derived(item.event.kind === 'ask' ? !!(item.dismissed || item.question?.answer_id) : !item.unread);
+  // counts as read once dismissed, answered, or replaced by a newer one of
+  // its key.
+  const read = $derived(item.event.kind === 'ask' ? !!(item.dismissed || item.question?.answer_id || item.superseded_by) : !item.unread);
 
   // Cmd-, ctrl- or shift-click selects instead of opening; so does any tap
   // while selecting.
@@ -107,6 +108,7 @@
     {#if item.pinned}<span class="pin" title="Pinned"><Icon name="pin" size={13} /></span>{/if}
     {#if item.attachments}<span class="pin" title={item.attachments + (item.attachments === 1 ? ' attachment' : ' attachments')}><Icon name="clip" size={13} />{#if item.attachments > 1}<span class="n">{item.attachments}</span>{/if}</span>{/if}
     {#if item.dismissed}<span class="chip">Dismissed</span>{/if}
+    {#if item.superseded_by && kind !== 'deliverable'}<span class="chip" title="A newer one of the same key replaced it">Superseded by {item.superseded_by}</span>{/if}
     {#if drafted}<span class="chip draft" title="You have a draft here: it stays listed and unread until you send or discard it"><Icon name="pencil" size={11} /> Draft</span>{/if}
     {#if item.unread}<span class="new" title="Unread"></span>{/if}
   </div>

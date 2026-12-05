@@ -75,6 +75,7 @@
   "g o"     :open-node
   "g w"     :session
   "g t"     :thread-root
+  "g n"     :open-replacement
   "g i"     :focus-item
 
   ; SPC b: the open item (or the selection). Short keys first.
