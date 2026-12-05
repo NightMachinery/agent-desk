@@ -189,7 +189,8 @@ entry reuses the letter of its short key (`p` pins, so `SPC b p` pins).
   auto-navigation order (the same, for its kinds), `a` reminders to agents
   and the prompt templates (in Settings), `f` edit focus sets, `m` the Sync
   page (how this desk syncs with your other machines; clicking this
-  machine's name at the top of the sidebar opens it too).
+  machine's name at the top of the sidebar opens it too), `u` the Spend
+  page (what OpenCode's calls cost, and each seat's credit).
 - `SPC q`: the session: `r` reload the page (also `g R`), `s` take the screen
   back from an agent holding the lock.
 - `SPC s s` search, `SPC s c` clear the search; `/` searches too.
@@ -214,7 +215,7 @@ entry reuses the letter of its short key (`p` pins, so `SPC b p` pins).
 `g` goes somewhere: `g c` / `g C` Tasks here or everywhere (on the page `/`
 searches; the list's Tasks section folds like the others), `g a` recordings,
 `g s` / `g S` settings, `g v` / `g V` the Verbatim log, `g m` the Sync page
-(`m` for machines), `g h` the top, `g r` refresh, `g R` reload the page.
+(`m` for machines), `g u` the Spend page (`u` for usage), `g h` the top, `g r` refresh, `g R` reload the page.
 
 ## The localleader, `,` (or `SPC m`)
 
@@ -247,6 +248,8 @@ swallows the next key, so it never runs a short key by accident.
   push to this device on or off, `t` a test push, `l` copy the push logs,
   `b` copy Brave's push setting.
 - The Verbatim log: `m` show older messages.
+- The Spend page: `w` / `f` / `m` / `q` the last 7, 14, 30 or 90 days (a
+  week, a fortnight, a month, a quarter), `t` show or hide the table.
 
 In the pickers (`SPC SPC`, `SPC h f`, `SPC ,`, `M-x`) the words you type match in any
 order, each as plain text, a regular expression or an initialism (`mrt` for
@@ -361,7 +364,7 @@ finds a command's name; the built-in keys are in
   (in the viewer `h` / `l` and the arrows step through the images);
 - a context map for what is open, holding the keys typed after the
   localleader: `:task`, `:deliverable`, `:screen`, `:message`, `:quota`,
-  `:settings` and `:verbatim`;
+  `:settings`, `:verbatim` and `:spend`;
 - the focused pane's: `:list`, `:detail` or `:side`;
 - `:normal`;
 - `:insert`, inside a text box (then the only one). Its chords start with

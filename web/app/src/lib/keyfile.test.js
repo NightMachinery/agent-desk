@@ -149,7 +149,7 @@ test('the built-in scheme: each leader entry reuses its short key, and every con
   for (const cmd of ['agent-archive', 'task-drop', 'quota-archive']) {
     for (const b of allBindings(km).filter((b) => b.cmd === cmd)) assert.ok(b.seq.length > 1, `${cmd} on ${b.keys}`);
   }
-  for (const c of ['task', 'deliverable', 'screen', 'message', 'quota', 'settings', 'verbatim']) {
+  for (const c of ['task', 'deliverable', 'screen', 'message', 'quota', 'settings', 'verbatim', 'spend']) {
     assert.ok(km.maps.get(c).binds.size > 0, `:${c} has keys`);
   }
   // Every leader group the guide labels has keys under it.

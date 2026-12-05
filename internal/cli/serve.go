@@ -249,6 +249,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/sync/act", s.apiSyncAct)
 	s.voiceRoutes(mux)
 	mux.HandleFunc("GET /api/cache", s.apiCache)
+	mux.HandleFunc("GET /api/spend", s.apiSpend)
 	mux.HandleFunc("POST /api/cache", s.action(s.apiCachePolicy))
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, http.StatusNotFound, "no such API")

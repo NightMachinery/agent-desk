@@ -356,7 +356,7 @@ function escape() {
   else if (route.item) {
     go({ item: '' });
     keys.pane = layout.hidden.list && !layout.full ? 'detail' : 'list';
-  } else if (pageOpen()) go({ settings: false, verbatim: false, tasks: false, sync: false });
+  } else if (pageOpen()) go({ settings: false, verbatim: false, tasks: false, sync: false, spend: false });
   else if (route.q) go({ q: '' }, { replace: true });
   else /** @type {HTMLElement} */ (document.activeElement)?.blur?.();
 }
@@ -374,6 +374,8 @@ const tasksHere = () => go({ item: '', tasks: true });
 const tasksAll = () => go({ path: '', item: '', session: '', tasks: true });
 /** The Sync page: one for the desk, so it keeps the place shown for Back. */
 const syncPage = () => go({ item: '', sync: true });
+/** The Spend page: OpenCode spend per day and model, and each seat's credit. */
+const spendPage = () => go({ item: '', spend: true });
 /** The open item's node, once the item has loaded ('' for none). */
 function itemNode() {
   const r = ctx.item();
@@ -564,6 +566,12 @@ C('tasks', 'Tasks: the checklist here (tasks, bugs, ideas)', tasksHere);
 C('tasks-all', 'Tasks: every project', tasksAll);
 C('task-add', 'File a new task, bug or idea', taskAdd);
 C('sync', 'Sync: how this desk syncs with your other machines (mode, peers, last exchange)', syncPage);
+C('spend', "Spend: OpenCode's cost and tokens per day and model, and OpenRouter's credit left", spendPage);
+C('spend-days-7', 'Spend: show the last 7 days', () => click('spend-days-7'), tagged('spend-days-7', 'the Spend page'));
+C('spend-days-14', 'Spend: show the last 14 days', () => click('spend-days-14'), tagged('spend-days-14', 'the Spend page'));
+C('spend-days-30', 'Spend: show the last 30 days', () => click('spend-days-30'), tagged('spend-days-30', 'the Spend page'));
+C('spend-days-90', 'Spend: show the last 90 days', () => click('spend-days-90'), tagged('spend-days-90', 'the Spend page'));
+C('spend-table', 'Spend: show or hide the table of every day and model', () => click('spend-table'), tagged('spend-table', 'the Spend page'));
 C('task-at', 'New task: pick where it goes (searchable, recent first)', () => taskForm.pick?.(), { when: () => !!taskForm.pick, need: 'the New task form' });
 C('verbatim-more', 'Verbatim log: show older messages', () => click('verbatim-more'), tagged('verbatim-more', 'the Verbatim log with older messages'));
 C('recordings', 'Recordings (voice messages)', recordings);
@@ -726,6 +734,7 @@ ctx.context = () => {
   if (zone) return zone.dataset.context ?? '';
   if (route.settings) return 'settings';
   if (route.verbatim) return 'verbatim';
+  if (route.spend) return 'spend';
   if (!route.item) return '';
   const r = ctx.item();
   const e = r?.item?.event;

@@ -1,0 +1,40 @@
+// npm test (node --test)
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spendModel, money, tokens } from './spend.js';
+
+const row = (date, provider, model, cost, input) => ({ date, provider, model, calls: 1, cost, input_tokens: input, output_tokens: 10 });
+
+test('days fill the range, series sum per day', () => {
+  const m = spendModel({
+    since: '2026-01-30', days: 4,
+    rows: [row('2026-01-31', 'openrouter', 'a', 1.5, 100), row('2026-01-31', 'alibaba', 'b', 0, 1000), row('2026-02-02', 'openrouter', 'a', 0.25, 50)],
+    seats: [{ id: 'opencode:openrouter', name: 'openrouter', label: 'OpenRouter', verdict: 'usable', credit: { remaining: 5, total: 10 } }],
+  });
+  assert.deepEqual(m.days.map((d) => d.date), ['2026-01-30', '2026-01-31', '2026-02-01', '2026-02-02']);
+  assert.equal(m.days[1].cost, 1.5);
+  assert.equal(m.days[1].tokens, 1120);
+  assert.equal(m.days[3].by['openrouter/a'].cost, 0.25);
+  assert.deepEqual(m.series.map((s) => [s.key, s.slot]), [['alibaba/b', 1], ['openrouter/a', 2]]);
+  assert.equal(m.series[1].label, 'a · OpenRouter');
+  assert.equal(m.seats[0].tokens, 170);
+  assert.equal(m.rows[0].date, '2026-02-02');
+});
+
+test('a ninth series folds into Other in the eighth slot', () => {
+  const rows = Array.from({ length: 9 }, (_, i) => row('2026-01-01', 'p', `m${i}`, i + 1, 1));
+  const m = spendModel({ since: '2026-01-01', days: 1, rows, seats: [] });
+  assert.equal(m.series.length, 8);
+  assert.deepEqual(m.series.at(-1), { key: 'other', slot: 8, label: 'Other', cost: 3, tokens: 22 });
+  assert.equal(m.days[0].by.other.cost, 3);
+});
+
+test('money and tokens', () => {
+  assert.equal(money(12.345), '$12.35');
+  assert.equal(money(0.001), '<$0.01');
+  assert.equal(money(0), '$0.00');
+  assert.equal(money(5, true), '$5');
+  assert.equal(money(0.5, true), '$0.5');
+  assert.equal(tokens(66_500_000), '66.5M');
+  assert.equal(tokens(5300), '5k');
+});

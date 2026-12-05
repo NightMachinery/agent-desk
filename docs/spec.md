@@ -697,6 +697,14 @@ One atomic commit group each. Stop after each phase and run its check.
      extensions sent by the machine that filed the deliverable, so it goes
      once. Files over the Bot API's 50 MB become a message with a link.
      Built 2026-12-04 (docs/usage.md, "Send to Telegram").
+   - OpenCode seats and spend (asked by the user 2026-12-05, "add Alibaba
+     Token Plan etc too, and also to quota agent-status etc", then "show
+     remaning openrouter credit and beautiful visual plots of recent
+     spend"): OpenCode agents' quota comes from agent-quotas' `opencode`
+     provider, named by its label alone; the Spend page (`/api/spend`, a
+     proxy of agent-quotas' `/v1/spend`) shows each seat's credit and
+     stacked daily cost and tokens per model. Built 2026-12-05
+     (docs/usage.md, "Spend").
    - The screen lock (asked by the user 2026-11-17): one per machine, kind
      `screen` at `_desk/screen/<host>`; granted unasked only after the user
      has been idle 30 minutes, approved on the desk at any time otherwise;

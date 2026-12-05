@@ -68,6 +68,7 @@
   "g c"     :tasks
   "g C"     :tasks-all
   "g m"     :sync
+  "g u"     :spend
   "g a"     :recordings
   "g r"     :refresh
   "g R"     :reload-page
@@ -144,6 +145,7 @@
   "SPC o t" :tasks
   "SPC o T" :tasks-all
   "SPC o m" :sync
+  "SPC o u" :spend
   "SPC o r" :recordings
   "SPC o o" :section-order
   "SPC o n" :nav-order
@@ -352,6 +354,15 @@
 
  :verbatim
  {"m"       :verbatim-more}
+
+ ; The Spend page: w, f, m and q show a week, a fortnight, a month or a
+ ; quarter; t the table.
+ :spend
+ {"w"       :spend-days-7
+  "f"       :spend-days-14
+  "m"       :spend-days-30
+  "q"       :spend-days-90
+  "t"       :spend-table}
 
  ; No key, on purpose (SPC h f says so; M-x still runs them). A test fails
  ; on any other command without a key, and on any button with neither a

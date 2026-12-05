@@ -1459,7 +1459,12 @@ agy-acp, account `agy:<name>`) are listed too: agy reports its limit as an
 ordinary "⚠ Individual quota reached" reply, which agent-quotas reads from
 the end of the agent's Paseo timeline. Their quota time is when the pools
 their model draws on reset; the account itself may still have room for
-other models. Under a node, it lists only the agents working
+other models. OpenCode agents are listed too, under the seat their model's
+provider names (account `opencode:openrouter`, shown as "OpenRouter"):
+agent-quotas finds the failed turn in OpenCode's own records, and the seat's
+quota time is OpenRouter's limit reset or, for a flat-rate plan with no usage
+API such as Alibaba's Token Plan, the reset the error or its config gives
+(see agent-quotas' docs/design.md, "OpenCode seats"). Under a node, it lists only the agents working
 there: an agent belongs to every node its own session holds, or else to
 those of its nearest Paseo ancestor that holds any, and it is listed under
 each of them. For each:
@@ -1713,6 +1718,32 @@ canceled, the desk sends the message and records the outcome in the thread.
 
 Without agent-quotas, the node panel reports its absence and the dashboard
 queues sends normally.
+
+## Spend
+
+The **Spend** page (`g u`, `SPC o u`, or `spend` in `M-x`) shows what the
+agents' OpenCode calls cost, from the agent-quotas daemon on this machine
+(`GET /v1/spend`, which reads OpenCode's own records of each call):
+
+- a tile per OpenCode seat: for OpenRouter, the credit left in large type,
+  a meter of it against the credit bought, and what the key spent today,
+  this week and this month (OpenRouter's figures for the whole account, in
+  UTC days, including calls made outside OpenCode); for a flat-rate plan
+  such as Alibaba's Token Plan, whether the seat is usable and the tokens
+  used, since such a plan has no per-call price;
+- the total cost, tokens and calls through OpenCode in the range;
+- **Cost per day** and **Tokens per day**, stacked bars per model, in this
+  machine's local days. Hover or tap a day for its breakdown. A model keeps
+  its colour when you change the range; past seven models the smallest fold
+  into "Other";
+- **Table**, every day and model as rows, for exact figures.
+
+The range is 7, 14, 30 or 90 days (`, w`, `, f`, `, m`, `, q`; `, t`
+toggles the table). The charts cover calls made through OpenCode on this
+machine only. A per-day history of the whole OpenRouter account needs a
+management key (OpenRouter's `/api/v1/activity`), which the daemon does not
+use. Without agent-quotas, or with one too old to report spend, the page
+says so.
 
 ## Notes for agents only
 

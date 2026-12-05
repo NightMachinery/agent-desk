@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strconv"
 	"syscall"
 	"time"
 )
@@ -82,6 +83,15 @@ func (c Client) Accounts(ctx context.Context) ([]Account, error) {
 	}
 	err := c.request(ctx, readTimeout, http.MethodGet, "/v1/accounts", nil, nil, &result)
 	return result.Accounts, err
+}
+
+// Spend reads agent-quotas' OpenCode spend document (GET /v1/spend) as it
+// is: per local day, provider and model, plus each OpenCode seat's credit.
+func (c Client) Spend(ctx context.Context, days int) (json.RawMessage, error) {
+	var raw json.RawMessage
+	q := url.Values{"days": {strconv.Itoa(days)}}
+	err := c.request(ctx, readTimeout, http.MethodGet, "/v1/spend", q, nil, &raw)
+	return raw, err
 }
 
 func (a Agent) Cold(now time.Time) bool {
