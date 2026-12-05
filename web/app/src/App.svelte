@@ -378,7 +378,7 @@
     {:else if route.sync}
       <LazyPanel view={import('./components/Sync.svelte')} stamp={view?.stamp} />
     {:else if route.spend}
-      <LazyPanel view={import('./components/Spend.svelte')} stamp={view?.stamp} />
+      <LazyPanel view={import('./components/Spend.svelte')} />
     {:else if view?.node}
       <LazyPanel view={import('./components/NodePanel.svelte')} node={view.node} target={view.target} conversations={view.conversations ?? []} stamp={view.stamp} onchange={refresh} />
     {:else}

@@ -9,7 +9,6 @@
   import { go } from '../lib/route.svelte.js';
   import { spendModel, money, tokens, RANGES } from '../lib/spend.js';
 
-  let { stamp = '' } = $props();
 
   let days = $state(14);
   let doc = $state.raw(/** @type {any} */ (null));
@@ -31,9 +30,11 @@
       if (mine === seq) loading = false;
     }
   }
+  // Load on a range change and every minute. Not on the desk's stamp: it
+  // moves with every desk event, and a reload that often never let a slow
+  // load finish (the page said "Loading…" for good).
   $effect(() => {
     days;
-    stamp;
     load();
   });
   $effect(() => {
@@ -44,7 +45,9 @@
   const m = $derived(doc ? spendModel(doc) : null);
   const total = $derived(m ? m.days.reduce((s, d) => s + d.cost, 0) : 0);
 
-  // Chart geometry: measured width, fixed height; one column per day.
+  // Chart geometry: the plot's measured width, fixed height; one column per
+  // day. The svg is width 100%, so the measure follows the pane and never
+  // the svg itself (an svg sized from its own box held the page wide).
   let width = $state(640);
   const H = 220, PAD_L = 52, PAD_R = 8, PAD_T = 10, PAD_B = 26;
 
@@ -119,7 +122,7 @@
     {#each RANGES as r (r)}
       <button class="chip" class:on={days === r} aria-pressed={days === r} data-cmd={`spend-days-${r}`} onclick={() => (days = r)}>{r} days</button>
     {/each}
-    {#if loading}<span class="faint small">Loading…</span>{/if}
+    {#if loading && doc?.days !== days}<span class="faint small">Loading…</span>{/if}
   </div>
 
   {#if message}<div class="banner">{message}</div>{/if}
@@ -170,7 +173,7 @@
             {/each}
           </ul>
           <div class="plot" bind:clientWidth={width}>
-            <svg width={width} height={H} role="img" aria-label={`${title}, stacked by model`}>
+            <svg width="100%" height={H} role="img" aria-label={`${title}, stacked by model`}>
               {#each c.axis as t (t)}
                 <line class="grid" x1={PAD_L} x2={width - PAD_R} y1={c.y(t)} y2={c.y(t)} />
                 <text class="tick" x={PAD_L - 6} y={c.y(t) + 4} text-anchor="end">{fmt[key](t, true)}</text>
@@ -239,6 +242,8 @@
     --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2; --series-8: #8a8a96;
     padding: 12px 16px 40px;
     max-width: 960px;
+    min-width: 0;
+    box-sizing: border-box;
   }
   @media (prefers-color-scheme: dark) {
     .spend-page {
@@ -256,8 +261,8 @@
   }
   .chip.on { background: var(--text); color: var(--panel); border-color: var(--text); }
   .banner { padding: 8px 12px; border-radius: 8px; background: var(--blocked-soft); color: var(--blocked); margin-bottom: 12px; }
-  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-bottom: 16px; }
-  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 10px; margin-bottom: 16px; }
+  .tile { min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
   .tile-label { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
   .hero { font-size: 30px; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; margin: 2px 0; }
   .hero.verdict { font-size: 22px; }
@@ -267,13 +272,13 @@
   .meter span { display: block; height: 100%; background: var(--ok); border-radius: 3px; }
   .spent { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; color: var(--muted); }
   .spent b { color: var(--text); font-variant-numeric: tabular-nums; }
-  .chart { margin: 0 0 18px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 12px 6px; }
+  .chart { min-width: 0; margin: 0 0 18px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 12px 6px; }
   figcaption { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin-bottom: 6px; }
   .chart-title { font-weight: 650; }
   .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; list-style: none; margin: 0 0 6px; padding: 0; font-size: 12px; color: var(--text); }
-  .legend li { display: flex; align-items: center; gap: 6px; }
+  .legend li { display: flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
   .swatch { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none; }
-  .plot { position: relative; }
+  .plot { position: relative; min-width: 0; }
   svg { display: block; overflow: visible; }
   .grid { stroke: var(--line); stroke-width: 1; }
   .tick { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
@@ -301,5 +306,6 @@
   @media (max-width: 600px) {
     .spend-page { padding: 10px 10px 32px; }
     .hero { font-size: 26px; }
+    .tiles { grid-template-columns: 1fr; }
   }
 </style>
