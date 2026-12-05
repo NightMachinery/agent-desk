@@ -242,6 +242,17 @@ Event semantics:
   `delivered` supersedes it.
 - `tell`: a notice or interim report. `level=notify` raises a notification.
 - `done`: a finished session's summary and report path, from `agent-done`.
+- Keyed items: `ask`, `done` and `deliverable` may carry `meta.key`
+  (`--key`), naming a question or report that each run of a recurring job
+  files again. Matching is by project, kind and key, never by node. The
+  newest item of a key supersedes the older ones, computed at load time
+  (nothing is stored): an older unanswered question is closed
+  (`Question.superseded_by`, `Open()` false): it leaves Needs you, counts,
+  notifications (any still out are taken back) and screen requests, and
+  `answer` and `reply` about it are refused, except `answer --from-chat`.
+  An answered question is never superseded. An older done report or
+  deliverable counts as read. Each names its replacement in
+  `superseded_by` (display id).
 - `deliverable`: something the user can open or download now (a
   deployment, an Android package, a release): `meta.url` (an http or https address,
   or an app link such as `myapp://open?x=1` whose scheme is not

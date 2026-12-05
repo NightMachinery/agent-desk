@@ -93,6 +93,23 @@ Questions, with the context, options and recommendation on stdin:
 `--blocked` means the agent stops until answered. `--default 'A: reuse the
 cache'` means it continues on that choice unless told otherwise.
 
+**A question each run asks again.** A recurring job (a nightly merge, say)
+whose every run files the same question takes `--key K`:
+
+    agent-desk ask --blocked --title 'Merge report: 3 conflicts' --key ypaseo-merge <<'Q' ... Q
+
+The newest question of a key in the project supersedes the older
+unanswered ones, whichever node filed them (each run may join a new node).
+A superseded question is closed: it leaves Needs you, the counts and the
+notifications, and stays readable, marked superseded and naming the newer
+one. Nothing is delivered to its session any more: `agent-desk answer` and
+messages about it are refused with the newer question's id, and only
+`answer --from-chat` (an answer given in chat, never delivered) is
+recorded. A question already answered keeps its answer. The command prints
+what it retired:
+
+    agent-desk: retires q-ex52 (same key ypaseo-merge)
+
 **Several decisions at once.** `--choices FILE` adds multiple-choice
 questions, as many as needed (up to 30), each with 2 to 12 options:
 
@@ -223,6 +240,9 @@ When a session ends, its summary goes on stdin:
 
 This files a done report and sets the node's `status` to "Finished." (or
 "Finished; see report."). `--re` makes it the response to a message.
+`--key K` works as for questions: a newer done report of the same key in
+the project supersedes the older one, which counts as read and names its
+replacement.
 
 **Deliverables.** When something is ready for the user to open or install
 (a deployment, an Android APK, a release), file a deliverable instead of a
@@ -648,8 +668,8 @@ selection bar) is for "not now, but don't lose it". A deferred question,
 notice, response, deliverable or slot moves to a **Deferred** subheading at
 the end of its own section, folded until you open it (`z d` in the list).
 It stays there, read or not, until you undefer it, or until its agent
-updates it: a newer text of the slot, or a newer deliverable with the same
-`--key`. Nothing reads it but you: opening it, or opening its link, leaves
+updates it: a newer text of the slot, or a newer deliverable, question or
+done report with the same `--key`. Nothing reads it but you: opening it, or opening its link, leaves
 it unread; only answering it, dismissing it or marking it read does. No
 badge counts it, a section's mark-all leaves it alone, and auto-navigation
 skips it. A deferred question keeps its agent waiting (or going ahead with

@@ -125,6 +125,8 @@ File a decision you need, and raise it in chat as well, with its id:
   lets the user answer cold: the context, every option with its tradeoffs,
   your recommendation. Never point at earlier chat.
 - One question per `ask`; never refile one still open (`show --mine`).
+- A recurring question filed by successive runs takes `--key K`; the newest
+  retires older unanswered ones in the project.
 
 **Several decisions at once** go in one `ask` with `--choices FILE`, up to 30
 questions of 2 to 12 options each:
@@ -287,6 +289,9 @@ Otherwise:
     agent-desk done --title 'Rerun finished' --report results/rerun-nov.org <<'S'
     All five seeds rerun; the fix holds. Two questions remain open: q-7f3a, q-b2c4.
     S
+
+A recurring report filed by successive runs takes `--key K`; the newest
+retires older ones in the project.
 
 ## The screen
 
