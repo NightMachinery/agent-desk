@@ -188,7 +188,8 @@ func mergeHubSpend(local spendResponse, hubDoc json.RawMessage, host string) (sp
 	for _, hs := range objs(hub["seats"]) {
 		credit, _ := hs["credit"].(jsonObj)
 		quota, _ := hs["quota"].(jsonObj)
-		if credit == nil && quota == nil {
+		notice, _ := hs["notice"].(string)
+		if credit == nil && quota == nil && notice == "" {
 			continue
 		}
 		var mine jsonObj
@@ -208,6 +209,11 @@ func mergeHubSpend(local spendResponse, hubDoc json.RawMessage, host string) (sp
 		if quota != nil {
 			mine["quota"] = quota
 			mine["verdict"] = hs["verdict"]
+		}
+		// Why the hub's key reads no more (a Personal plan), since the
+		// tile says the key is connected there.
+		if notice != "" {
+			mine["notice"] = notice
 		}
 		mine["from"] = host
 	}

@@ -116,3 +116,23 @@ func TestSpendShowsTheHubsFigures(t *testing.T) {
 		t.Errorf("hub away: %+v", d)
 	}
 }
+
+// The hub's notice (why its key reads no Credits) reaches the tile of a seat
+// that has neither credit nor quota from the hub.
+func TestMergeHubSpendNotice(t *testing.T) {
+	local := spendResponse{Available: true, Spend: json.RawMessage(`{"days":7,"since":"2026-12-01","rows":[],"sources":[],
+		"seats":[{"id":"opencode:alibaba","name":"alibaba","label":"Token Plan","verdict":"usable","credentials":["alibaba-accesskey"]}]}`)}
+	hub := json.RawMessage(`{"days":7,"since":"2026-12-01","rows":[],"sources":[],
+		"seats":[{"id":"opencode:alibaba","name":"alibaba","label":"Token Plan","verdict":"usable","notice":"no Team seat"}]}`)
+	out, err := mergeHubSpend(local, hub, "hubmac")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Seats []map[string]any `json:"seats"`
+	}
+	if err := json.Unmarshal(out.Spend, &doc); err != nil || len(doc.Seats) != 1 ||
+		doc.Seats[0]["notice"] != "no Team seat" || doc.Seats[0]["from"] != "hubmac" {
+		t.Fatalf("merged: %s", out.Spend)
+	}
+}

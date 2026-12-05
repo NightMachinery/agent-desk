@@ -1793,7 +1793,9 @@ Token Plan has no AccessKey API: Alibaba shows its usage only in the
 console. For such a plan the check says the key is valid but lists no seat,
 and saves nothing. Sign in Alibaba's CLI instead (`npm i -g bailian-cli`,
 then `bl auth login --oauth --console-site international`), from which
-agent-quotas reads the console's usage percentage.
+agent-quotas reads the console's usage percentage. A key saved before
+this check existed stays connected; the tile then says why it reads no
+Credits.
 
 Keys are kept in one place: the hub desk's machine (`[sync] hub`, see
 "Several machines"), whichever desk opens the dialog. A desk with no hub

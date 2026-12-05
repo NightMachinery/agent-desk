@@ -192,6 +192,7 @@
             <div class="hero verdict {seat.verdict}">{seat.verdict === 'usable' ? 'Usable' : seat.verdict === 'blocked' ? 'Out of quota' : 'Unknown'}</div>
             <div class="faint small">{seat.tokens ? `${tokens(seat.tokens)} tokens in ${days} days` : `no calls in ${days} days`}</div>
           {/if}
+          {#if seat.notice && !seat.quota && !seat.credit}<div class="seat-notice small">{seat.notice}</div>{/if}
           {#each (seat.credentials ?? []).filter((n) => CONNECTORS[n]) as name (name)}
             {@const c = CONNECTORS[name]}
             {@const st = creds[name]}
@@ -345,6 +346,7 @@
   .hero.verdict { font-size: 22px; }
   .hero.usable { color: var(--ok); }
   .hero.blocked { color: var(--blocked); }
+  .seat-notice { margin-top: 6px; color: var(--muted); line-height: 1.4; overflow-wrap: anywhere; }
   .meter { height: 6px; border-radius: 3px; background: var(--sunken); margin: 8px 0; overflow: hidden; }
   .meter span { display: block; height: 100%; background: var(--ok); border-radius: 3px; }
   .meter span.low { background: var(--blocked); }
