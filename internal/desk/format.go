@@ -175,7 +175,7 @@ func kwd(org bool, k string) string {
 // Header starts an org file with the keywords the items use.
 func (w *Writer) Header(title string) {
 	if w.Org {
-		fmt.Fprintf(w.W, "#+TITLE: %s\n#+TODO: ASK NEW MSG RE | ANSWERED\n#+STARTUP: overview\n\n", title)
+		fmt.Fprintf(w.W, "#+TITLE: %s\n#+TODO: ASK NEW MSG RE | ANSWERED SUPERSEDED\n#+STARTUP: overview\n\n", title)
 	}
 }
 
@@ -183,8 +183,11 @@ func (w *Writer) Header(title string) {
 func (w *Writer) Question(level int, it Item) {
 	q := it.Question
 	k := "ASK"
-	if q != nil && !q.Open() {
+	switch {
+	case q != nil && q.AnswerID != "":
 		k = "ANSWERED"
+	case q != nil && q.SupersededBy != "":
+		k = "SUPERSEDED"
 	}
 	label := it.Label
 	if label == "" {
@@ -208,7 +211,10 @@ func (w *Writer) Question(level int, it Item) {
 	if def := MetaString(it.Event, "default"); def != "" {
 		w.Text("Default: " + def)
 	}
-	if q != nil && !q.Open() {
+	if q != nil && q.SupersededBy != "" {
+		w.Text("Superseded by " + q.SupersededBy + " (a newer question of the same key; answer that one)")
+	}
+	if q != nil && q.AnswerID != "" {
 		ans := w.Desk.ByID[q.AnswerID]
 		w.Text(fmt.Sprintf("Answer (%s, %s): %s", w.Desk.Display(q.AnswerID), MetaString(ans, "source"), q.AnswerBody))
 	}
@@ -322,8 +328,10 @@ func (w *Writer) Thread(level int, thread []store.Event) {
 			key, what := "RE", "response"
 			if e.Kind == "ask" {
 				key, what = "ASK", "question"
-				if !d.QuestionOpen(e.ID) {
+				if d.AnswerID(e.ID) != "" {
 					key = "ANSWERED"
+				} else if d.SupersededBy(e) != "" {
+					key = "SUPERSEDED"
 				}
 			}
 			w.h(level, fmt.Sprintf("%s%s %s%s: %s  (%s · %s%s)", kwd(w.Org, key), d.Display(e.ID), what, re,

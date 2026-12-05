@@ -243,6 +243,12 @@ func (a *App) replyEvent(token, text, source, behavior string, notify map[string
 	if err != nil {
 		return store.Event{}, err
 	}
+	// A superseded question's session asked again under a newer id, or is
+	// gone: nothing is delivered to it about the old one.
+	if by := d.SupersededBy(about); about.Kind == "ask" && by != "" {
+		return store.Event{}, fmt.Errorf("%s was superseded by %s, a newer question of the same key; write about %s instead",
+			d.Display(about.ID), d.Display(by), d.Display(by))
+	}
 	return a.replyTo(d, to, host, node, about, text, source, behavior, notify, refs...)
 }
 

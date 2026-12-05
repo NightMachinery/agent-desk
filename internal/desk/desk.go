@@ -60,9 +60,9 @@ type Desk struct {
 	slotByPath map[string]string    // slot path -> its current event
 	slots      []store.Event        // slot_current minus clears
 	threads    threadIndex
-	// latestDeliverable maps project and meta.key to the newest
-	// deliverable with that key: an older one is superseded.
-	latestDeliverable map[string]string
+	// latestKeyed maps a keyed item's key (supersedeKey) to the newest
+	// item with that key: an older one is superseded.
+	latestKeyed map[string]string
 
 	// display maps display ids to event ids, built on first use and shared
 	// by the copies a server makes per request.
@@ -115,6 +115,13 @@ func Load(s *store.Store, host string, now time.Time) (*Desk, error) {
 	for _, question := range d.Questions {
 		d.answers[question.ID] = question.AnswerID
 	}
+	// An unanswered question a newer one of the same key replaced is
+	// closed: Open is false, and nothing is delivered to it.
+	for i := range d.Questions {
+		if by := d.SupersededBy(d.Questions[i].Event); by != "" {
+			d.Questions[i].SupersededBy = d.Display(by)
+		}
+	}
 	// Slots, unread and read markers, from the events loaded above rather
 	// than from the slot_current, unread and read_current views: asking
 	// SQLite evaluated those views over the whole log again, a third of a
@@ -157,9 +164,9 @@ func Load(s *store.Store, host string, now time.Time) (*Desk, error) {
 		default:
 			continue
 		}
-		// A deliverable that a newer one of the same key replaced counts as
-		// read: only the newer one is shown, so nothing would ever clear it.
-		if e.Kind == "deliverable" && d.SupersededBy(e) != "" {
+		// A deliverable or done report that a newer one of the same key
+		// replaced counts as read: nothing would ever clear it.
+		if d.SupersededBy(e) != "" {
 			continue
 		}
 		d.unread[e.ID] = true
@@ -248,12 +255,12 @@ func (d *Desk) PinKey(e store.Event) string {
 }
 
 // DeferKey is what a deferral of e holds on to, like a pin: a slot, or the
-// key of a deliverable filed with --key, or else the event itself.
+// key of an item filed with --key, or else the event itself.
 func (d *Desk) DeferKey(e store.Event) string {
 	if IsSlotKind(e.Kind) {
 		return "slot:" + e.Path
 	}
-	if k := deliverableKey(e); k != "" {
+	if k := supersedeKey(e); k != "" {
 		return "key:" + k
 	}
 	return "id:" + e.ID
@@ -274,8 +281,8 @@ func (d *Desk) Deferred(e store.Event) bool {
 		if cur, ok := d.slotByPath[e.Path]; ok {
 			newest = cur
 		}
-	case deliverableKey(e) != "":
-		if latest := d.latestDeliverable[deliverableKey(e)]; latest != "" {
+	case supersedeKey(e) != "":
+		if latest := d.latestKeyed[supersedeKey(e)]; latest != "" {
 			newest = latest
 		}
 	}
@@ -321,6 +328,11 @@ func (d *Desk) PinnedItems(f Filter) []Item {
 // replaced deliverable, read without a mark).
 func (d *Desk) SettledAt(e store.Event) (t time.Time, ok bool) {
 	t, ok = d.readAt[e.ID]
+	if by := d.SupersededBy(e); by != "" {
+		if x, found := d.ByID[by]; found && (!ok || Time(x).After(t)) {
+			t, ok = Time(x), true
+		}
+	}
 	if a := d.answers[e.ID]; a != "" {
 		if ans, found := d.ByID[a]; found && (!ok || Time(ans).After(t)) {
 			t, ok = Time(ans), true
@@ -525,8 +537,10 @@ type Item struct {
 	RootTitle string `json:"root_title,omitempty"`
 	// Attachments counts the images and audio files the item carries.
 	Attachments int `json:"attachments,omitempty"`
-	// SupersededBy: a deliverable with a newer one of the same key in its
-	// project, by display id. Superseded ones leave Deliverables.
+	// SupersededBy: a deliverable, question or done report with a newer one
+	// of the same kind and key in its project (--key), by display id.
+	// Superseded deliverables leave Deliverables, superseded done reports
+	// count as read, and a superseded unanswered question is closed.
 	SupersededBy string `json:"superseded_by,omitempty"`
 	// Draft: the user has a draft for it on the desk (an answer, a message,
 	// a question's picks), which keeps it listed until sent or discarded.
@@ -717,10 +731,14 @@ func (d *Desk) DeliverableCount(f Filter) int {
 	return n
 }
 
-// deliverableKey is the project and meta.key that a newer deliverable
-// supersedes e by, or "" when e has no key.
-func deliverableKey(e store.Event) string {
-	if e.Kind != "deliverable" {
+// supersedeKey is what a newer item supersedes e by: its project, kind and
+// meta.key, for the kinds filed with --key (deliverable, ask and done), or
+// "" when e has no key. Matching is per project, never per node: each run
+// of a recurring job may join a new node.
+func supersedeKey(e store.Event) string {
+	switch e.Kind {
+	case "deliverable", "ask", "done":
+	default:
 		return ""
 	}
 	k := MetaString(e, "key")
@@ -728,20 +746,49 @@ func deliverableKey(e store.Event) string {
 		return ""
 	}
 	p, _, _ := Split(e.Path)
-	return p + "\x00" + k
+	return p + "\x00" + e.Kind + "\x00" + k
 }
 
-// SupersededBy is the id of the newest deliverable with e's key in its
-// project when that is not e, else "".
+// KeyOf is e's meta.key when e is a kind that a newer item of the same key
+// supersedes, else "".
+func KeyOf(e store.Event) string {
+	if supersedeKey(e) == "" {
+		return ""
+	}
+	return MetaString(e, "key")
+}
+
+// SupersededBy is the id of the newest item with e's key in its project
+// when that is not e, else "". An answered question is never superseded:
+// it keeps its answer.
 func (d *Desk) SupersededBy(e store.Event) string {
-	k := deliverableKey(e)
+	k := supersedeKey(e)
 	if k == "" {
 		return ""
 	}
-	if by := d.latestDeliverable[k]; by != e.ID {
-		return by
+	by := d.latestKeyed[k]
+	if by == "" || by == e.ID || (e.Kind == "ask" && d.answers[e.ID] != "") {
+		return ""
 	}
-	return ""
+	return by
+}
+
+// Retires are the items a new item e would supersede: those of its key in
+// its project that are current now (the newest, if not already replaced;
+// for questions, unanswered).
+func (d *Desk) Retires(e store.Event) []string {
+	k := supersedeKey(e)
+	if k == "" {
+		return nil
+	}
+	var out []string
+	for _, x := range d.Events {
+		if x.ID != e.ID && supersedeKey(x) == k && d.SupersededBy(x) == "" &&
+			!(x.Kind == "ask" && d.answers[x.ID] != "") {
+			out = append(out, x.ID)
+		}
+	}
+	return out
 }
 
 // Slot is the current content of one slot.

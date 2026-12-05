@@ -165,11 +165,15 @@ func notices(d *desk.Desk) (byItem map[string][]Notice, retracted map[string]boo
 }
 
 // closer is the event that ends item's need for the user, if it has ended:
-// its answer or dismissal, its read mark, or (for a slot) the newer event at
-// its path. An answer or read names its item, so it counts whatever its id;
+// its answer or dismissal, its read mark, the newer item of its key that
+// superseded it, or (for a slot) the newer event at its path. An answer or read names its item, so it counts whatever its id;
 // another machine's clock may be behind. A slot is replaced by a higher id,
 // as in the slot_current view.
 func closer(d *desk.Desk, item store.Event) (store.Event, bool) {
+	// A newer item of the same key (--key) replaced it.
+	if by := d.SupersededBy(item); by != "" {
+		return d.ByID[by], true
+	}
 	var found store.Event
 	for _, e := range d.Events {
 		switch {

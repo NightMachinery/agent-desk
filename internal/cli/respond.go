@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/NightMachinery/agent-desk/internal/desk"
@@ -102,8 +103,8 @@ func (a *App) cmdDeliverable(args []string) error {
 	if link != "" {
 		extra["url"] = link
 	}
-	if k := strings.TrimSpace(o.vals["key"]); k != "" {
-		extra["key"] = k
+	if err := keyOpt(o, extra); err != nil {
+		return err
 	}
 	if o.bools["quiet"] {
 		extra["quiet"] = true
@@ -115,13 +116,54 @@ func (a *App) cmdDeliverable(args []string) error {
 	if err != nil {
 		return err
 	}
-	return a.agentWrite(o.vals["project"], nodeArg, "deliverable", func(from ident.From, node string, d *desk.Desk) ([]store.Event, error) {
+	var retired retiredItems
+	if err := a.agentWrite(o.vals["project"], nodeArg, "deliverable", func(from ident.From, node string, d *desk.Desk) ([]store.Event, error) {
 		ref, _, err := r.apply(d, node, extra)
 		if err != nil {
 			return nil, err
 		}
 		e := a.event("deliverable", node, from, "cli", extra)
 		e.Title, e.Body, e.Ref = title, body, ref
+		retired.note(d, e)
 		return []store.Event{e}, nil
-	})
+	}); err != nil {
+		return err
+	}
+	retired.report(a)
+	return nil
+}
+
+// keyOpt stores --key in meta.key: a newer item of the same kind and key in
+// the project supersedes this one (desk.SupersededBy).
+func keyOpt(o opts, extra map[string]any) error {
+	if !o.set["key"] {
+		return nil
+	}
+	k := strings.TrimSpace(o.vals["key"])
+	if k == "" {
+		return usagef("--key needs a name, such as ypaseo-merge")
+	}
+	extra["key"] = k
+	return nil
+}
+
+// retiredItems remembers which items a keyed item supersedes, to say so
+// once it is committed.
+type retiredItems struct {
+	ids []string
+	key string
+}
+
+func (r *retiredItems) note(d *desk.Desk, e store.Event) {
+	r.key = desk.KeyOf(e)
+	for _, id := range d.Retires(e) {
+		r.ids = append(r.ids, d.Display(id))
+	}
+}
+
+// report prints the retired items, once the write went through.
+func (r *retiredItems) report(a *App) {
+	if len(r.ids) > 0 {
+		fmt.Fprintf(a.Stderr, "agent-desk: retires %s (same key %s)\n", strings.Join(r.ids, ", "), r.key)
+	}
 }

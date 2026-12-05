@@ -40,9 +40,12 @@ type Entry struct {
 	Responses []string `json:"responses,omitempty"`
 	Re        string   `json:"re,omitempty"` // a response: what it responds to
 	// Open: a question response not answered yet (kind "question").
-	Open   bool              `json:"open,omitempty"`
-	Notify map[string]string `json:"notify,omitempty"`
-	Unread bool              `json:"unread,omitempty"`
+	Open bool `json:"open,omitempty"`
+	// SupersededBy: a question response that a newer question of the same
+	// key replaced unanswered, by display id.
+	SupersededBy string            `json:"superseded_by,omitempty"`
+	Notify       map[string]string `json:"notify,omitempty"`
+	Unread       bool              `json:"unread,omitempty"`
 	// Deferred: under its section's Deferred; opening never reads it.
 	Deferred bool        `json:"deferred,omitempty"`
 	Media    []MediaView `json:"media,omitempty"`
@@ -104,6 +107,9 @@ func entries(d *desk.Desk, thread []store.Event, pushed map[string]string) []Ent
 			en.Kind, en.By = "response", agentTitle(e)
 			if e.Kind == "ask" {
 				en.Kind, en.Open = "question", isOpen(d, e.ID)
+				if by := d.SupersededBy(e); by != "" {
+					en.SupersededBy = d.Display(by)
+				}
 			}
 			if e.Ref != "" {
 				en.Re = d.Display(e.Ref)

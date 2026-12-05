@@ -151,6 +151,11 @@ Agent side (only coordinators write; workers report to their parent):
       {"questions": [{"text": "...", "options": ["...", "..."], "recommended": "B"}]}
       and --on-answer CMD: run CMD (answer on stdin) when the user answers;
       exit 0 means it handled the answer, anything else passes it on
+      ask, done and deliverable take --key K: a question or report filed
+      again by each run of a recurring job (ypaseo-merge); the newest of a
+      key in the project supersedes the older ones, whichever node filed
+      them: older unanswered questions close (answered ones stay answered),
+      older done reports count as read; it prints what it retires
   agent-desk tell [--notify] --title T                <<'R' ... R
   agent-desk tell --re <m-id|q-id|a-id|w-id> [--quiet] [--title T] <<'R' ... R
                                       respond to the user's message or answer
@@ -196,7 +201,7 @@ Agent side (only coordinators write; workers report to their parent):
                                       banner shows while you hold it
   agent-desk screen release | status [--host H]
   agent-desk answer <id> --from-chat 'text'   record an answer given in chat
-  agent-desk done --title T [--report FILE]   <<'S' ... S   (agent-done calls this)
+  agent-desk done --title T [--report FILE] [--key K]  <<'S' ... S   (agent-done calls this)
   agent-desk deliverable --title T [--url URL] [--attach FILE --caption C]... [--key K] <<'D' ... D
                                       something the user can open or download now (a
                                       deployment, an APK): what it is and how to try it;
@@ -211,7 +216,9 @@ User side:
   agent-desk show [<path-prefix>|--mine] [--all] [--unfocused] [--host H] [--session S] [--deliverables unread|latest|all] [--format org|md|json]
   agent-desk screen grant|deny <q-id>   hand an agent the screen, or refuse it
   agent-desk answer <id> [--behavior B] [--notify-desktop V] [--notify-remote V] 'text'
-                                      record, then type it into the asking session
+                                      record, then type it into the asking session; a
+                                      superseded question (ask --key) is refused: answer
+                                      the newer one, or record one given in chat (--from-chat)
   agent-desk reply <id|path> [--behavior B] [--notify-desktop V] [--notify-remote V] 'text'
                                       message the session behind an item or node; the
                                       --notify-* values route the notification of its response
@@ -809,7 +816,7 @@ func (a *App) cmdJoin(args []string) error {
 }
 
 func (a *App) cmdAsk(args []string) error {
-	o, err := parse(args, []string{"blocked", "quiet"}, append([]string{"default", "title", "project", "node", "choices", "on-answer", "re", "re-chat"}, attachOpts...), 0, 0)
+	o, err := parse(args, []string{"blocked", "quiet"}, append([]string{"default", "title", "key", "project", "node", "choices", "on-answer", "re", "re-chat"}, attachOpts...), 0, 0)
 	if err != nil {
 		return err
 	}
@@ -873,6 +880,9 @@ func (a *App) cmdAsk(args []string) error {
 	if o.set["on-answer"] {
 		extra["on_answer"] = o.vals["on-answer"]
 	}
+	if err := keyOpt(o, extra); err != nil {
+		return err
+	}
 	if err := a.attach(o, extra); err != nil {
 		return err
 	}
@@ -887,7 +897,8 @@ func (a *App) cmdAsk(args []string) error {
 			nodeArg = node
 		}
 	}
-	return a.agentWrite(o.vals["project"], nodeArg, "ask", func(from ident.From, node string, d *desk.Desk) ([]store.Event, error) {
+	var retired retiredItems
+	if err := a.agentWrite(o.vals["project"], nodeArg, "ask", func(from ident.From, node string, d *desk.Desk) ([]store.Event, error) {
 		ref := ""
 		if re != "" {
 			var def string
@@ -901,8 +912,13 @@ func (a *App) cmdAsk(args []string) error {
 		}
 		e := a.event("ask", node, from, "cli", extra)
 		e.Level, e.Title, e.Body, e.Ref = level, title, body, ref
+		retired.note(d, e)
 		return []store.Event{e}, nil
-	})
+	}); err != nil {
+		return err
+	}
+	retired.report(a)
+	return nil
 }
 
 func (a *App) cmdTell(args []string) error {
@@ -1034,7 +1050,7 @@ func (a *App) cmdPin(args []string, unpin bool) error {
 
 // cmdDefer lists items under their section's Deferred, read or not, until
 // undeferred or updated by their agent; or undefers them. A deferral of a
-// slot holds the slot, and one of a deliverable filed with --key its key.
+// slot holds the slot, and one of an item filed with --key its key.
 func (a *App) cmdDefer(args []string, undefer bool) error {
 	o, err := parse(args, nil, nil, 1, -1)
 	if err != nil {
@@ -1322,8 +1338,14 @@ func (a *App) answerEvents(d *desk.Desk, q store.Event, text, source, behavior s
 	if strings.TrimSpace(text) == "" {
 		return nil, usagef("answer needs the answer's text")
 	}
+	// A superseded question's agent asked again under a newer id: nothing
+	// is delivered to it. An answer given in chat is only recorded.
+	if by := d.SupersededBy(q); by != "" && source != "chat" {
+		return nil, fmt.Errorf("%s was superseded by %s, a newer question of the same key (%s); answer %s instead, "+
+			"or record an answer given in chat with --from-chat", d.Display(q.ID), d.Display(by), desk.KeyOf(q), d.Display(by))
+	}
 	for _, x := range d.Questions {
-		if x.ID == q.ID && !x.Open() {
+		if x.ID == q.ID && x.AnswerID != "" {
 			fmt.Fprintf(a.Stderr, "agent-desk: %s was already answered (%s); this answer replaces it\n",
 				d.Display(q.ID), d.Display(x.AnswerID))
 		}
@@ -1420,6 +1442,8 @@ func (a *App) cmdRead(args []string) error {
 			e, err := d.Resolve(arg)
 			if err == nil {
 				switch {
+				case e.Kind == "ask" && d.SupersededBy(e) != "":
+					fmt.Fprintf(a.Stderr, "agent-desk: %s is superseded by %s\n", d.Display(e.ID), d.Display(d.SupersededBy(e)))
 				case e.Kind == "ask" && !isOpen(d, e.ID):
 					fmt.Fprintf(a.Stderr, "agent-desk: %s is already answered\n", d.Display(e.ID))
 				case e.Kind == "ask" && desk.Meta(e)["screen"] != nil:
@@ -1834,7 +1858,7 @@ func (a *App) cmdOpen(args []string) (err error) {
 // cmdDone files a finished session's summary and report path, and sets its
 // status slot to say so, in one transaction.
 func (a *App) cmdDone(args []string) error {
-	o, err := parse(args, nil, append([]string{"title", "report", "project", "node", "re", "re-chat"}, attachOpts...), 0, 0)
+	o, err := parse(args, nil, append([]string{"title", "report", "key", "project", "node", "re", "re-chat"}, attachOpts...), 0, 0)
 	if err != nil {
 		return err
 	}
@@ -1857,6 +1881,9 @@ func (a *App) cmdDone(args []string) error {
 		}
 		extra["report"] = r
 	}
+	if err := keyOpt(o, extra); err != nil {
+		return err
+	}
 	if err := a.attach(o, extra); err != nil {
 		return err
 	}
@@ -1864,7 +1891,8 @@ func (a *App) cmdDone(args []string) error {
 	if err != nil {
 		return err
 	}
-	return a.agentWrite(o.vals["project"], nodeArg, "done", func(from ident.From, node string, d *desk.Desk) ([]store.Event, error) {
+	var retired retiredItems
+	if err := a.agentWrite(o.vals["project"], nodeArg, "done", func(from ident.From, node string, d *desk.Desk) ([]store.Event, error) {
 		// A done report may respond to a message, like any agent item.
 		ref, _, err := r.apply(d, node, extra)
 		if err != nil {
@@ -1872,6 +1900,7 @@ func (a *App) cmdDone(args []string) error {
 		}
 		e := a.event("done", node, from, "cli", extra)
 		e.Title, e.Body, e.Ref = title, body, ref
+		retired.note(d, e)
 		status := "Finished."
 		if extra["report"] != nil {
 			status = "Finished; see report."
@@ -1879,5 +1908,9 @@ func (a *App) cmdDone(args []string) error {
 		st := a.event("set", node+"/status", from, "cli", nil)
 		st.Body = status
 		return []store.Event{e, st}, nil
-	})
+	}); err != nil {
+		return err
+	}
+	retired.report(a)
+	return nil
 }

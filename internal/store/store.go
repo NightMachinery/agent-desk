@@ -466,10 +466,15 @@ type Question struct {
 	AnswerBody string `json:"answer_body,omitempty"`
 	AnswerTS   string `json:"answer_ts,omitempty"`
 	Delivered  bool   `json:"delivered"`
+	// SupersededBy: the display id of a newer question of the same key in
+	// the project (ask --key), which closed this one unanswered. Set by
+	// desk.Load, not stored.
+	SupersededBy string `json:"superseded_by,omitempty"`
 }
 
-// Open reports whether the question has no answer.
-func (q Question) Open() bool { return q.AnswerID == "" }
+// Open reports whether the question still waits for an answer: it has none,
+// and no newer question of its key replaced it.
+func (q Question) Open() bool { return q.AnswerID == "" && q.SupersededBy == "" }
 
 // Questions returns every question with its state.
 func (s *Store) Questions() ([]Question, error) {

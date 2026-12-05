@@ -65,6 +65,8 @@ func refKind(e store.Event) string {
 
 func refState(d *desk.Desk, e store.Event) string {
 	switch {
+	case e.Kind == "ask" && d.SupersededBy(e) != "":
+		return "superseded by " + d.Display(d.SupersededBy(e))
 	case e.Kind == "ask" && !d.QuestionOpen(e.ID):
 		return "answered"
 	case e.Kind == "ask" && d.Dismissed(e.ID):

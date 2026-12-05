@@ -1486,7 +1486,7 @@ func (s *server) apiItem(w http.ResponseWriter, r *http.Request) {
 	f := fromOf(e)
 	resp := itemResponse{Item: it, Node: desk.NodeOf(e), From: f, Resume: ResumeCommand(f), Thread: []Entry{},
 		Report: desk.MetaString(e, "report"), Default: desk.MetaString(e, "default"),
-		Answered: it.Question != nil && !it.Question.Open()}
+		Answered: it.Question != nil && it.Question.AnswerID != ""}
 	if e.Kind == "task" {
 		for _, t := range d.Tasks(desk.Filter{All: true}) {
 			if t.Event.ID == e.ID {

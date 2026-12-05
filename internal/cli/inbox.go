@@ -340,6 +340,10 @@ func (a *App) preview(d *desk.Desk, st inboxState, key string) string {
 			if e.Level == "default" {
 				lvl = yellow("DEFAULT")
 			}
+			by := d.SupersededBy(e)
+			if by != "" {
+				lvl = dim("SUPERSEDED")
+			}
 			fmt.Fprintf(&b, "%s  %s  %s%s\n%s\n\n%s\n\n", head, lvl, age, hostTag(d, e.Host), dim(where), bold(e.Title))
 			w.Text(e.Body)
 			if c, ok := desk.ChoicesOf(e); ok {
@@ -351,6 +355,10 @@ func (a *App) preview(d *desk.Desk, st inboxState, key string) string {
 				fmt.Fprintf(&b, "\n%s %s\n", yellow("Default:"), def)
 			}
 			hint = "enter answer · ctrl-t take " + takeWhat(e) + " · alt-m message · ctrl-o open session"
+			if by != "" {
+				fmt.Fprintf(&b, "\nSuperseded by %s, a newer question of the same key: answer that one.\n", d.Display(by))
+				hint = "alt-m message · ctrl-o open session"
+			}
 		default:
 			what := e.Kind
 			title := e.Title
@@ -373,6 +381,9 @@ func (a *App) preview(d *desk.Desk, st inboxState, key string) string {
 			w.Media(e)
 			if r := desk.MetaString(e, "report"); r != "" {
 				fmt.Fprintf(&b, "\nReport: %s\n", r)
+			}
+			if by := d.SupersededBy(e); by != "" {
+				fmt.Fprintf(&b, "\nSuperseded by %s\n", d.Display(by))
 			}
 			hint = "enter open in $EDITOR · ctrl-r mark read · alt-m message · ctrl-o open session"
 		}
