@@ -201,6 +201,9 @@ section with an Open or Download button:
 Your checklist lives on the desk: the user sees it, filters it and checks it
 off on the Tasks page. Keep no second list by hand; if your instructions ask
 for `TASKS.org`, write it with `agent-desk task list --org --all > TASKS.org`.
+If the desk is missing, or `agent-desk` refuses this session's writes (for
+example because it does not recognise the session), keep the checklist in a
+local, git-ignored `TASKS.org` instead and say so in chat.
 
     agent-desk task add --title 'Ship 1.4' --brief 'Release the loader fix and the new plots; users on 1.3 lose runs.'
     agent-desk task add --title 'Login fails on Android 15' --type bug --parent w-3k9d --tag android
