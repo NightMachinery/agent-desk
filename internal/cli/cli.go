@@ -700,7 +700,7 @@ func (a *App) writer(d *desk.Desk, project, nodeArg, cmd string) (ident.From, st
 	from := ident.Resolve(a.Env)
 	if from.Session == "" {
 		return from, "", nil, errors.New("cannot tell which agent session this is: none of " +
-			"CLAUDE_CODE_SESSION_ID, CODEX_THREAD_ID, CODEX_SESSION_ID or ANTIGRAVITY_CONVERSATION_ID is set. " +
+			"CLAUDE_CODE_SESSION_ID, CODEX_THREAD_ID, CODEX_SESSION_ID, ANTIGRAVITY_CONVERSATION_ID or OPENCODE_SESSION_ID is set. " +
 			"Only agent sessions write to the desk")
 	}
 	node, err := a.myNode(d, from, nodeArg, cmd)
@@ -731,7 +731,7 @@ func (a *App) writer(d *desk.Desk, project, nodeArg, cmd string) (ident.From, st
 }
 
 func shortID(s string) string {
-	s = ident.Slug(s, 64)
+	s = ident.Slug(strings.TrimPrefix(s, "ses_"), 64) // OpenCode's ses_ prefix says nothing
 	s = strings.ReplaceAll(s, "-", "")
 	if len(s) > 8 {
 		s = s[:8]

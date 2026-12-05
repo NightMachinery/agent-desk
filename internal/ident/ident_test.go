@@ -79,3 +79,51 @@ func TestModelAndEffort(t *testing.T) {
 		t.Fatalf("codex transcript: %q %q", f.Model, f.Effort)
 	}
 }
+
+func TestOpenCode(t *testing.T) {
+	home := t.TempDir()
+	env := func(m map[string]string, anc ...string) Env {
+		return Env{Getenv: func(k string) string { return m[k] }, Home: home, Cwd: t.TempDir(),
+			Ancestors: func() []string { return anc }}
+	}
+	f := Resolve(env(map[string]string{"AI_AGENT": "opencode", "OPENCODE_SESSION_ID": "ses_1"}))
+	if f.Agent != "opencode" || f.Session != "ses_1" || f.Paseo != "" || f.Parent != "" {
+		t.Fatalf("plain opencode: %+v", f)
+	}
+	// OpenCode started from a Claude shell keeps Claude's AI_AGENT; the
+	// nearest agent process decides.
+	nested := map[string]string{"AI_AGENT": "claude-code", "CLAUDE_CODE_SESSION_ID": "claude-1", "OPENCODE_SESSION_ID": "ses_2"}
+	if f := Resolve(env(nested, "zsh", "opencode", "zsh", "claude")); f.Agent != "opencode" || f.Session != "ses_2" {
+		t.Fatalf("opencode under claude: %+v", f)
+	}
+	// Claude started from an OpenCode shell sets AI_AGENT itself.
+	if f := Resolve(env(nested, "zsh", "claude", "zsh", "opencode")); f.Agent != "claude" || f.Session != "claude-1" {
+		t.Fatalf("claude under opencode: %+v", f)
+	}
+	// No process table: AI_AGENT decides, as before.
+	if f := Resolve(env(nested)); f.Agent != "claude" {
+		t.Fatalf("no ancestors: %+v", f)
+	}
+
+	// A Paseo OpenCode agent's shell has no PASEO_AGENT_ID: its record is
+	// found by the session id.
+	dir := filepath.Join(home, ".paseo", "agents", "Users-x")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	rec := `{"id":"p-oc","title":"Fix the loader","provider":"opencode","persistence":{"nativeHandle":"ses_3"},` +
+		`"labels":{"paseo.parent-agent-id":"p-boss"},"config":{"model":"openrouter/kimi","thinkingOptionId":"high"}}`
+	if err := os.WriteFile(filepath.Join(dir, "p-oc.json"), []byte(rec), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f = Resolve(env(map[string]string{"AI_AGENT": "opencode", "OPENCODE_SESSION_ID": "ses_3"}))
+	if f.Paseo != "p-oc" || f.Title != "Fix the loader" || f.Parent != "paseo:p-boss" || f.Model != "openrouter/kimi" || f.Effort != "high" {
+		t.Fatalf("paseo opencode: %+v", f)
+	}
+	// An OpenCode session a Paseo agent started by hand has that agent as
+	// its parent.
+	f = Resolve(env(map[string]string{"AI_AGENT": "opencode", "OPENCODE_SESSION_ID": "ses_4", "PASEO_AGENT_ID": "p-oc"}))
+	if f.Paseo != "" || f.Parent != "paseo:p-oc" {
+		t.Fatalf("opencode started by a paseo agent: %+v", f)
+	}
+}

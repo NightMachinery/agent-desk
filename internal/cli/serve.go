@@ -145,7 +145,7 @@ var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 // user's, even when the server was started from an agent's shell.
 var agentVars = map[string]bool{
 	"AI_AGENT": true, "CLAUDE_CODE_SESSION_ID": true, "CODEX_THREAD_ID": true, "CODEX_SESSION_ID": true,
-	"ANTIGRAVITY_CONVERSATION_ID": true, "PASEO_AGENT_ID": true, "TMUX_PANE": true, "TMUX_SUBAGENT_NODE": true,
+	"ANTIGRAVITY_CONVERSATION_ID": true, "OPENCODE_SESSION_ID": true, "PASEO_AGENT_ID": true, "TMUX_PANE": true, "TMUX_SUBAGENT_NODE": true,
 	"CODEX_SANDBOX": true,
 }
 

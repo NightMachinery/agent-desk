@@ -40,6 +40,8 @@ func ResumeCommand(f ident.From) string {
 		}
 	case "agy":
 		cmd = "agy --conversation " + shellQuote(f.Session)
+	case "opencode":
+		cmd = "opencode --session " + shellQuote(f.Session)
 	default:
 		return ""
 	}

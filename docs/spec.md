@@ -164,16 +164,23 @@ variable (children inherit the parent's environment, which is how
   to give you a node", adding that a coordinator can `join` explicitly: an
   agent launched by another agent but reporting to the user has a parent too.
 - Session identity is resolved in Go from the agent's environment:
-  `CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID` (older `CODEX_SESSION_ID`) or
-  `ANTIGRAVITY_CONVERSATION_ID`. Nested agents inherit each other's
-  variables; `AI_AGENT`, which the innermost agent sets, picks which applies.
-  No zsh runs on the write path.
+  `CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID` (older `CODEX_SESSION_ID`),
+  `ANTIGRAVITY_CONVERSATION_ID` or `OPENCODE_SESSION_ID`. Nested agents
+  inherit each other's variables; `AI_AGENT`, which the innermost agent sets,
+  picks which applies. OpenCode sets `AI_AGENT` only when no outer agent did,
+  so when `OPENCODE_SESSION_ID` is set and `AI_AGENT` names another agent,
+  the nearest agent executable among the process's ancestors (`claude`,
+  `codex`, `opencode`, `agy`) decides; that costs one `ps`. No zsh runs on
+  the write path.
 - Parent detection, ported from `h-bell-agent-role` and
   `h-agent-done-paseo-id`:
   - Paseo: the record `$PASEO_HOME/agents/*/<PASEO_AGENT_ID>.json` names
     this session only if its `persistence.nativeHandle` is this session id.
     Then the parent is its `labels["paseo.parent-agent-id"]`, if any.
     Otherwise this session was started by that agent, which is its parent.
+    Paseo runs one OpenCode server for all its OpenCode agents, so their
+    shells have no `PASEO_AGENT_ID`: for an OpenCode session, the record
+    whose `nativeHandle` is the session id names its Paseo agent.
   - tmux (skipped for a confirmed Paseo agent, whose `TMUX_PANE` is the
     daemon's): an explicit `@agent_role` of `main` or `sub` on the pane's
     session wins; otherwise `TMUX_SUBAGENT_NODE` or an `ag--*` session name

@@ -3,18 +3,20 @@
 package ident
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"unicode"
 )
 
 // From is stored as meta.from on every event.
 type From struct {
-	Agent      string `json:"agent,omitempty"`      // claude, codex, agy
+	Agent      string `json:"agent,omitempty"`      // claude, codex, agy, opencode
 	Seat       string `json:"seat,omitempty"`       // config home selecting the account, when not the default
 	Session    string `json:"session,omitempty"`    // the agent's native session id
 	Paseo      string `json:"paseo,omitempty"`      // the Paseo agent this session is
@@ -35,6 +37,9 @@ type Env struct {
 	Cwd    string
 	// Tmux runs tmux with args and returns its output.
 	Tmux func(args ...string) (string, error)
+	// Ancestors names this process's ancestors, nearest first (the
+	// basenames of their executables). Nil when unknown.
+	Ancestors func() []string
 }
 
 // System is the real environment.
@@ -49,23 +54,95 @@ func System() Env {
 			out, err := exec.Command("tmux", args...).Output()
 			return string(out), err
 		},
+		Ancestors: ancestors,
 	}
+}
+
+// ancestors reads the process table once and walks up from this process.
+func ancestors() []string {
+	out, err := exec.Command("ps", "-axo", "pid=,ppid=,comm=").Output()
+	if err != nil {
+		return nil
+	}
+	type proc struct {
+		ppid int
+		comm string
+	}
+	procs := map[int]proc{}
+	for _, l := range strings.Split(string(out), "\n") {
+		f := strings.Fields(l)
+		if len(f) < 3 {
+			continue
+		}
+		pid, err1 := strconv.Atoi(f[0])
+		ppid, err2 := strconv.Atoi(f[1])
+		if err1 != nil || err2 != nil {
+			continue
+		}
+		procs[pid] = proc{ppid, filepath.Base(strings.Join(f[2:], " "))}
+	}
+	var names []string
+	for pid, n := os.Getppid(), 0; pid > 1 && n < 64; n++ {
+		p, ok := procs[pid]
+		if !ok {
+			break
+		}
+		names = append(names, p.comm)
+		pid = p.ppid
+	}
+	return names
+}
+
+// agentOfBinary names the agent an executable runs, or "".
+func agentOfBinary(name string) string {
+	name = strings.ToLower(name)
+	switch {
+	case name == "claude":
+		return "claude"
+	case name == "codex", strings.HasPrefix(name, "codex-"):
+		return "codex"
+	case name == "opencode", name == "opencode2", name == "opencode.exe":
+		return "opencode"
+	case name == "agy", name == "antigravity":
+		return "agy"
+	}
+	return ""
 }
 
 // agentOf picks the agent running this shell. AI_AGENT is set by the
 // innermost agent and overwrites what an outer agent left, so it decides
 // when present; the other markers are all inherited by nested agents.
-func agentOf(get func(string) string) string {
+// OpenCode is the exception: it sets AI_AGENT only when no outer agent did,
+// so with OPENCODE_SESSION_ID set, an AI_AGENT naming another agent may be
+// stale. The nearest agent among the process's ancestors decides then.
+func agentOf(get func(string) string, ancestors func() []string) string {
 	a := strings.ToLower(get("AI_AGENT"))
+	named := ""
 	switch {
 	case strings.HasPrefix(a, "claude"):
-		return "claude"
+		named = "claude"
 	case strings.HasPrefix(a, "codex"):
-		return "codex"
+		named = "codex"
 	case strings.HasPrefix(a, "agy"), strings.HasPrefix(a, "antigravity"):
-		return "agy"
+		named = "agy"
+	case strings.HasPrefix(a, "opencode"):
+		named = "opencode"
+	}
+	if named != "" && named != "opencode" && get("OPENCODE_SESSION_ID") != "" && ancestors != nil {
+		for _, n := range ancestors() {
+			if ag := agentOfBinary(n); ag != "" {
+				return ag
+			}
+		}
+	}
+	if named != "" {
+		return named
 	}
 	switch {
+	case get("OPENCODE_SESSION_ID") != "":
+		// OpenCode overwrites it for every command; the other agents'
+		// markers would be an outer agent's.
+		return "opencode"
 	case get("CODEX_THREAD_ID") != "" || get("CODEX_SESSION_ID") != "":
 		return "codex"
 	case get("ANTIGRAVITY_CONVERSATION_ID") != "":
@@ -87,6 +164,8 @@ func sessionOf(agent string, get func(string) string) string {
 		return get("CODEX_SESSION_ID")
 	case "agy":
 		return get("ANTIGRAVITY_CONVERSATION_ID")
+	case "opencode":
+		return get("OPENCODE_SESSION_ID")
 	}
 	return ""
 }
@@ -212,11 +291,37 @@ func PaseoRecord(paseoHome, uuid string) (paseoRecord, bool) {
 	return rec, false
 }
 
+// PaseoByNative finds the Paseo agent that runs the native session id. A
+// Paseo agent on a shared server (OpenCode) has no PASEO_AGENT_ID in its
+// shell, so this is the only way to learn it is one.
+func PaseoByNative(paseoHome, native string) (paseoRecord, bool) {
+	if native == "" {
+		return paseoRecord{}, false
+	}
+	needle := []byte(native)
+	for _, pat := range []string{filepath.Join(paseoHome, "agents", "*.json"), filepath.Join(paseoHome, "agents", "*", "*.json")} {
+		files, _ := filepath.Glob(pat)
+		for _, f := range files {
+			b, err := os.ReadFile(f)
+			if err != nil || !bytes.Contains(b, needle) {
+				continue
+			}
+			var rec paseoRecord
+			if json.Unmarshal(b, &rec) != nil || rec.ID == "" || rec.Persistence.NativeHandle != native {
+				continue
+			}
+			rec.readTitle()
+			return rec, true
+		}
+	}
+	return paseoRecord{}, false
+}
+
 // Resolve reads the identity of the session behind this process.
 func Resolve(env Env) From {
 	get := env.Getenv
 	f := From{Cwd: env.Cwd}
-	f.Agent = agentOf(get)
+	f.Agent = agentOf(get, env.Ancestors)
 	f.Session = sessionOf(f.Agent, get)
 
 	switch f.Agent {
@@ -243,12 +348,20 @@ func Resolve(env Env) From {
 	// Paseo. PASEO_AGENT_ID is inherited by everything a Paseo agent starts,
 	// so it names this session only when that agent's record says it runs
 	// this very native session. Otherwise this session was started by it.
-	if uuid := get("PASEO_AGENT_ID"); uuid != "" {
-		home := get("PASEO_HOME")
-		if home == "" {
-			home = filepath.Join(env.Home, ".paseo")
+	// An OpenCode agent's shell has none (Paseo runs one OpenCode server for
+	// all of them), so its record is found by its session id.
+	paseoHome := get("PASEO_HOME")
+	if paseoHome == "" {
+		paseoHome = filepath.Join(env.Home, ".paseo")
+	}
+	uuid := get("PASEO_AGENT_ID")
+	if f.Agent == "opencode" {
+		if rec, ok := PaseoByNative(paseoHome, f.Session); ok {
+			uuid = rec.ID
 		}
-		rec, ok := PaseoRecord(home, uuid)
+	}
+	if uuid != "" {
+		rec, ok := PaseoRecord(paseoHome, uuid)
 		if ok && f.Session != "" && rec.Persistence.NativeHandle == f.Session {
 			f.Paseo = uuid
 			f.Title = rec.Title
