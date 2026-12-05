@@ -135,6 +135,7 @@ func (e usageError) Error() string { return e.msg }
 func usagef(format string, a ...any) error { return usageError{fmt.Sprintf(format, a...)} }
 
 const usage = `agent-desk: a desk where agents file questions and state for the user.
+"agent-desk <command> --help" prints the part of this text about one command.
 
 Agent side (only coordinators write; workers report to their parent):
   agent-desk join <run>/<role>[/<role>...] [--takeover] [--project P]
@@ -305,6 +306,10 @@ func (a *App) Run(args []string) int {
 	if a.st != nil {
 		a.st.Close()
 	}
+	if errors.Is(err, errHelp) {
+		fmt.Fprint(a.Stdout, usageFor(args[0]))
+		return 0
+	}
 	if err == nil {
 		return 0
 	}
@@ -381,6 +386,13 @@ func (a *App) run(args []string) error {
 	case "help", "-h", "--help":
 		fmt.Fprint(a.Stdout, usage)
 		return nil
+	}
+	// --help right after a command cannot be an option's value. Later ones
+	// are found by parse, which knows which options take a value.
+	if len(rest) > 0 && rest[0] == "--help" {
+		return errHelp
+	}
+	switch cmd {
 	case "join":
 		return a.cmdJoin(rest)
 	case "takeover":
@@ -505,6 +517,7 @@ type opts struct {
 
 // parse accepts --name, --name=value and --name value anywhere, and "--" to
 // end options. minPos and maxPos bound the positional arguments (-1: any).
+// A --help the command does not define itself returns errHelp.
 func parse(args []string, boolNames, valNames []string, minPos, maxPos int) (opts, error) {
 	o := opts{bools: map[string]bool{}, vals: map[string]string{}, set: map[string]bool{}}
 	isBool := map[string]bool{}
@@ -539,6 +552,8 @@ func parse(args []string, boolNames, valNames []string, minPos, maxPos int) (opt
 			}
 			o.vals[name] = val
 			o.seq = append(o.seq, [2]string{name, val})
+		case name == "help" && !hasVal:
+			return o, errHelp
 		default:
 			return o, usagef("unknown option --%s", name)
 		}

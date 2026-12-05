@@ -15,6 +15,9 @@ The store lives in `${AGENT_DESK_HOME:-~/.agents/desk}`: the database
 filesystem; the tool refuses a network one, because SQLite's WAL mode does not
 work there. To combine machines, merge their stores (below).
 
+`agent-desk help` lists every command. `agent-desk <command> --help` prints the
+part about one command, with the notes that name it, and runs nothing.
+
 ## Words
 
 - **Event**: one immutable row. Everything is an event; nothing is changed or
