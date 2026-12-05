@@ -38,3 +38,21 @@ test('money and tokens', () => {
   assert.equal(tokens(66_500_000), '66.5M');
   assert.equal(tokens(5300), '5k');
 });
+
+test('sources say which figures cover the whole account', () => {
+  const m = spendModel({
+    since: '2026-01-01', days: 1, rows: [],
+    seats: [{ id: 'opencode:openrouter', name: 'openrouter', label: 'OpenRouter', verdict: 'usable' }],
+    sources: [
+      { provider: 'alibaba-model-studio', source: 'opencode-db' },
+      { provider: 'openrouter', source: 'openrouter-activity', from: '2025-12-02', through: '2025-12-31' },
+    ],
+  });
+  assert.equal(m.sources[0].wide, false);
+  assert.match(m.sources[0].text, /^alibaba-model-studio: calls through OpenCode on this machine$/);
+  assert.equal(m.sources[1].wide, true);
+  assert.match(m.sources[1].text, /^OpenRouter: the whole account.*2025-12-31/);
+  const none = spendModel({ since: '2026-01-01', days: 1, rows: [], seats: [],
+    sources: [{ provider: 'openrouter', source: 'opencode-db', note: 'no OpenRouter management key stored: calls through OpenCode only' }] });
+  assert.equal(none.sources[0].text, 'openrouter: calls through OpenCode on this machine (no OpenRouter management key stored)');
+});

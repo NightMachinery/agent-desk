@@ -1739,11 +1739,14 @@ agents' OpenCode calls cost, from the agent-quotas daemon on this machine
 - **Table**, every day and model as rows, for exact figures.
 
 The range is 7, 14, 30 or 90 days (`, w`, `, f`, `, m`, `, q`; `, t`
-toggles the table). The charts cover calls made through OpenCode on this
-machine only. A per-day history of the whole OpenRouter account needs a
-management key (OpenRouter's `/api/v1/activity`), which the daemon does not
-use. Without agent-quotas, or with one too old to report spend, the page
-says so.
+toggles the table). Under each chart's title, a line per provider says
+where its figures come from. By default that is OpenCode's own records,
+which cover only the calls OpenCode made on this machine. With an
+OpenRouter management key stored for agent-quotas (in the macOS Keychain;
+the command is in agent-quotas' README), OpenRouter's bars cover the whole
+account instead, from OpenRouter's activity history: the last 30 completed
+days in UTC, with today still from OpenCode's records. Without
+agent-quotas, or with one too old to report spend, the page says so.
 
 ## Notes for agents only
 

@@ -166,6 +166,13 @@
           <span class="chart-title">{title}</span>
           {#if key === 'tokens'}<span class="faint small">input, cache and output; flat-rate plans show here</span>{/if}
         </figcaption>
+        {#if m.sources.length}
+          <ul class="sources faint small" aria-label="Sources">
+            {#each m.sources.filter((s) => key === 'tokens' || s.wide || m.series.some((x) => x.cost > 0 && x.key.startsWith(s.provider + '/'))) as s (s.provider)}
+              <li>{s.text}</li>
+            {/each}
+          </ul>
+        {/if}
         {#if c}
           <ul class="legend">
             {#each c.series as s (s.key)}
@@ -230,7 +237,10 @@
         </div>
       {/if}
     </details>
-    <p class="faint small foot">From OpenCode's records ({doc.timezone} days, since {doc.since}). Calls made outside OpenCode are not in the charts; the credit and "spent" figures above are the whole account's.</p>
+    <p class="faint small foot">
+      {doc.timezone} days since {doc.since}, except where a source above says UTC.
+      {#if m.sources.some((s) => s.wide)}OpenRouter's bars cover the whole account.{:else}Calls made outside OpenCode are not in the charts; the credit and "spent" figures above are the whole account's. An OpenRouter management key in the Keychain would cover the whole account (see agent-quotas' README).{/if}
+    </p>
   {/if}
 </section>
 
@@ -303,6 +313,7 @@
   th { color: var(--muted); font-weight: 600; }
   .num { text-align: right; font-variant-numeric: tabular-nums; }
   .foot { margin-top: 12px; }
+  .sources { list-style: none; margin: 0 0 6px; padding: 0; }
   @media (max-width: 600px) {
     .spend-page { padding: 10px 10px 32px; }
     .hero { font-size: 26px; }

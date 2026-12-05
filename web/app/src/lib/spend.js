@@ -95,5 +95,23 @@ export function spendModel(doc) {
   const table = rows
     .map((r) => ({ date: r.date, provider: r.provider, seat: label(r.provider), model: r.model, calls: r.calls, cost: r.cost ?? 0, tokens: rowTokens(r) }))
     .sort((a, b) => (a.date === b.date ? b.cost - a.cost || b.tokens - a.tokens : a.date < b.date ? 1 : -1));
-  return { days, series, seats, rows: table };
+  return { days, series, seats, rows: table, sources: sourceLines(doc, label) };
+}
+
+/**
+ * Where each provider's figures come from, one line each, for the charts'
+ * captions: OpenRouter's activity covers the whole account (UTC days), else
+ * OpenCode's own records cover the calls it made on this machine.
+ * @param {{sources?: any[], timezone?: string}} doc
+ * @param {(p: string) => string} label
+ */
+function sourceLines(doc, label) {
+  return (doc.sources ?? []).map((s) => {
+    if (s.source === 'openrouter-activity') {
+      return { provider: s.provider, wide: true,
+        text: `${label(s.provider)}: the whole account, from OpenRouter's activity (UTC days to ${s.through}); today from OpenCode's records` };
+    }
+    return { provider: s.provider, wide: false,
+      text: `${label(s.provider)}: calls through OpenCode on this machine${s.note ? ` (${s.note.replace(/:.*$/, '')})` : ''}` };
+  });
 }
