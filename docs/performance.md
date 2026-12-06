@@ -311,3 +311,27 @@ syscalls left the profile, but the time moved into SQLite's page parsing
 What is left: about two thirds of a load is reading every event from
 SQLite (`Store.All`), and a fifth is indexing threads. Only folding new
 events into the loaded desk (an incremental load) removes the first.
+
+## What each change re-sends, December 2026
+
+@Opus5.5/medium [2026-12-06 Sun]
+
+The live desk on mb2 answered fast (the view in about 45 ms over its
+socket), but it had grown to 873 tasks, 799 of them finished, and the
+dashboard fetched two answers that carried them all again on every desk
+change, which on a busy desk is about once a second:
+
+- The view's run tree (`view.runs`), which only the sidebar and the node
+  pickers read, held every node's tasks, slots and agents' notes: 0.9 of
+  the view's 1.25 MB. It now keeps each node's status slot
+  (`sidebarTree` in `serve.go`); the node panel's `node` still has the
+  rest. The view fell to 349 KB (276 to 92 KB gzipped).
+- The list's Tasks section fetched every task under its path (970 KB) to
+  show the open ones and those finished in its span. It asks with
+  `?finished=<span ms>` now, and the server leaves older finished tasks
+  out: 72 KB with the span off, 169 KB for a day. The Tasks page still
+  gets them all.
+
+Together a change re-sent 2.2 MB (480 KB gzipped) before and about 0.4 to
+0.5 MB (110 to 130 KB gzipped) after. The rest of the view is the list
+sections themselves (`new` 164 KB, `responses` 117 KB on this desk).
