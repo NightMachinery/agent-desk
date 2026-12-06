@@ -296,7 +296,7 @@ Web dashboard:
   group. Its page, and a message's, shows the conversation it belongs to
   (the root item's, or the node's) with itself highlighted, and links the
   root item. It stays its own page so that opening it marks it read and
-  Previous and Next keep their place in the list.
+  `J` and `K` keep their place in the list.
 - Phone: the composer sticks to the bottom; the behaviour menu and "Notify
   me" open as sheets; settings sit behind one "Notify" chip on the node.
 

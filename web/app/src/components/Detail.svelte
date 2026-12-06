@@ -20,13 +20,13 @@
   import Icon from './Icon.svelte';
   import Thread from './Thread.svelte';
   import { FOCUS_EVENT, focusItem } from '../lib/focus.js';
-  import { autoRead, countOpen, navNext, position, step } from '../lib/nav.svelte.js';
+  import { autoRead, countOpen, nav, navNext, position } from '../lib/nav.svelte.js';
   import { deliversSomething, opensDelivery } from '../lib/opens.js';
   import { ALL_CLEAR, ALL_CLEAR_KEY } from '../lib/moveon.js';
   import { arrival, arrivedAuto, cancelArrival, settleArrival } from '../lib/arrival.js';
-  import { movedOnFrom } from '../lib/steps.js';
+  import { back, movedOnFrom } from '../lib/steps.js';
   import { ui } from '../lib/ui.svelte.js';
-  import { keys, syncMode } from '../lib/keys.svelte.js';
+  import { keys, runCommand, syncMode } from '../lib/keys.svelte.js';
   import { askStatus, noteLabel, toldText, deferOff, DEFER_WHY, QUOTA_WHY } from '../lib/taskstatus.js';
   import ReopenForm from './ReopenForm.svelte';
   import DropWhy from './DropWhy.svelte';
@@ -173,8 +173,11 @@
     untrack(() => countOpen(id, display));
   });
 
-  const prevId = $derived(step(-1, route.item));
-  const nextId = $derived(step(1, route.item));
+  // Next and Previous are n and N (keymap.js, steps.js): Next goes to the
+  // next open item, never one already read; Previous retraces the items
+  // visited, read or not, else the one before in the list.
+  const hasNext = $derived(!!navNext(route.item));
+  const hasPrev = $derived(!!route.item && (back.length > 0 || nav.order.indexOf(route.item) > 0));
   const pos = $derived(position(route.item));
 
   async function pin(on) {
@@ -811,9 +814,9 @@
     </div>
 
     <nav class="stepper" aria-label="Previous and next" bind:offsetHeight={stepperH}>
-      <button data-cmd="prev" class="btn small" {...off(tip('Previous item', 'prev'), [!prevId, 'This is the first item in the list'])} onclick={() => go({ item: prevId }, { replace: true })}><Icon name="prev" size={14} /> Previous</button>
+      <button data-cmd="prev" class="btn small" {...off(tip('Previous: back along the items you visited', 'prev'), [!hasPrev, 'This is the first item in the list'])} onclick={() => runCommand('prev-open')}><Icon name="prev" size={14} /> Previous</button>
       <span class="faint pos">{pos.at ? `${pos.at} of ${pos.of}` : ''}</span>
-      <button data-cmd="next" class="btn small" {...off(tip('Next item', 'next'), [!nextId, 'This is the last item in the list'])} onclick={() => go({ item: nextId }, { replace: true })}>Next <Icon name="next" size={14} /></button>
+      <button data-cmd="next" class="btn small" {...off(tip('Next open item', 'next'), [!hasNext, 'Nothing else is open'])} onclick={() => runCommand('next-open')}>Next <Icon name="next" size={14} /></button>
     </nav>
   </article>
 {/if}

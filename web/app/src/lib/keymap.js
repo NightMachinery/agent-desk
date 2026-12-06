@@ -6,7 +6,7 @@ import { flushSync } from 'svelte';
 import { requestFocus } from './focus.js';
 import { ALL_CLEAR, ALL_CLEAR_KEY } from './moveon.js';
 import { arrival, isAutoArrival, stepArrival } from './arrival.js';
-import { back, ahead, push, popStep } from './steps.js';
+import { back, ahead, push, nextStep, prevStep } from './steps.js';
 import { itemMarkdown } from './itemmd.js';
 import { route, go, pageOpen, showMode, showOver } from './route.svelte.js';
 import { nav, navNext, step } from './nav.svelte.js';
@@ -67,40 +67,31 @@ function stepBy(n) {
   openItem(id);
 }
 const edge = (last) => openItem(last ? nav.order[nav.order.length - 1] : nav.order[0]);
-/** n and N walk the open items like back and forward. n goes to the next
- * open item (where moving on after an answer goes) and remembers where it
- * came from; N retraces those steps, because leaving an item for the next
- * reads it, so the items behind are no longer open by the time you want
- * them back. The page's own move-on after an answer is a step too, so N
- * returns to the item answered (steps.js). With nothing to retrace, N goes
- * to the nearest open item before. Pinned items are skipped. What either
- * opens is an auto arrival (arrival.js): unread until n moves on from it or
- * you act on it. */
+/** n and N (and the item page's Next and Previous) walk like forward and
+ * back. n goes to the next open item (where moving on after an answer
+ * goes), never one already read: forward along steps N retraced while they
+ * are still open, else auto-navigation's next. N retraces the steps taken,
+ * read items included, because leaving an item for the next reads it; with
+ * none to retrace, the item before in the list. The page's own move-on
+ * after an answer is a step too, so N returns to the item answered
+ * (steps.js). Pinned items are skipped going forward. What either opens is
+ * an auto arrival (arrival.js): unread until n moves on from it or you act
+ * on it. */
 const listed = (id) => nav.order.includes(id);
+const stillOpen = (id) => nav.open.has(id) && !nav.pinned.has(id) && listed(id);
 function openOpen(dir) {
   const here = route.item;
-  const [from, to] = dir > 0 ? [ahead, back] : [back, ahead];
-  const arrive = (id) => (stepArrival(here, id, dir > 0), openItem(id));
-  const retraced = popStep(from, here, listed);
-  if (retraced) {
-    push(to, here);
-    return arrive(retraced);
-  }
-  let id = '';
-  if (dir > 0) id = navNext(here);
-  else {
-    const i = nav.order.indexOf(here);
-    id = nav.order.slice(0, Math.max(0, i)).reverse().find((x) => nav.open.has(x) && !nav.pinned.has(x)) ?? '';
-  }
+  const id = dir > 0 ? nextStep(here, stillOpen, navNext) : prevStep(here, listed, nav.order);
   if (!id) {
-    // n looks both ways, so nothing found there means nothing else is open;
-    // it is a clear desk unless the item shown stays open once left.
-    if (dir < 0 && navNext(here)) return endOf('Nothing open before this');
+    if (dir < 0) return endOf('Top of the list');
+    // n looks at every open item, so nothing found means nothing else is
+    // open; it is a clear desk unless the item shown stays open once left.
     if (staysOpen(here)) return endOf('Nothing else open: this is the last one');
     return clearDesk();
   }
   push(dir > 0 ? back : ahead, here);
-  arrive(id);
+  stepArrival(here, id, dir > 0);
+  openItem(id);
 }
 
 /** Whether id stays open after it is left: a question, an item a draft
@@ -503,8 +494,8 @@ C('reply-entry', 'Reply to an entry of the conversation (hints on the reply butt
 C('focus-item', 'Scroll to the open item: in a conversation, its entry to the top', () => (open() ? requestFocus() : say('Nothing open')));
 C('open-entry', 'Open a deliverable or done report of the conversation (hints on its Open buttons)', () => startHints('.open-entry-btn'), { when: () => !!document.querySelector('.open-entry-btn') });
 C('dismiss-entry', 'Dismiss a deliverable in the conversation without opening it (hints on its Dismiss buttons)', () => startHints('.dismiss-entry-btn'), { when: () => !!document.querySelector('.dismiss-entry-btn') });
-C('next-open', 'Next open item: the open question or unread item opened least, by kind, then newest (Settings: Auto-navigation)', () => openOpen(1));
-C('prev-open', 'Back along your n steps (else the previous open item)', () => openOpen(-1));
+C('next-open', 'Next open item: the open question or unread item opened least, by kind, then newest (Settings: Auto-navigation); never one already read', () => openOpen(1));
+C('prev-open', 'Back along the items you visited, read or not (else the item before in the list)', () => openOpen(-1));
 C('search', 'Search', search);
 C('search-clear', 'Clear the search', () => go({ q: '', item: '' }, { replace: true }), { when: () => !!route.q, need: 'a search' });
 C('escape', 'Back out: selected field, visual mode, selection, item, page, search', escape, { palette: false });

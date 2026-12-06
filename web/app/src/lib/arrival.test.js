@@ -112,3 +112,15 @@ test('N back from an arrival leaves it unread', async () => {
   assert.deepEqual(sent, []);
   assert.ok(isAutoArrival('t-1'));
 });
+
+test('N back from an item n stepped to reads it, so n never shows it again', async () => {
+  reset();
+  stepArrival('t-1', 't-2', true); // n (or Next) to t-2
+  arrival.pending = true;
+  routeMoved('t-1', 't-2');
+  stepArrival('t-2', 't-1', false); // N (or Previous)
+  routeMoved('t-2', 't-1');
+  await Promise.resolve();
+  assert.deepEqual(sent, ['t-2']);
+  assert.ok(isAutoArrival('t-1'));
+});

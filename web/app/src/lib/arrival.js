@@ -2,14 +2,16 @@
 // itself after an answer, a dismissal or a message, or n and N) is not read
 // just by being shown. It is read once the user acts: leaves it for another
 // item or the list (n onward included), or answers or messages from it.
-// Back or Undo on the move-on toast, or N back from it, cancels the arrival,
-// leaving the item unread.
+// Back or Undo on the move-on toast, or N back from an item the page moved
+// to by itself, cancels the arrival, leaving the item unread. An item you
+// stepped to yourself (n, N, Next, Previous) you chose to see: leaving it
+// either way reads it, so Next never shows it again (stepped).
 //
 // pending: the open arrival is one opening would have read (not a question,
 // which reading would dismiss, and still unread). Only then does settling
 // mark it read. event: its full id, set with pending, for keeping its row.
 
-export const arrival = { id: '', pending: false, event: '' };
+export const arrival = { id: '', pending: false, event: '', stepped: false };
 
 // The app sets the request (App.svelte); this module stays free of the API
 // so node tests can load it.
@@ -35,6 +37,7 @@ export function arrivedAuto(id) {
   arrival.id = id || '';
   arrival.pending = false;
   arrival.event = '';
+  arrival.stepped = false;
 }
 
 export const isAutoArrival = (id) => !!id && arrival.id === id;
@@ -55,12 +58,14 @@ export function settleArrival(id) {
 }
 
 /** n (forward) or N is about to open id from here: n reads an arrival it
- * leaves, as moving on does; N leaves it unread, as Back does. Either way id
- * is an arrival itself. Settled before id is set: there is one arrival. */
+ * leaves, as moving on does, and so does N from one stepped to; N from one
+ * the page moved to leaves it unread, as Back does. Either way id is a
+ * stepped arrival itself. Settled before id is set: there is one arrival. */
 export function stepArrival(here, id, forward) {
-  if (forward) settleArrival(here);
+  if (forward || (isAutoArrival(here) && arrival.stepped)) settleArrival(here);
   else cancelArrival(here);
   arrivedAuto(id);
+  arrival.stepped = !!id;
 }
 
 /** The open item changed from prev to cur. */

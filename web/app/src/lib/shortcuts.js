@@ -26,8 +26,8 @@ const buttonCmds = {
   'bulk-defer': 'defer',
   'bulk-unread': 'unread',
   'bulk-read': 'read',
-  prev: 'prev-item',
-  next: 'next-item',
+  prev: 'prev-open',
+  next: 'next-open',
   'quota-caretaker-card': 'quota-caretaker',
 };
 /** Buttons whose key is not a command's: the composer sends on its own. */

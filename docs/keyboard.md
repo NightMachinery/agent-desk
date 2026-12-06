@@ -87,21 +87,24 @@ On a phone, or a window under 900 pixels wide, there is one pane at a time
 - `C-d` / `C-u`: scroll half a page.
 - `J` / `K` (or `C-j` / `C-k`) move to the next or previous item from any
   pane.
-- `n`: the next open item (an open question or an unread item, never a
-  pinned one) in the auto-navigation order, the same one moving on after an
+- `n` (the item page's Next button too): the next open item (an open
+  question or an unread item, never a pinned one, and never one already
+  read) in the auto-navigation order, the same one moving on after an
   answer follows: the items opened least first, then blocked questions,
   questions with a default, deliverables, responses and notices, then the
   oldest (Settings, "Auto-navigation", changes it; see
   [usage.md](usage.md)). The item `n` opens stays unread while you read
   it, as one the page moves to after an answer does: `n` again (or `d`,
-  answering, a message, or opening another item) reads it, and `N` back
-  from it leaves it unread. `N`
-  retraces your `n` steps, back to the item each came from, though leaving
-  it has read it by now; `n` then goes forward again along them. The page
+  answering, a message, or opening another item) reads it, and so does `N`
+  back from it: you chose to see it, so `n` does not show it again. `N`
+  (the Previous button too) retraces your steps, back to the item each came
+  from, though leaving it has read it by now; `n` then goes forward again
+  along them, to those still open. The page
   moving on by itself after an answer or a message is such a step too, so
   `N` returns to the item you answered, as the toast's Back does (the
-  button shows `N`), even after the item has left the list. With nothing
-  to retrace, `N` goes to the nearest open item before. When nothing open is
+  button shows `N`), even after the item has left the list; the item the
+  page moved you to stays unread then. With nothing to retrace, `N` goes to
+  the item before in the list. When nothing open is
   left anywhere, `n` says "🎉 All caught up" and opens the Tasks page here,
   even an empty one (the toast's Back returns; pressing `n` again pulses
   the toast instead of adding another). An item `n` or the page moved to

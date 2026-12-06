@@ -673,8 +673,8 @@ item), never to pinned or deferred ones, in this order, which Settings, "Auto-na
    responses to you, notices. Drag the cards to reorder them.
 3. **Age:** newest first (the default), or oldest first.
 
-The list keeps its own sort, so `n` may jump around it; Previous and Next
-(`J` / `K`) still walk the list in order. Click a section's
+The list keeps its own sort, so `n` (and the item page's Next) may jump
+around it; `J` / `K` still walk the list in order. Click a section's
 title to fold it. Each row names its project, run and agent below what the
 view or its group heading already says. Opening an item marks it read (a
 question excepted: reading one dismisses it; and a deliverable that offers
@@ -711,8 +711,10 @@ ids the desk knows link, so "t-test" stays text, and nothing inside a code
 block or a longer code span links. The org files link such ids to the item's
 heading when it is in the same file, and notifications carry the links for
 the notify command.
-Previous and Next at the bottom of an item walk the list in the order
-shown. Once you are done with an item, the page moves on: after you answer
+Next at the bottom of an item is `n`: the next open item, never one
+already read (a pinned one neither), so a row read but still listed while
+it lingers is skipped. Previous is `N`: back along the items you visited,
+read or not, else the item before in the list. Once you are done with an item, the page moves on: after you answer
 a question, approve or deny a screen request, or dismiss a question, and
 after you mark any other item read (its read button, `d`, a deliverable's
 Dismiss or Works, or "Discard and mark read" while you are still on it).
@@ -727,8 +729,9 @@ An item the page moved you to, or that `n` or `N` opened (see
 [keyboard.md](keyboard.md)), is not marked read just by being shown: it
 becomes read once you act on it (answer, message) or move on from it (to
 another item or the list, `n` included), and its row stays, dimmed, like any
-item read by opening it. Back or Undo, or `N` back from it, leaves it
-unread, and so does
+item read by opening it. Back or Undo, or `N` back from an item the page
+moved you to by itself, leaves it unread (`N` back from one you went to
+with `n` or Next reads it: you chose to see it), and so does
 marking it read or unread yourself, which settles it. The search filters every section, and the run tree by project, run
 or agent name and by the session or Paseo id of whoever joined a node.
 
