@@ -5,7 +5,8 @@
   // inserts an earlier one. The token is part of the text, so a box whose
   // text is a draft keeps it, and the transcript lands when the draft is
   // opened again. pending (bindable) says the text still waits on a
-  // recording: its form should not send it yet (WAIT_VOICE).
+  // recording: its form should not send it yet (WAIT_VOICE). It has no
+  // fallback, so it may be bound to an array slot not filled yet (Choices).
   // node: where the recordings go ('' for none: the desk's own node).
   // inline puts the buttons beside the box, as icons; el (bindable) is the
   // textarea. Other props go to the textarea.
@@ -14,7 +15,7 @@
   import VoiceButtons from './VoiceButtons.svelte';
   import VoiceNotes from './VoiceNotes.svelte';
 
-  let { value = $bindable(''), node = '', pending = $bindable(false), el = $bindable(), disabled = false, inline = false, onpaste = null, ...rest } = $props();
+  let { value = $bindable(''), node = '', pending = $bindable(), el = $bindable(), disabled = false, inline = false, onpaste = null, ...rest } = $props();
 
   const voice = new VoiceBox({ get: () => value, set: (v) => (value = v), el: () => el, node: () => node });
   // A draft loaded into the box may hold tokens of recordings still running.
