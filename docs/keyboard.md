@@ -280,9 +280,11 @@ on an item, else the page's), then the nodes you filed tasks at most
 recently, then the rest in the tree's order. `RET` picks one and moves on to
 the details box; `Esc` keeps the node it started at and moves on too. `M-a`
 (or `SPC i a`, or the "At" dropdown) changes it later. A draft opened back
-into the form keeps its node and goes straight to the details. On a phone,
-with no keyboard to drive the picker, the form opens on the details box and
-the dropdown picks the node.
+into the form keeps its node and goes straight to the details. A phone gets
+the same picker, its filter box focused so a few letters find the node, and
+the list ends above the on-screen keyboard; its "At" field is a button that
+opens the picker again. A run or project holding a single agent is not
+offered: the agent's own path says where it is.
 
 The recent places and the recent filings are kept in this browser, so each
 device learns its own.

@@ -34,6 +34,25 @@
   $effect(() => {
     if (keys.palette) queueMicrotask(() => input?.focus());
   });
+  // On a phone the keyboard covers the bottom of the page but not the
+  // layout: the list ends above it (the visual viewport's bottom).
+  let listMax = $state('');
+  $effect(() => {
+    const v = window.visualViewport;
+    if (!keys.palette || !v || !listEl) return;
+    const fit = () => {
+      const room = v.offsetTop + v.height - listEl.getBoundingClientRect().top - 12;
+      listMax = `${Math.max(120, Math.min(window.innerHeight * 0.5, room))}px`;
+    };
+    fit();
+    v.addEventListener('resize', fit);
+    v.addEventListener('scroll', fit);
+    return () => {
+      v.removeEventListener('resize', fit);
+      v.removeEventListener('scroll', fit);
+      listMax = '';
+    };
+  });
   $effect(() => {
     keys.palette?.index;
     listEl?.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
@@ -217,7 +236,7 @@
         />
         <span class="faint count">{shown.length}/{keys.palette.items.length}</span>
       </div>
-      <div class="pal-list" bind:this={listEl}>
+      <div class="pal-list" bind:this={listEl} style:max-height={listMax || null}>
         {#each shown as it, i (it.label + i)}
           <button data-keys="none" class="pal-row" class:on={i === keys.palette.index} onpointerdown={(e) => e.preventDefault()} onclick={() => pick(it)}>
             <span class="lbl">{it.label}</span>
@@ -279,6 +298,12 @@
     display: grid;
     place-items: start center;
     padding-top: 10vh;
+  }
+  /* A phone's keyboard takes the bottom half: the palette starts at the top. */
+  @media (pointer: coarse) {
+    .scrimmed {
+      padding-top: max(12px, env(safe-area-inset-top));
+    }
   }
 
   /* which-key: a panel across the bottom, above the mode line. */

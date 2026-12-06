@@ -228,8 +228,9 @@
     }
   }
 
-  // Opening the form asks where the task goes first, with a picker (where a
-  // keyboard is likely, as the mode line shows): the node the form starts
+  // Opening the form asks where the task goes first, with a picker (on a
+  // phone too, its filter focused, so a few letters find the node; the At
+  // field there is a button that opens it again): the node the form starts
   // at, then the nodes tasks were filed at lately on this device, then the
   // rest in tree order; fzf --exact narrows them. Picking one, or
   // cancelling (which keeps the node it started at), moves on to the
@@ -269,7 +270,7 @@
         resuming = false;
         if (node) return void queueMicrotask(focusDetails);
       } else node = [at, path, node].find(isNode) ?? '';
-      queueMicrotask(keyboard() ? pickNode : focusDetails);
+      queueMicrotask(pickNode);
     });
   });
   $effect(() => {
@@ -493,10 +494,15 @@
       <div class="row2">
         <label>
           <span class="faint">At</span>
-          <select class="input" data-cmd="task-at" bind:value={node} aria-label="Node" title="Where the task goes; the picker searches the nodes, recent first">
-            <option value="" disabled>Pick a project, run or agent</option>
-            {#each offered as n (n.path)}<option value={n.path}>{n.path}</option>{/each}
-          </select>
+          {#if keyboard()}
+            <select class="input" data-cmd="task-at" bind:value={node} aria-label="Node" title="Where the task goes; the picker searches the nodes, recent first">
+              <option value="" disabled>Pick a project, run or agent</option>
+              {#each offered as n (n.path)}<option value={n.path}>{n.path}</option>{/each}
+            </select>
+          {:else}
+            <!-- A phone's own list has no filter: this opens the picker. -->
+            <button type="button" class="input at-pick mono" data-cmd="task-at" aria-label="Node" onclick={pickNode}>{node || 'Pick a project, run or agent'}</button>
+          {/if}
         </label>
         {#if parents.length}
           <label>
@@ -724,6 +730,14 @@
   }
   .spacer {
     flex: 1;
+  }
+  .at-pick {
+    text-align: left;
+    font-size: 13px;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   h1 {
     margin: 4px 0 0;
