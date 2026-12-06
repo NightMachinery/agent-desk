@@ -45,6 +45,8 @@ type harness struct {
 	real map[string]bool
 	// httpc sends Web Push (to a fake push service).
 	httpc *http.Client
+	// secrets stands in for the Keychain.
+	secrets *memSecrets
 }
 
 func newHarness(t *testing.T) *harness {
@@ -60,6 +62,7 @@ func newHarness(t *testing.T) *harness {
 		env:   map[string]string{},
 		tmux:  map[string]string{},
 		calls: &[]string{}, callsMu: &sync.Mutex{},
+		secrets: newMemSecrets(),
 	}
 	h.paseo = filepath.Join(h.home, ".paseo")
 	must(t, os.MkdirAll(filepath.Join(h.cwd, ".git"), 0o755))
@@ -101,6 +104,7 @@ func (h *harness) app(env map[string]string, stdin string) (*App, *bytes.Buffer,
 		Home:      h.desk,
 		WaitHooks: true,
 		HTTP:      h.httpc,
+		Secrets:   h.secrets,
 		Exec: func(ctx context.Context, stdin []byte, name string, args ...string) (string, error) {
 			call := name + " " + strings.Join(args, " ")
 			if stdin != nil {

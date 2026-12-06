@@ -42,6 +42,8 @@ type App struct {
 	Exec Runner
 	// HTTP sends Web Push messages; nil is a default client.
 	HTTP *http.Client
+	// Secrets keeps secret values; nil is the Keychain (keychain.go).
+	Secrets SecretStore
 
 	st             *store.Store
 	cfg            *config.Config
@@ -206,6 +208,15 @@ Agent side (only coordinators write; workers report to their parent):
                                       least 1m), else asks them (exit 3 until granted); a
                                       banner shows while you hold it
   agent-desk screen release | status [--host H]
+  agent-desk ask --secret NAME --blocked --title T <<'Q' ... Q
+                                      ask the user for a secret (a password, a token): they type
+                                      it on the desk, and it goes into this machine's Keychain
+  agent-desk secret run NAME --stdin|--env VAR [--wait [--timeout 1h]] -- COMMAND [ARG...]
+                                      run COMMAND with the secret on its stdin or in VAR; you
+                                      never see it, and its output is redacted. Another agent's
+                                      secret, or one whose every use needs approval, asks the
+                                      user first (exit 75 until approved)
+  agent-desk secret list | forget NAME
   agent-desk answer <id> --from-chat 'text'   record an answer given in chat
   agent-desk done --title T [--report FILE] [--key K] [--replaces d-ID]  <<'S' ... S   (agent-done calls this)
   agent-desk deliverable --title T [--url URL] [--attach FILE --caption C]... [--key K] [--replaces b-ID] <<'D' ... D
@@ -318,12 +329,15 @@ func (a *App) Run(args []string) int {
 	if err == nil {
 		return 0
 	}
+	var x exitError
+	if errors.As(err, &x) && x.msg == "" {
+		return x.code // a command's own status (secret run), already reported
+	}
 	fmt.Fprintf(a.Stderr, "agent-desk: %v\n", err)
 	var u usageError
 	if errors.As(err, &u) {
 		return 2
 	}
-	var x exitError
 	if errors.As(err, &x) {
 		return x.code
 	}
@@ -426,6 +440,8 @@ func (a *App) run(args []string) error {
 		return a.cmdTask(rest)
 	case "screen":
 		return a.cmdScreen(rest)
+	case "secret":
+		return a.cmdSecret(rest)
 	case "cache", "standby":
 		return a.cmdCache(cmd, rest)
 	case "quota":
@@ -836,7 +852,7 @@ func (a *App) cmdJoin(args []string) error {
 }
 
 func (a *App) cmdAsk(args []string) error {
-	o, err := parse(args, []string{"blocked", "quiet"}, append([]string{"default", "title", "key", "replaces", "project", "node", "choices", "on-answer", "re", "re-chat"}, attachOpts...), 0, 0)
+	o, err := parse(args, []string{"blocked", "quiet"}, append([]string{"default", "title", "key", "replaces", "project", "node", "choices", "on-answer", "re", "re-chat", "secret"}, attachOpts...), 0, 0)
 	if err != nil {
 		return err
 	}
@@ -882,6 +898,11 @@ func (a *App) cmdAsk(args []string) error {
 			return usagef("--default needs the choice you will act on")
 		}
 		level, extra["default"] = "default", o.vals["default"]
+	}
+	if o.set["secret"] {
+		if err := a.secretAskOpt(o.vals["secret"], o.set["choices"], extra); err != nil {
+			return err
+		}
 	}
 	if f := o.vals["choices"]; o.set["choices"] {
 		if !filepath.IsAbs(f) && a.Env.Cwd != "" {

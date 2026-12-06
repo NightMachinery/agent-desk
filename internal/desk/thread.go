@@ -417,7 +417,7 @@ func ClassOf(e store.Event) string {
 // marks count as activity and are not included.
 func IsMark(kind string) bool {
 	switch kind {
-	case "read", "pin", "defer", "pref", "notified", "retracted", "undelivered", "projectset", "focus", "cache":
+	case "read", "pin", "defer", "pref", "notified", "retracted", "undelivered", "projectset", "focus", "cache", "secret":
 		return true
 	}
 	return false

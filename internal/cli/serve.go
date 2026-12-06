@@ -219,6 +219,9 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/unread", s.write(s.apiUnread))
 	mux.HandleFunc("POST /api/task", s.write(s.apiTask))
 	mux.HandleFunc("POST /api/screen", s.write(s.apiScreen))
+	mux.HandleFunc("POST /api/secret", s.apiSecret)
+	mux.HandleFunc("GET /api/secrets", s.apiSecrets)
+	mux.HandleFunc("POST /api/sync/secret", s.apiSyncSecret)
 	mux.HandleFunc("POST /api/sets", s.write(s.apiSets))
 	mux.HandleFunc("GET /api/push", s.apiPush)
 	mux.HandleFunc("POST /api/push", s.apiPushAct)
@@ -439,7 +442,7 @@ func (s *server) userApp() (*App, *bytes.Buffer, *bytes.Buffer) {
 	var out, errb bytes.Buffer
 	base := s.a
 	app := App{Env: base.Env, Now: base.Now, Host: base.Host, Home: base.Home,
-		WaitHooks: base.WaitHooks, Exec: base.Exec, HTTP: base.HTTP, st: base.st, storedDesk: s.storedDesk}
+		WaitHooks: base.WaitHooks, Exec: base.Exec, HTTP: base.HTTP, Secrets: base.Secrets, st: base.st, storedDesk: s.storedDesk}
 	get := base.Env.Getenv
 	app.Env.Getenv = func(k string) string {
 		if agentVars[k] || get == nil {
@@ -1926,6 +1929,7 @@ func (a *App) cmdServe(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go s.sweepScreen(ctx, time.Minute)
+	go s.sweepSecrets(ctx, time.Minute)
 	s.cacheSnapshot() // start the first keeper read before a browser opens the desk
 	go s.runSendQueue(ctx)
 	go s.renderLoop(ctx)
