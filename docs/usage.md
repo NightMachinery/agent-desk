@@ -1322,6 +1322,9 @@ a note saying how it was done.
 Where it goes (At), Discard and File it sit in a bar right under the details,
 which sticks to the bottom of the screen while the rest of the form runs
 below it, so a phone shows them without scrolling, keyboard up or not.
+Under At it names who gets the message about the task: the account and model
+of the agent working there ("To Claude work · Opus 5.5 High"), or that no agent
+works there.
 The form is a draft as you type, saved in the browser and on the desk like a
 message box's, so closing it (Esc twice, C-g) or switching devices loses
 nothing. Unfiled drafts are listed under **Drafts** at the top of the Tasks

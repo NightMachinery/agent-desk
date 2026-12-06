@@ -1267,7 +1267,13 @@ type Target struct {
 	// For is the node asked for when Node is the coordinator working under
 	// it (a project or a run, which no agent holds).
 	For string `json:"for,omitempty"`
-	to  ident.From
+	// Model and Effort: what the receiving agent last ran (its newest
+	// event's), and Seat its account from the agent-quotas keeper, so the
+	// dashboard can say who gets the message ("Claude work · Opus 5.5 High").
+	Model  string     `json:"model,omitempty"`
+	Effort string     `json:"effort,omitempty"`
+	Seat   *QuotaSeat `json:"seat,omitempty"`
+	to     ident.From
 }
 
 // sshHosts is promptHosts, under the server's lock.
@@ -1330,7 +1336,7 @@ func targetOf(d *desk.Desk, token string) (Target, error) {
 	if err != nil {
 		return Target{}, err
 	}
-	t := Target{Agent: to.Agent, Session: to.Session, Paseo: to.Paseo, Host: host, Node: node, Resume: ResumeCommand(to), to: to}
+	t := Target{Agent: to.Agent, Session: to.Session, Paseo: to.Paseo, Host: host, Node: node, Resume: ResumeCommand(to), Model: to.Model, Effort: to.Effort, to: to}
 	if p := strings.Trim(token, "/"); p != node {
 		if _, rerr := d.Resolve(p); rerr != nil {
 			t.For = p // a node no agent holds: the coordinator under it (replyTarget)
@@ -1540,6 +1546,9 @@ func (s *server) apiTarget(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.behaviors(d, &t)
+	if seat, ok := s.seatSnapshot()[t.Paseo]; ok && t.Paseo != "" && t.Via != "merge" {
+		t.Seat = &QuotaSeat{Account: seat.Account, Label: seat.Label}
+	}
 	writeJSON(w, t)
 }
 

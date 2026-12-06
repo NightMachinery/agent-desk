@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 )
@@ -104,4 +105,26 @@ func TestTaskMessageRecipient(t *testing.T) {
 		t.Fatalf("status went: %s", out)
 	}
 	h.fails(nil, "", "is for a task", "reply", "example-proj/r1/coord", "--prompt", "task-status")
+}
+
+// The New task form names who receives the message: api/target carries the
+// receiving agent's model and effort (from its newest event).
+func TestTargetNamesModel(t *testing.T) {
+	h := newHarness(t)
+	const p = "33333333-0000-4000-8000-0000000000c1"
+	dir := h.paseo + "/agents/Users-example-code"
+	must(t, os.MkdirAll(dir, 0o755))
+	must(t, os.WriteFile(dir+"/"+p+".json", []byte(`{"id":"`+p+`","title":"Coord","persistence":{"nativeHandle":"`+sessA+`"},"config":{"model":"claude-opus-5-5","thinkingOptionId":"high"}}`), 0o644))
+	env := map[string]string{"AI_AGENT": "claude-code", "CLAUDE_CODE_SESSION_ID": sessA, "PASEO_AGENT_ID": p}
+	h.ok(env, "", "join", "r1/coord")
+	h.ok(env, "Going.", "set", "status", "Going.")
+	_, hd := testServer(t, h)
+	code, body, _ := do(t, hd, "GET", "/api/target?to=example-proj/r1", "", nil)
+	var tg Target
+	if code == 200 {
+		must(t, json.Unmarshal([]byte(body), &tg))
+	}
+	if code != 200 || tg.Model != "claude-opus-5-5" || tg.Effort != "high" || tg.Agent != "claude" {
+		t.Fatalf("target: %d %+v", code, tg)
+	}
 }

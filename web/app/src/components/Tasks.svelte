@@ -23,6 +23,8 @@
   import { off, BUSY, WAIT_VOICE } from '../lib/why.js';
   import VoiceArea from './VoiceArea.svelte';
   import { toastFloor } from '../lib/toastfloor.js';
+  import { accountName } from '../lib/quotatime.js';
+  import { senderName } from '../lib/format.js';
   import { listDrafts, loadDraft, saveDraft, clearDraft, discardDrafts } from '../lib/drafts.js';
   import { untrack } from 'svelte';
   import { failed } from '../lib/errors.svelte.js';
@@ -300,6 +302,9 @@
   // agent holds) the coordinator working under it. targetFor says which
   // node is being looked up, so a stale answer never shows.
   let targetFor = $state('');
+  // Who gets the message about a new task: its account and model, as the
+  // item page names an agent ("Claude work · Opus 5.5 High").
+  const receiver = (t) => [accountName({ seat: t.seat }), senderName({ agent: t.agent, model: t.model, effort: t.effort })].filter(Boolean).join(' · ');
   $effect(() => {
     const at = node;
     target = null;
@@ -516,6 +521,11 @@
         </label>
         <button data-cmd="draft-discard" type="button" class="btn ghost small" onclick={discardOpen} {...off(tip('Discard this draft and close the form (Undo brings it back)', 'draft-discard'), [!drafted, 'Nothing to discard yet'])}>Discard</button>
         <button data-cmd="send" class="btn small primary" type="submit" {...off(undefined, ...fileWhy)}>{filing ? 'Filing…' : 'File it'}</button>
+        {#if target}
+          <span class="who faint" title={`The agent told about this task: ${target.node}`}>To {receiver(target)}</span>
+        {:else if node && targetFor === node}
+          <span class="who faint">No agent works here</span>
+        {/if}
       </div>
       <input id="task-title" class="input" placeholder="Title (optional: the agent names it from the details)" bind:value={title} aria-label="Task title" />
       <div class="types" role="radiogroup" aria-label="Type">
@@ -817,6 +827,14 @@
   }
   .filebar .btn {
     flex: none;
+  }
+  .filebar {
+    flex-wrap: wrap;
+  }
+  .filebar .who {
+    flex-basis: 100%;
+    font-size: 12px;
+    padding-left: 24px; /* under the field, past "At" */
   }
   .check {
     font-size: 13px;
