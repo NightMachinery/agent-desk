@@ -8,7 +8,7 @@
   import StaleMark from './StaleMark.svelte';
   import { leaveField, typing, openPalette } from '../lib/keys.svelte.js';
   import { FILED, load as loadRecent, use as useRecent, byRecent } from '../lib/recent.js';
-  import { taskForm } from '../lib/taskform.js';
+  import { pickable, taskForm } from '../lib/taskform.js';
   import { href, go } from '../lib/route.svelte.js';
   import { toast } from '../lib/toast.svelte.js';
   import { queueMessage } from '../lib/outbox.svelte.js';
@@ -155,6 +155,8 @@
   let title = $state('');
   let newType = $state('task');
   let node = $state('');
+  // What the picker offers: not a parent that ends in a single leaf.
+  const offered = $derived(pickable(runs, node));
   let brief = $state('');
   let parent = $state('');
   let newTags = $state('');
@@ -246,8 +248,8 @@
     if (!adding || !nodes.length) return focusDetails();
     const recent = loadRecent(FILED);
     const filed = new Set(recent);
-    const state = new Map(nodes.map((n) => [n.path, n.state]));
-    const order = byRecent(nodes.map((n) => n.path), recent, [node]);
+    const state = new Map(offered.map((n) => [n.path, n.state]));
+    const order = byRecent(offered.map((n) => n.path), recent, [node]);
     const items = order.map((p) => ({
       label: p,
       detail: [p === node ? 'current' : filed.has(p) ? 'filed lately' : '', state.get(p)].filter(Boolean).join(' · '),
@@ -493,7 +495,7 @@
           <span class="faint">At</span>
           <select class="input" data-cmd="task-at" bind:value={node} aria-label="Node" title="Where the task goes; the picker searches the nodes, recent first">
             <option value="" disabled>Pick a project, run or agent</option>
-            {#each nodes as n (n.path)}<option value={n.path}>{n.path}</option>{/each}
+            {#each offered as n (n.path)}<option value={n.path}>{n.path}</option>{/each}
           </select>
         </label>
         {#if parents.length}

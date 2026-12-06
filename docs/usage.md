@@ -1258,7 +1258,8 @@ or reopens it (asking what is still wrong, see below); clicking its title shows 
 and Full page (the task on its own page, with its conversation). **New task** (`c` or `SPC n t`, or "+ New" on a node page) files one at any
 project, run or agent: where it goes (on a computer a picker asks first,
 the node the form starts at, then the nodes you filed tasks at lately, then
-the rest; see [keyboard.md](keyboard.md), "Filing a new task"), details (the
+the rest; a run or project that holds a single agent is left out, since that
+agent's path names it; see [keyboard.md](keyboard.md), "Filing a new task"), details (the
 box focused next), a title, a type, an optional parent, files (pasted
 anywhere in the form, dropped on it, or Attach) and tags. The files stay on the task and go with
 the message to its agent, which gets their paths. The title may be left out
