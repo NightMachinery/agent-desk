@@ -29,6 +29,7 @@
   import { ui, toggleSection, laterOpen, toggleLater, deliverableModes, deliverableModeLabel, showDeliverables, orderedSections, taskModes, taskModeLabel, taskSpans, showTasks } from '../lib/ui.svelte.js';
   import { act, left, patched, patchedGroups, READ_LEAVES } from '../lib/pending.svelte.js';
   import { hasDraft } from '../lib/drafts.js';
+  import { foldAway } from '../lib/collapse.js';
   import { runCommand, keymap } from '../lib/keys.svelte.js';
   import { off } from '../lib/why.js';
   import { failed } from '../lib/errors.svelte.js';
@@ -113,6 +114,7 @@
   // or discarded.
   const byId = $derived(new Map([...needs, ...deliverables, ...responses, ...fresh, ...Object.values(later).flat()].flatMap((g) => g.items).concat(pinned).map((it) => [it.display_id, it])));
   const drafted = (id) => !!byId.get(id)?.draft || hasDraft(id);
+  let listBody = $state(/** @type {HTMLElement | undefined} */ (undefined));
   async function markAllRead(all) {
     const kept = all.filter(drafted);
     const targets = all.filter((t) => !kept.includes(t));
@@ -121,8 +123,12 @@
     targets.forEach((t) => cancelArrival(t));
     // All and Last hour keep read items listed; Unread drops them at once.
     const leave = route.all || route.hour ? [] : READ_LEAVES;
+    // Rows that will leave fold away first, so the list closes up instead
+    // of jumping.
+    const unfold = leave.length ? await foldAway(targets, listBody) : () => {};
     try {
       await act(targets, { unread: false }, leave, () => post('read', { targets }));
+      requestAnimationFrame(unfold);
       toast(`${targets.length} ${targets.length === 1 ? 'item' : 'items'} marked read.${keptNote}`, 'ok', 7000, {
         label: 'Undo',
         run: async () => {
@@ -136,6 +142,7 @@
       });
       onchange?.();
     } catch (err) {
+      unfold();
       failed(err);
     }
   }
@@ -265,7 +272,7 @@
   {/if}
 </header>
 
-<div class="body" class:selecting={selecting()} class:stale aria-busy={stale}>
+<div class="body" bind:this={listBody} class:selecting={selecting()} class:stale aria-busy={stale}>
   {#if stale && !error}
     <div class="loading-note" role="status">Loading {route.path || 'Everything'}…</div>
   {/if}
@@ -357,7 +364,7 @@
         <span class="count">{pinned.length}</span>
       </h2>
       {#if !ui.collapsed.pinned}
-        <div class="rows">
+        <div class="rows" data-stays>
           {#each pinned as it (it.event.id)}<ItemRow item={it} base={route.path} />{/each}
         </div>
       {/if}

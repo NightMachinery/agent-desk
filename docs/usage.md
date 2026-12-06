@@ -729,7 +729,10 @@ Pinning undefers, and deferring unpins. Tasks keep their own Defer.
 
 Items you mark read with a
 section's mark-all button or the selection's Mark read leave the list at
-once; if the desk refuses, they come back with the error.
+once; if the desk refuses, they come back with the error. Those marked
+with a heading's button first fold away (a fifth of a second; none when
+the system asks for reduced motion), with a group's heading once it is
+empty, so the list closes up instead of jumping.
 An item id written in any text on the desk ("see q-8tqk", or `` `q-8tqk` ``
 alone in code) links to that item; hover it for the title and state. Only
 ids the desk knows link, so "t-test" stays text, and nothing inside a code
