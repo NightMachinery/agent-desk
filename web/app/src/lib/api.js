@@ -1,5 +1,6 @@
 // The dashboard's API, at ./api relative to the page.
 import { addRefs } from './refs.svelte.js';
+import { brief } from './brief.js';
 
 // The last requests, oldest first, for an error report's log
 // (errors.svelte.js): when, what, the answer's status and how long it took.
@@ -10,20 +11,12 @@ export const apiLog = /** @type {{at: number, method: string, name: string, what
 // offers itself only for these.
 const AGAIN = new Set(['read', 'unread', 'pin', 'unpin', 'defer', 'undefer', 'seen', 'pref', 'dashboard-prefs', 'cache', 'render', 'sets', 'agent']);
 
-// A request's arguments for the log, long strings cut short.
-const brief = (v) => {
-  try {
-    return JSON.stringify(v, (_, x) => (typeof x === 'string' && x.length > 80 ? x.slice(0, 80) + '…' : x)) ?? '';
-  } catch {
-    return '';
-  }
-};
 
 /** fetch, logged; a failure is an Error carrying the request (request:
  * {method, name, what, status, at}), its status (0: the desk was not
  * reached) and, for requests safe to repeat, retry(). */
 async function call(method, name, url, init, args, again = null) {
-  const entry = { at: Date.now(), method, name, what: brief(args), status: 0, ms: 0, error: '' };
+  const entry = { at: Date.now(), method, name, what: brief(args, name), status: 0, ms: 0, error: '' };
   apiLog.push(entry);
   if (apiLog.length > LOG_MAX) apiLog.shift();
   try {
