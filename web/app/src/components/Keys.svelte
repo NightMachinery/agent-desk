@@ -310,7 +310,7 @@
   .whichkey {
     left: 0;
     right: 0;
-    bottom: var(--modeline-h, 0px);
+    bottom: calc(var(--modeline-h, 0px) + var(--updatebar-h, 0px));
     background: var(--panel);
     border-top: 1px solid var(--line-strong);
     box-shadow: var(--shadow);

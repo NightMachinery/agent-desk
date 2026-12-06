@@ -618,8 +618,9 @@ them when Emacs is installed.
 
 A page left open keeps running the dashboard it loaded. When the server
 is upgraded under it (its stream names the build it serves, on every
-reconnection), a strip above the list says so with **Reload** (drafts are
-kept).
+reconnection), a bar fixed to the bottom of the screen, on every page, says so
+with **Reload** (drafts are kept). The page, its toasts and the keys popup
+end above it, so it covers nothing.
 
 What you do shows at once, however far away the desk is: an answered or
 dismissed question leaves Needs you as you click, an item read, pinned or

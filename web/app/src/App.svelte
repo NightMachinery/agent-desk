@@ -35,6 +35,7 @@
   import { loader } from './lib/loader.js';
   import { titleOf } from './lib/format.js';
   import { tip } from './lib/shortcuts.js';
+  import UpdateBar from './components/UpdateBar.svelte';
 
   let showRecordings = $state(false);
 
@@ -46,8 +47,9 @@
   let toastLift = $state('');
   function placeToasts() {
     if (!toastsEl) return;
-    const modeline = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--modeline-h')) || 0;
-    const base = window.innerHeight - modeline;
+    const css = getComputedStyle(document.documentElement);
+    const below = (parseFloat(css.getPropertyValue('--modeline-h')) || 0) + (parseFloat(css.getPropertyValue('--updatebar-h')) || 0);
+    const base = window.innerHeight - below;
     const { left, right } = toastsEl.getBoundingClientRect();
     const floor = toastBottom(floorRects(), base, toastsEl.offsetHeight + 16, left, right, window.innerHeight * 0.4);
     toastLift = floor < base ? `${window.innerHeight - floor + 8}px` : '';
@@ -470,6 +472,7 @@
 </div>
 
 <Keys />
+<UpdateBar />
 <ImageViewer />
 <Tooltip />
 
@@ -497,7 +500,7 @@
   .shell {
     display: grid;
     grid-template-columns: var(--cols);
-    height: calc(100dvh - var(--modeline-h));
+    height: calc(100dvh - var(--modeline-h) - var(--updatebar-h, 0px));
   }
   /* The wide layout: sidebar, grip, list, grip, detail (layout.svelte.js's
      columns()); a hidden pane leaves a rail, and fullscreen shows only the
@@ -647,7 +650,7 @@
   }
   .toasts {
     position: fixed;
-    bottom: calc(max(16px, env(safe-area-inset-bottom)) + var(--modeline-h));
+    bottom: calc(max(16px, env(safe-area-inset-bottom)) + var(--modeline-h) + var(--updatebar-h, 0px));
     left: 50%;
     transform: translateX(-50%);
     display: flex;

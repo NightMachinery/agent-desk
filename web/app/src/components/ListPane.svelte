@@ -13,7 +13,6 @@
   import Deferred from './Deferred.svelte';
   import ScreenStrip from './ScreenStrip.svelte';
   import PushNudge from './PushNudge.svelte';
-  import { build } from '../lib/build.svelte.js';
   import QuotaHit from './QuotaHit.svelte';
   import TaskRows from './TaskRows.svelte';
   const NOPICK = 'Select items first (x)';
@@ -278,12 +277,6 @@
       <div class="phone-node"><LazyPanel view={import('./NodePanel.svelte')} node={view.node} target={view.target} conversations={view.conversations ?? []} stamp={view.stamp} {onchange} compact /></div>
     {/if}
 
-    {#if build.stale}
-      <div class="update" role="status">
-        <span>The dashboard has been updated; this page still runs the old version.</span>
-        <button class="btn small primary" data-cmd="reload-page" onclick={() => location.reload()} title={tip('Reload the page; drafts are kept', 'reload-page')}>Reload</button>
-      </div>
-    {/if}
     {#if keymap.error && keymap.dismissed !== keymap.error}
       <div class="update keys-bad" role="alert">
         <span>Your keys file <span class="mono">{keymap.path}</span> was not applied, so the built-in keys are in use. {keymap.error}</span>
