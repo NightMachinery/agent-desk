@@ -335,3 +335,26 @@ change, which on a busy desk is about once a second:
 Together a change re-sent 2.2 MB (480 KB gzipped) before and about 0.4 to
 0.5 MB (110 to 130 KB gzipped) after. The rest of the view is the list
 sections themselves (`new` 164 KB, `responses` 117 KB on this desk).
+
+### Fewer and smaller refetches per change
+
+Every desk change makes the page ask again for the view, the sidebar's
+tree (on a filtered route), the list's tasks, the open item and the two
+items Next and Previous would open (`lib/preload.js`). Three more cuts:
+
+- The sidebar's own fetch asks with `part=tree`: the tree, sets and hosts
+  without the lists (51 KB instead of a 338 KB Everything view). Rows held
+  after reading (linger) no longer make Everything fetch twice.
+- A run's view sent its node with every descendant's tasks and notes. The
+  panel's Inside list reads only each child's name, state and open
+  questions (`panelNode`): agent-desk's view went from 304 to 83 KB.
+- Each view, task list and item answer carries a hash of itself (the
+  view's without its stamp, `jsonHash`); the page sends it back as
+  `?same=`, and an unchanged answer is only `{"same":true}`: no transfer,
+  parse or redraw. Ages under a minute ("12s") are left out of the hash,
+  or on a busy desk it would never match.
+
+Polled once a second for 45 s on the live desk (five desk versions), the
+bytes per answer averaged 122 KB for Everything (322 KB whole), 15 KB for a
+run (83 KB), 14 KB for the sidebar's tree (51 KB) and 3.6 KB for the open
+tasks (80 KB).
