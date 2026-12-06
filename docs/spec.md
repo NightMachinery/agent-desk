@@ -707,7 +707,13 @@ One atomic commit group each. Stop after each phase and run its check.
      a Telegram button on deliverables with files, and `auto_send`
      extensions sent by the machine that filed the deliverable, so it goes
      once. Files over the Bot API's 50 MB become a message with a link.
-     Built 2026-12-04 (docs/usage.md, "Send to Telegram").
+     Built 2026-12-04 (docs/usage.md, "Send to Telegram"). On 2026-12-06,
+     after a 57 MB APK went out as a "too big" message, the user chose
+     native MTProto (gotd/td) over shelling out to `tsend` or running a
+     local Bot API server: with `api_id` and `api_hash` in `telegram.toml`
+     the same bot sends files up to 2000 MB. Everything then goes over
+     MTProto, so there is one path to keep working; the cost is a binary
+     about 50 MB larger (gotd's generated schema).
    - OpenCode seats and spend (asked by the user 2026-12-05, "add Alibaba
      Token Plan etc too, and also to quota agent-status etc", then "show
      remaning openrouter credit and beautiful visual plots of recent

@@ -32,6 +32,14 @@ func (a *App) telegramConfig() (telegram.Config, bool, error) {
 	return telegram.Load(a.telegramPath())
 }
 
+// telegramClient is a client for c that keeps its MTProto session (when
+// api_id is set) in the desk's directory, outside any repository.
+func (a *App) telegramClient(c telegram.Config) *telegram.Client {
+	cl := telegram.New(c)
+	cl.SessionDir = a.Home
+	return cl
+}
+
 // telegramFiles are the files of deliverable e that go to Telegram: those
 // the dashboard offers as downloads, or with auto, those auto_send names.
 func telegramFiles(c telegram.Config, e store.Event, auto bool) []media.Ref {
@@ -58,7 +66,7 @@ func (a *App) sendTelegram(ctx context.Context, c telegram.Config, d *desk.Desk,
 	case len(refs) == 0:
 		return "", usagef("%s has no file to send", d.Display(e.ID))
 	}
-	cl := telegram.New(c)
+	cl := a.telegramClient(c)
 	cfg, _ := a.config()
 	link := itemURL(cfg, d, e)
 	title := e.Title
@@ -148,7 +156,7 @@ func (a *App) cmdTelegram(args []string) error {
 	}
 	ctx := context.Background()
 	if o.bools["test"] {
-		if err := telegram.New(c).SendMessage(ctx, "agent-desk on "+a.Host+" can reach you here."); err != nil {
+		if err := a.telegramClient(c).SendMessage(ctx, "agent-desk on "+a.Host+" can reach you here."); err != nil {
 			return err
 		}
 		fmt.Fprintln(a.Stdout, "Sent a test message to Telegram.")

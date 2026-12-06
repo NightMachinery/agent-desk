@@ -1,11 +1,17 @@
 // Package telegram sends files and messages to the user's Telegram chat
-// through the Bot API, configured by telegram.toml beside config.toml:
+// as a bot, configured by telegram.toml beside config.toml:
 //
 //	bot_token = "123456:ABC..."   # from @BotFather
 //	chat_id   = "123456789"       # your chat with the bot: your numeric user id
 //	auto_send = [".apk"]          # deliverable files sent as soon as they are filed
+//	api_id    = 1234567           # optional, from my.telegram.org: with api_hash,
+//	api_hash  = "0123abcd..."     # send over MTProto, files up to 2000 MB
 //
-// The file holds the bot's token, so it must be private (mode 600).
+// Without api_id and api_hash it uses the HTTP Bot API (api.telegram.org),
+// which takes files up to 50 MB. With them, everything goes over MTProto
+// (gotd/td) with the same bot token, logged in once per session file
+// (SessionDir). The file holds the bot's token, so it must be private
+// (mode 600).
 package telegram
 
 import (
@@ -46,6 +52,10 @@ type Config struct {
 	// largest file it takes (default DefaultMaxMB).
 	APIURL      string `toml:"api_url"`
 	MaxUploadMB int    `toml:"max_upload_mb"`
+	// APIID and APIHash are an application's MTProto credentials (from
+	// my.telegram.org). With both, sends go over MTProto (MTProto).
+	APIID   int    `toml:"api_id"`
+	APIHash string `toml:"api_hash"`
 }
 
 // Path is telegram.toml in the directory of config.toml at configPath.
@@ -75,6 +85,10 @@ func Load(path string) (c Config, ok bool, err error) {
 		return c, false, fmt.Errorf("%s: chat_id is empty", path)
 	case c.MaxUploadMB < 0:
 		return c, false, fmt.Errorf("%s: max_upload_mb is negative", path)
+	case (c.APIID != 0) != (strings.TrimSpace(c.APIHash) != ""):
+		return c, false, fmt.Errorf("%s: give api_id and api_hash together (or neither)", path)
+	case c.APIID < 0:
+		return c, false, fmt.Errorf("%s: api_id is negative", path)
 	}
 	for i, x := range c.AutoSend {
 		x = strings.ToLower(strings.TrimSpace(x))
@@ -97,11 +111,17 @@ func (c Config) Auto(name string) bool {
 	return false
 }
 
-// MaxBytes is the largest file the Bot API server takes.
+// MaxBytes is the largest file sent: max_upload_mb when set, else 2000 MB
+// over MTProto and 50 MB over the Bot API.
 func (c Config) MaxBytes() int64 {
 	mb := c.MaxUploadMB
-	if mb == 0 {
+	switch {
+	case mb == 0 && c.MTProto():
+		mb = MTProtoMaxMB
+	case mb == 0:
 		mb = DefaultMaxMB
+	case c.MTProto() && mb > MTProtoMaxMB:
+		mb = MTProtoMaxMB
 	}
 	return int64(mb) << 20
 }
@@ -110,6 +130,9 @@ func (c Config) MaxBytes() int64 {
 type Client struct {
 	Config
 	HTTP *http.Client
+	// SessionDir is where the MTProto session file is kept (the desk's
+	// directory); only MTProto sends need it.
+	SessionDir string
 }
 
 // New is a client for c.
@@ -119,6 +142,9 @@ func New(c Config) *Client {
 
 // SendMessage sends text.
 func (c *Client) SendMessage(ctx context.Context, text string) error {
+	if c.MTProto() {
+		return c.mtprotoMessage(ctx, text)
+	}
 	body, err := json.Marshal(map[string]any{"chat_id": c.ChatID, "text": text, "link_preview_options": map[string]bool{"is_disabled": true}})
 	if err != nil {
 		return err
@@ -141,6 +167,10 @@ func (c *Client) SendDocument(ctx context.Context, path, name, caption string) e
 	defer f.Close()
 	if r := []rune(caption); len(r) > captionMax {
 		caption = string(r[:captionMax-1]) + "…"
+	}
+	if c.MTProto() {
+		f.Close()
+		return c.mtprotoDocument(ctx, path, name, caption)
 	}
 	pr, pw := io.Pipe()
 	mw := multipart.NewWriter(pw)
@@ -210,8 +240,11 @@ func (c *Client) redact(err error) error {
 }
 
 func (c *Client) scrub(s string) string {
-	if c.BotToken == "" {
-		return s
+	if c.BotToken != "" {
+		s = strings.ReplaceAll(s, c.BotToken, "<bot_token>")
 	}
-	return strings.ReplaceAll(s, c.BotToken, "<bot_token>")
+	if h := strings.TrimSpace(c.APIHash); h != "" {
+		s = strings.ReplaceAll(s, h, "<api_hash>")
+	}
+	return s
 }

@@ -1010,8 +1010,8 @@ tells you) in `telegram.toml` beside `config.toml`, readable only by you
     bot_token = "123456:ABC..."
     chat_id   = "123456789"
     auto_send = [".apk"]       # these go as soon as a deliverable carries one
-    # api_url = "http://127.0.0.1:8081"   # a local Bot API server
-    # max_upload_mb = 2000                # what that server takes (default 50)
+    # api_id   = 1234567       # an app of yours from my.telegram.org: with
+    # api_hash = "0123abcd..." # both, files up to 2000 MB (MTProto)
 
 - The **Telegram** button beside a deliverable's download buttons sends all
   of its files, each with the deliverable's title, its caption, the node and
@@ -1025,10 +1025,17 @@ tells you) in `telegram.toml` beside `config.toml`, readable only by you
   deliverables filed on it, so several machines with the same
   `telegram.toml` never send one twice. A failed send is tried again after
   30 seconds, 2 minutes and 10 minutes; each try goes to `hooks.log`.
-- Telegram's own Bot API server takes files up to 50 MB. A bigger one is not
-  uploaded: a message names it and links to the item instead. A [local Bot
-  API server](https://github.com/tdlib/telegram-bot-api) takes up to 2000 MB;
-  name it with `api_url` and raise `max_upload_mb`.
+- **Size limit.** Without `api_id` the desk talks to Telegram's HTTP Bot
+  API, which takes files up to 50 MB. With `api_id` and `api_hash` (create
+  an app at my.telegram.org; any app of yours will do) it speaks MTProto,
+  Telegram's own protocol, as the same bot, and files up to 2000 MB go.
+  Then everything goes that way, messages and small files too, so one path
+  is used and `telegram --test` checks it. The bot logs in once; its session
+  is kept in the store's directory as `telegram-<bot id>.session` (mode
+  600), and sends take turns on it. A file over the limit is not uploaded:
+  a message names it and links to the item instead. `max_upload_mb` lowers
+  the limit; `api_url` names a [local Bot API
+  server](https://github.com/tdlib/telegram-bot-api) for the HTTP path.
 - A store other than `~/.agents/desk` without its own `AGENT_DESK_CONFIG`
   reads no `telegram.toml`, as it runs none of your hooks.
 
