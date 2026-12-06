@@ -478,3 +478,18 @@ func TestServeShutdownDrains(t *testing.T) {
 		t.Fatal("the stream did not end on shutdown")
 	}
 }
+
+// An age in seconds ticks every second on a busy desk: the hash a page
+// sends back as ?same= leaves it out, and keeps every other change.
+func TestJSONHashIgnoresSeconds(t *testing.T) {
+	a := jsonHash(map[string]string{"age": "5s", "last_age": "7s"})
+	if b := jsonHash(map[string]string{"age": "40s", "last_age": "59s"}); a != b {
+		t.Fatal("seconds changed the hash")
+	}
+	if b := jsonHash(map[string]string{"age": "1m", "last_age": "7s"}); a == b {
+		t.Fatal("a minute did not change the hash")
+	}
+	if b := jsonHash(map[string]string{"age": "5s", "last_age": "7s", "body": "x"}); a == b {
+		t.Fatal("other content did not change the hash")
+	}
+}

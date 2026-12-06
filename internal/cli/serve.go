@@ -1059,15 +1059,20 @@ func writeView(w http.ResponseWriter, r *http.Request, resp viewResponse) {
 	writeJSON(w, resp)
 }
 
-// jsonHash is a short hash of v as writeJSON writes it.
+// jsonHash is a short hash of v as writeJSON writes it, with ages under a
+// minute ("12s") left out: on a busy desk something is always that young,
+// and the hash would never stay the same. The page keeps showing "12s" until
+// something else changes, or the age reaches a minute.
 func jsonHash(v any) string {
 	var b bytes.Buffer
 	enc := json.NewEncoder(&b)
 	enc.SetEscapeHTML(false)
 	_ = enc.Encode(v)
-	sum := sha256.Sum256(b.Bytes())
+	sum := sha256.Sum256(secondsAge.ReplaceAll(b.Bytes(), []byte(`${1}s"`)))
 	return hex.EncodeToString(sum[:12])
 }
+
+var secondsAge = regexp.MustCompile(`("(?:[a-z]+_)?age":")[0-9]+s"`)
 
 // setPaths are every node on the desk, each followed by the nodes under it,
 // siblings in name order: what the set editor offers (a project, a run or
