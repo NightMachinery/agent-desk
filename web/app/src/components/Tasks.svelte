@@ -22,6 +22,7 @@
   import DropWhy from './DropWhy.svelte';
   import { off, BUSY, WAIT_VOICE } from '../lib/why.js';
   import VoiceArea from './VoiceArea.svelte';
+  import { toastFloor } from '../lib/toastfloor.js';
   import { listDrafts, loadDraft, saveDraft, clearDraft, discardDrafts } from '../lib/drafts.js';
   import { untrack } from 'svelte';
   import { failed } from '../lib/errors.svelte.js';
@@ -497,14 +498,11 @@
       <!-- Focused once the recipient is picked (focusDetails), even when
            something else has focus, which the autofocus attribute skips. -->
       <VoiceArea id="task-details" class="input" rows="4" placeholder="What needs doing: what you saw, what done looks like" bind:value={brief} bind:pending={briefWaits} aria-label="Details" />
-      <input id="task-title" class="input" placeholder="Title (optional: the agent names it from the details)" bind:value={title} aria-label="Task title" />
-      <div class="types" role="radiogroup" aria-label="Type">
-        {#each types as t (t)}
-          <button data-keys="none" type="button" role="radio" aria-checked={newType === t} class="tchip {t}" class:on={newType === t} onclick={() => (newType = t)}>{LABEL[t] ?? t}</button>
-        {/each}
-      </div>
-      <div class="row2">
-        <label>
+      <!-- Where it goes and File it sit right under the details, and stick to
+           the bottom of the screen while the rest of the form runs below it,
+           so a phone shows both without scrolling, keyboard up or not. -->
+      <div class="filebar" use:toastFloor>
+        <label class="at">
           <span class="faint">At</span>
           {#if keyboard()}
             <select class="input" data-cmd="task-at" bind:value={node} aria-label="Node" title="Where the task goes; the picker searches the nodes, recent first">
@@ -516,7 +514,17 @@
             <button type="button" class="input at-pick" class:mono={!!node} data-cmd="task-at" aria-label="Node" onclick={pickNode}>{node || 'Pick a project, run or agent'}</button>
           {/if}
         </label>
-        {#if parents.length}
+        <button data-cmd="draft-discard" type="button" class="btn ghost small" onclick={discardOpen} {...off(tip('Discard this draft and close the form (Undo brings it back)', 'draft-discard'), [!drafted, 'Nothing to discard yet'])}>Discard</button>
+        <button data-cmd="send" class="btn small primary" type="submit" {...off(undefined, ...fileWhy)}>{filing ? 'Filing…' : 'File it'}</button>
+      </div>
+      <input id="task-title" class="input" placeholder="Title (optional: the agent names it from the details)" bind:value={title} aria-label="Task title" />
+      <div class="types" role="radiogroup" aria-label="Type">
+        {#each types as t (t)}
+          <button data-keys="none" type="button" role="radio" aria-checked={newType === t} class="tchip {t}" class:on={newType === t} onclick={() => (newType = t)}>{LABEL[t] ?? t}</button>
+        {/each}
+      </div>
+      {#if parents.length}
+        <div class="row2">
           <label>
             <span class="faint">Under</span>
             <select class="input" bind:value={parent} aria-label="Parent task">
@@ -524,8 +532,8 @@
               {#each parents as t (t.event.id)}<option value={t.display_id}>{t.event.title}</option>{/each}
             </select>
           </label>
-        {/if}
-      </div>
+        </div>
+      {/if}
       <div class="files">
         <input bind:this={picker} type="file" multiple hidden onchange={(e) => (addFiles([...(e.currentTarget.files ?? [])]), (e.currentTarget.value = ''))} />
         <button data-cmd="attach" type="button" class="btn ghost small" onclick={() => picker?.click()} {...off('Attach files; you can also paste or drop them on the form', [files.length >= MAX_FILES, `At most ${MAX_FILES} files`])}>Attach</button>
@@ -550,8 +558,6 @@
         {/if}
         <span class="spacer"></span>
         <span class="faint hint">⌘↵ to file · Esc twice or C-g to close</span>
-        <button data-cmd="draft-discard" type="button" class="btn ghost small" onclick={discardOpen} {...off(tip('Discard this draft and close the form (Undo brings it back)', 'draft-discard'), [!drafted, 'Nothing to discard yet'])}>Discard</button>
-        <button data-cmd="send" class="btn small primary" type="submit" {...off(undefined, ...fileWhy)}>{filing ? 'Filing…' : 'File it'}</button>
       </div>
     </form>
   {/if}
@@ -786,6 +792,31 @@
   }
   .add select {
     max-width: 100%;
+  }
+  /* At, Discard and File it: right under the details, and stuck to the
+     bottom of the scrolling pane while the rest of the form runs below. */
+  .filebar {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 -12px;
+    padding: 8px 12px;
+    background: var(--panel);
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+  .filebar .at {
+    flex: 1;
+  }
+  .filebar .at .input {
+    flex: 1;
+    min-width: 0;
+  }
+  .filebar .btn {
+    flex: none;
   }
   .check {
     font-size: 13px;

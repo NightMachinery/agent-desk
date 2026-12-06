@@ -1314,6 +1314,9 @@ when there are details or files: the message to the agent asks it to name
 the task (`task title`). The message also asks it to split a task with
 several parts into steps under it (`task add --parent`), and to finish with
 a note saying how it was done.
+Where it goes (At), Discard and File it sit in a bar right under the details,
+which sticks to the bottom of the screen while the rest of the form runs
+below it, so a phone shows them without scrolling, keyboard up or not.
 The form is a draft as you type, saved in the browser and on the desk like a
 message box's, so closing it (Esc twice, C-g) or switching devices loses
 nothing. Unfiled drafts are listed under **Drafts** at the top of the Tasks
