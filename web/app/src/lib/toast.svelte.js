@@ -28,6 +28,12 @@ function drop(id) {
   if (i >= 0) toasts.splice(i, 1);
 }
 
+/** Closes a toast now, without running its action. */
+export function close(t) {
+  clearTimeout(t.timer);
+  drop(t.id);
+}
+
 /** Presses a toast's button: the toast closes and its action runs. */
 export function press(t) {
   clearTimeout(t.timer);

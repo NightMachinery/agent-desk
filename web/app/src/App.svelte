@@ -7,7 +7,8 @@
   import { hasDraft, onDraftChange, onItemDraftDropped } from './lib/drafts.js';
   import { act, change, onTaken, patchedPage, shown, ticket } from './lib/pending.svelte.js';
   import { startOutbox } from './lib/outbox.svelte.js';
-  import { toasts, press } from './lib/toast.svelte.js';
+  import { toasts, press, close } from './lib/toast.svelte.js';
+  import { floorRects, toastBottom } from './lib/toastfloor.js';
   import { desk } from './lib/desk.svelte.js';
   import { untrack } from 'svelte';
   import { hold, lingerIds, moved, onLingerEnd } from './lib/linger.svelte.js';
@@ -33,6 +34,27 @@
   import { tip } from './lib/shortcuts.js';
 
   let showRecordings = $state(false);
+
+  // Toasts rise above the controls at the bottom of the screen (Previous /
+  // Next, the docked message box, the list's selection bar: toastfloor.js)
+  // instead of covering them. Placed again every 120 ms while one is up,
+  // since the page under it changes (an answer moves on to the next item).
+  let toastsEl = $state(/** @type {HTMLElement | undefined} */ (undefined));
+  let toastLift = $state('');
+  function placeToasts() {
+    if (!toastsEl) return;
+    const modeline = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--modeline-h')) || 0;
+    const base = window.innerHeight - modeline;
+    const { left, right } = toastsEl.getBoundingClientRect();
+    const floor = toastBottom(floorRects(), base, toastsEl.offsetHeight + 16, left, right, window.innerHeight * 0.4);
+    toastLift = floor < base ? `${window.innerHeight - floor + 8}px` : '';
+  }
+  $effect(() => {
+    if (!toasts.length) return void (toastLift = '');
+    placeToasts();
+    const timer = setInterval(placeToasts, 120);
+    return () => clearInterval(timer);
+  });
   // API responses are replaced as a unit, so rows can read plain objects.
   let view = $state.raw(null);
   let globalView = $state.raw(null);
@@ -405,11 +427,13 @@
 
 <SetEditor sets={globalView?.sets ?? []} paths={globalView?.paths ?? []} onchange={refresh} />
 
-<div class="toasts" aria-live="polite">
+<div class="toasts" aria-live="polite" bind:this={toastsEl} style:bottom={toastLift || null}>
   {#each toasts as t (t.id)}
-    <!-- A repeat of a keyed toast pulses it (bump) instead of stacking a copy. -->
+    <!-- A repeat of a keyed toast pulses it (bump) instead of stacking a copy.
+         A tap on the toast, outside its button, closes it. -->
     {#key t.bump}
-      <div class="toast {t.kind}" class:bumped={t.bump > 0}>
+      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+      <div class="toast {t.kind}" class:bumped={t.bump > 0} onclick={(ev) => { if (!(ev.target instanceof Element && ev.target.closest('button'))) close(t); }}>
         <span>{t.text}</span>
         {#if t.action}
           <!-- action.cmd: the command whose key does the same, named on the button. -->
@@ -583,6 +607,12 @@
     gap: 8px;
     z-index: 50;
     width: min(520px, calc(100vw - 24px));
+    transition: bottom 0.15s ease-out;
+    pointer-events: none; /* the gaps between toasts pass taps through */
+  }
+  .toasts > :global(*) {
+    pointer-events: auto;
+    cursor: default;
   }
   .toast {
     padding: 10px 14px;

@@ -8,6 +8,7 @@
   import { post } from '../lib/api.js';
   import { act, change } from '../lib/pending.svelte.js';
   import { toast } from '../lib/toast.svelte.js';
+  import { toastFloor } from '../lib/toastfloor.js';
   import { chooseSendCache, warmSendCache } from '../lib/cache.svelte.js';
   import { clearDraft, discardDrafts, hasDraft, itemDraftKeys, onDraftChange } from '../lib/drafts.js';
   import { pendingMessages, queueMessage } from '../lib/outbox.svelte.js';
@@ -754,7 +755,7 @@
           <Choices choices={e.meta.choices} draft={'choices:' + it.display_id} voiceNode={e.path} bind:lines={choiceLines} bind:count={choiceCount} bind:waiting={choiceWaits} onsubmit={() => answerBox?.sendNow()} />
         </section>
       {/if}
-      <section class="act msgbox" class:after-choices={!!e.meta?.choices} class:dock={dock === 'answer'} {...boxFocus('answer')}>
+      <section class="act msgbox" class:after-choices={!!e.meta?.choices} class:dock={dock === 'answer'} {...boxFocus('answer')} use:toastFloor>
         <Composer
           bind:this={answerBox}
           bind:active={answerActive}
@@ -779,7 +780,7 @@
     {/if}
 
     {#if item.target && !retired}
-      <section class="act msgbox" class:dock={dock === 'reply'} {...boxFocus('reply')}>
+      <section class="act msgbox" class:dock={dock === 'reply'} {...boxFocus('reply')} use:toastFloor>
         {#if replyingTo}
           <ReplyingTo to={replyingTo} back={it.display_id} oncancel={() => (replyingTo = null)} />
         {/if}
@@ -813,7 +814,7 @@
       <a data-cmd="open-node" class="btn small" href={href({ path: item.node, item: '', session: '', q: '' })}>Open {item.node.split('/').slice(-1)[0]}</a>
     </div>
 
-    <nav class="stepper" aria-label="Previous and next" bind:offsetHeight={stepperH}>
+    <nav class="stepper" aria-label="Previous and next" bind:offsetHeight={stepperH} use:toastFloor>
       <button data-cmd="prev" class="btn small" {...off(tip('Previous: back along the items you visited', 'prev'), [!hasPrev, 'This is the first item in the list'])} onclick={() => runCommand('prev-open')}><Icon name="prev" size={14} /> Previous</button>
       <span class="faint pos">{pos.at ? `${pos.at} of ${pos.of}` : ''}</span>
       <button data-cmd="next" class="btn small" {...off(tip('Next open item', 'next'), [!hasNext, 'Nothing else is open'])} onclick={() => runCommand('next-open')}>Next <Icon name="next" size={14} /></button>
