@@ -1,7 +1,8 @@
 // A request's arguments as the request log (api.js) keeps them.
 
-// Arguments never logged: a secret given to an agent, a key for agent-quotas.
-const HIDDEN = { secret: ['value'], credentials: ['values'] };
+// Arguments never logged: a secret given to an agent, a key for agent-quotas,
+// the code (or address) a sign-in page gave back.
+const HIDDEN = { secret: ['value'], credentials: ['values'], quota: ['text'] };
 
 // A request's arguments for the log, long strings cut short.
 /** @param {any} v @param {string} [name] the API it went to */

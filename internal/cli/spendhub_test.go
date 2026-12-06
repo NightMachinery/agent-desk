@@ -136,3 +136,33 @@ func TestMergeHubSpendNotice(t *testing.T) {
 		t.Fatalf("merged: %s", out.Spend)
 	}
 }
+
+// A sign-in the hub's seat needs runs on the hub; one this machine's seat
+// needs is dropped once the hub reads the plan itself.
+func TestMergeHubSpendLogin(t *testing.T) {
+	seats := func(out spendResponse) []map[string]any {
+		var doc struct {
+			Seats []map[string]any `json:"seats"`
+		}
+		must(t, json.Unmarshal(out.Spend, &doc))
+		return doc.Seats
+	}
+	local := func() spendResponse {
+		return spendResponse{Available: true, Spend: json.RawMessage(`{"days":7,"since":"2026-12-01","rows":[],"sources":[],
+			"seats":[{"id":"opencode:alibaba","name":"alibaba","label":"Token Plan","verdict":"blocked","login":"alibaba-cli"}]}`)}
+	}
+	hub := json.RawMessage(`{"days":7,"since":"2026-12-01","rows":[],"sources":[],
+		"seats":[{"id":"opencode:alibaba","name":"alibaba","label":"Token Plan","verdict":"blocked","login":"alibaba-cli"}]}`)
+	out, err := mergeHubSpend(local(), hub, "hubmac")
+	must(t, err)
+	if s := seats(out)[0]; s["login"] != "alibaba-cli" || s["login_host"] != "hubmac" {
+		t.Fatalf("hub signed out: %v", s)
+	}
+	hub = json.RawMessage(`{"days":7,"since":"2026-12-01","rows":[],"sources":[],
+		"seats":[{"id":"opencode:alibaba","name":"alibaba","label":"Token Plan","verdict":"usable","quota":{"used_percent":40}}]}`)
+	out, err = mergeHubSpend(local(), hub, "hubmac")
+	must(t, err)
+	if s := seats(out)[0]; s["login"] != nil || s["login_host"] != nil || s["verdict"] != "usable" {
+		t.Fatalf("hub reads the plan: %v", s)
+	}
+}

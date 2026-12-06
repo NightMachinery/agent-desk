@@ -585,6 +585,8 @@ C('connect-openrouter', 'Spend: connect (or replace) an OpenRouter management ke
   () => click('connect-openrouter'), tagged('connect-openrouter', 'the Spend page, with an OpenRouter seat'));
 C('connect-alibaba', "Spend: connect (or replace) an Alibaba AccessKey, for the Token Plan's exact Credits",
   () => click('connect-alibaba'), tagged('connect-alibaba', 'the Spend page, with a Token Plan seat'));
+C('sign-in-alibaba', "Spend: sign in Alibaba's CLI (bl), for the Token Plan's own usage",
+  () => click('sign-in-alibaba'), tagged('sign-in-alibaba', "the Spend page, with Alibaba's CLI signed out"));
 C('task-at', 'New task: pick where it goes (searchable, recent first)', () => taskForm.pick?.(), { when: () => !!taskForm.pick, need: 'the New task form' });
 C('verbatim-more', 'Verbatim log: show older messages', () => click('verbatim-more'), tagged('verbatim-more', 'the Verbatim log with older messages'));
 C('recordings', 'Recordings (voice messages)', recordings);

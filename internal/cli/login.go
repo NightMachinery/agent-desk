@@ -8,6 +8,12 @@ package cli
 // written to that process's stdin. Like Resume, both steps run on the
 // agent's machine, relayed over the desk sync when it is another one.
 //
+// The Spend page's Alibaba Token Plan tile signs in Alibaba's CLI the same
+// way (provider alibaba-cli, on the hub, whose agent-quotas reads the plan's
+// usage through it): bl's OAuth login prints a sign-in link, and the page
+// it ends on, a 127.0.0.1 address that fails to load away from that Mac, is
+// pasted back whole (flow paste_url).
+//
 // The code is never put in an argv (ps shows those), stored or logged: it
 // passes from the request to the process and is dropped. A login left open
 // is stopped after loginTTL, or when the same provider's login starts again.
@@ -40,8 +46,9 @@ const (
 )
 
 // loginStarted is what Log in… shows: where to sign in, and how the login
-// finishes. Flow is "paste_code" (the page shows a code to paste back) or
-// "device" (the user enters UserCode on the page, and nothing comes back).
+// finishes. Flow is "paste_code" (the page shows a code to paste back),
+// "paste_url" (the address the page ends on is pasted back) or "device"
+// (the user enters UserCode on the page, and nothing comes back).
 type loginStarted struct {
 	ID       string `json:"id"`
 	Provider string `json:"provider"`
@@ -84,10 +91,25 @@ type loginSessions struct {
 	command func(provider string) *exec.Cmd
 }
 
+// alibabaCLI is the login of Alibaba's Model Studio CLI (bl), not a Paseo
+// provider: an OAuth session that also serves the console, which bl renews.
+const alibabaCLI = "alibaba-cli"
+
 func paseoLoginCommand(provider string) *exec.Cmd {
+	if provider == alibabaCLI {
+		return exec.Command("bl", "auth", "login", "--oauth", "--console-site", "international", "--no-browser")
+	}
 	cmd := exec.Command("paseo", "provider", "login", provider)
 	cmd.Env = envFor("paseo", os.Environ())
 	return cmd
+}
+
+// loginName is how a login's provider reads in a sentence.
+func loginName(provider string) string {
+	if provider == alibabaCLI {
+		return "Alibaba's CLI (bl)"
+	}
+	return provider
 }
 
 var (
@@ -123,14 +145,12 @@ func (l *loginSessions) start(provider string) (loginStarted, error) {
 	if err != nil {
 		return loginStarted{}, err
 	}
-	stderr, err := cmd.StderrPipe()
-	if err != nil {
-		return loginStarted{}, err
-	}
+	// Both streams are read: paseo talks on stderr, bl on stdout.
+	said, talk := io.Pipe()
+	cmd.Stdout, cmd.Stderr = talk, talk
 	out := &lockedBuffer{}
-	cmd.Stdout = out
 	if err := cmd.Start(); err != nil {
-		return loginStarted{}, fmt.Errorf("starting paseo provider login: %v", err)
+		return loginStarted{}, fmt.Errorf("starting the %s login: %v", loginName(provider), err)
 	}
 	b := make([]byte, 6)
 	_, _ = rand.Read(b)
@@ -139,16 +159,16 @@ func (l *loginSessions) start(provider string) (loginStarted, error) {
 		cmd:          cmd, stdin: stdin, out: out, done: make(chan struct{}), started: time.Now(),
 	}
 
-	// Read what paseo tells the person logging in, until it asks for the
-	// code or says it waits; the rest goes to out, for the result.
+	// Read what the login tells the person logging in, until it asks for
+	// the code or says it waits; the rest goes to out, for the result.
 	ready := make(chan string, 1)
 	go func() {
-		sc := bufio.NewScanner(stderr)
-		said := false
+		sc := bufio.NewScanner(said)
+		asked := false
 		for sc.Scan() {
 			line := sc.Text()
 			fmt.Fprintln(out, line)
-			if said {
+			if asked {
 				continue
 			}
 			switch {
@@ -157,19 +177,24 @@ func (l *loginSessions) start(provider string) (loginStarted, error) {
 			case loginUserCode.MatchString(line):
 				s.UserCode = loginUserCode.FindStringSubmatch(line)[1]
 			case strings.HasPrefix(line, "Paste the code"):
-				said = true
+				asked = true
 				ready <- "paste_code"
+			case strings.HasPrefix(line, "After authorizing, the browser redirects"):
+				// bl's prompt for the address follows, without a newline.
+				asked = true
+				ready <- "paste_url"
 			case strings.HasPrefix(line, "Waiting for the sign-in"):
-				said = true
+				asked = true
 				ready <- "device"
 			}
 		}
-		if !said {
+		if !asked {
 			ready <- ""
 		}
 	}()
 	go func() {
 		s.err = cmd.Wait()
+		_ = talk.Close()
 		close(s.done)
 	}()
 
@@ -177,12 +202,12 @@ func (l *loginSessions) start(provider string) (loginStarted, error) {
 	case flow := <-ready:
 		if flow == "" || s.URL == "" {
 			<-s.done
-			return loginStarted{}, fmt.Errorf("paseo did not start the %s login: %s", provider, loginOutput(s))
+			return loginStarted{}, fmt.Errorf("the %s login did not start: %s", loginName(provider), loginOutput(s))
 		}
 		s.Flow = flow
 	case <-time.After(loginStartWait):
 		s.stop()
-		return loginStarted{}, fmt.Errorf("paseo printed no sign-in link for %s within %s", provider, loginStartWait)
+		return loginStarted{}, fmt.Errorf("the %s login printed no sign-in link within %s", loginName(provider), loginStartWait)
 	}
 	l.mu.Lock()
 	l.open[s.ID] = s
@@ -198,14 +223,17 @@ func (l *loginSessions) finish(id, code string) (string, error) {
 		return "", errors.New("that login is no longer open (it ran out of time, or another one replaced it): press Log in… again")
 	}
 	code = strings.TrimSpace(code)
-	if s.Flow == "paste_code" {
+	if s.Flow == "paste_code" || s.Flow == "paste_url" {
 		if code == "" {
 			s.stop()
+			if s.Flow == "paste_url" {
+				return "", usagef("paste the address the sign-in page went to")
+			}
 			return "", usagef("paste the code the sign-in page showed")
 		}
 		if _, err := io.WriteString(s.stdin, code+"\n"); err != nil {
 			s.stop()
-			return "", fmt.Errorf("handing paseo the code: %v", err)
+			return "", fmt.Errorf("handing the %s login the code: %v", loginName(s.Provider), err)
 		}
 	}
 	_ = s.stdin.Close()
@@ -213,10 +241,13 @@ func (l *loginSessions) finish(id, code string) (string, error) {
 	case <-s.done:
 	case <-time.After(loginFinishWait):
 		s.stop()
-		return "", fmt.Errorf("the %s login did not finish within %s", s.Provider, loginFinishWait)
+		return "", fmt.Errorf("the %s login did not finish within %s", loginName(s.Provider), loginFinishWait)
 	}
 	if s.err != nil {
-		return "", fmt.Errorf("%s is still not logged in: %s", s.Provider, loginOutput(s))
+		return "", fmt.Errorf("%s is still not logged in: %s", loginName(s.Provider), loginOutput(s))
+	}
+	if s.Provider == alibabaCLI {
+		return "Alibaba's CLI is signed in. The Token Plan tile shows the plan's own usage from its next read.", nil
 	}
 	return fmt.Sprintf("%s is logged in again. Resume its agents.", s.Provider), nil
 }
@@ -253,11 +284,12 @@ func (s *loginSession) stop() {
 	}
 }
 
-// loginOutput is the last thing paseo said, for an error.
+// loginOutput is the last thing the login said, for an error; not bl's
+// closing "Exit code: N".
 func loginOutput(s *loginSession) string {
 	lines := strings.Split(strings.TrimSpace(s.out.String()), "\n")
 	for i := len(lines) - 1; i >= 0; i-- {
-		if l := strings.TrimSpace(lines[i]); l != "" {
+		if l := strings.TrimSpace(lines[i]); l != "" && !strings.HasPrefix(l, "Exit code:") {
 			return clipLine(l, 300)
 		}
 	}

@@ -189,8 +189,13 @@ func mergeHubSpend(local spendResponse, hubDoc json.RawMessage, host string) (sp
 		credit, _ := hs["credit"].(jsonObj)
 		quota, _ := hs["quota"].(jsonObj)
 		notice, _ := hs["notice"].(string)
-		if credit == nil && quota == nil && notice == "" {
+		login, _ := hs["login"].(string)
+		if credit == nil && quota == nil && notice == "" && login == "" {
 			continue
+		}
+		// A sign-in the hub needs runs there (login.go).
+		if login != "" {
+			hs["login_host"] = host
 		}
 		var mine jsonObj
 		for _, s := range seats {
@@ -209,6 +214,11 @@ func mergeHubSpend(local spendResponse, hubDoc json.RawMessage, host string) (sp
 		if quota != nil {
 			mine["quota"] = quota
 			mine["verdict"] = hs["verdict"]
+			// The hub reads the plan: this machine's sign-in is not needed.
+			delete(mine, "login")
+		}
+		if login != "" && quota == nil {
+			mine["login"], mine["login_host"] = login, host
 		}
 		// Why the hub's key reads no more (a Personal plan), since the
 		// tile says the key is connected there.

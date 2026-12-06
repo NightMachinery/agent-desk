@@ -264,7 +264,8 @@ swallows the next key, so it never runs a short key by accident.
 - The Spend page: `w` / `f` / `m` / `q` the last 7, 14, 30 or 90 days (a
   week, a fortnight, a month, a quarter), `t` show or hide the table, `o`
   connect an OpenRouter management key, `a` an Alibaba AccessKey (on a page
-  whose seats can use one).
+  whose seats can use one), `s` sign in Alibaba's CLI (when it is signed
+  out).
 
 In the pickers (`SPC SPC`, `SPC h f`, `SPC ,`, `M-x`) the words you type match in any
 order, each as plain text, a regular expression or an initialism (`mrt` for

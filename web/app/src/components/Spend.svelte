@@ -10,6 +10,7 @@
   import { spendModel, money, tokens, RANGES } from '../lib/spend.js';
   import { CONNECTORS } from '../lib/connect.js';
   import ConnectDialog from './ConnectDialog.svelte';
+  import LoginDialog from './LoginDialog.svelte';
 
 
   let days = $state(14);
@@ -67,6 +68,8 @@
   });
   /** The Connect dialog open now: {name, mode}, or null. */
   let connecting = $state(/** @type {{name: string, mode: string} | null} */ (null));
+  /** The seat whose CLI sign-in is open (LoginDialog), or null. */
+  let signingIn = $state.raw(/** @type {any} */ (null));
   function connected(status) {
     if (status?.name) creds = { ...creds, [status.name]: status };
     load();
@@ -193,6 +196,15 @@
             <div class="faint small">{seat.tokens ? `${tokens(seat.tokens)} tokens in ${days} days` : `no calls in ${days} days`}</div>
           {/if}
           {#if seat.notice && !seat.quota && !seat.credit}<div class="seat-notice small">{seat.notice}</div>{/if}
+          {#if seat.login === 'alibaba-cli'}
+            <!-- The plan's own usage needs Alibaba's CLI signed in (on the
+                 hub when the seat is read there); an AccessKey reads only
+                 Team Edition seats, so it steps back. -->
+            <div class="connect">
+              <span class="faint small">Alibaba's CLI is signed out{seat.login_host ? ` on ${seat.login_host}` : ''}, so the plan's usage is unknown.</span>
+              <button class="btn small primary" data-cmd="sign-in-alibaba" onclick={() => (signingIn = seat)}>Sign in</button>
+            </div>
+          {/if}
           {#each (seat.credentials ?? []).filter((n) => CONNECTORS[n]) as name (name)}
             {@const c = CONNECTORS[name]}
             {@const st = creds[name]}
@@ -206,7 +218,7 @@
                   </span>
                 {/if}
               {:else if st || !credsNote}
-                <button class="btn small" data-cmd={c.cmd} onclick={() => (connecting = { name, mode: 'connect' })}>Connect {c.short}</button>
+                <button class="btn small" class:ghost={seat.login} data-cmd={c.cmd} onclick={() => (connecting = { name, mode: 'connect' })}>{seat.login && name === 'alibaba-accesskey' ? 'Team Edition? Connect an AccessKey' : `Connect ${c.short}`}</button>
               {:else}
                 <span class="faint small">{credsNote}</span>
               {/if}
@@ -305,6 +317,12 @@
   {/if}
 </section>
 
+{#if signingIn}
+  <LoginDialog agent={{ provider: 'alibaba-cli', host: signingIn.login_host ?? '' }} remote={!!signingIn.login_host} resumable={false}
+    title="Sign in Alibaba's CLI"
+    lead={`A Token Plan's usage (the share used, and when it renews) shows only to a console login. This signs in Alibaba's CLI (bl) on ${signingIn.login_host || 'this Mac'} with your Alibaba Cloud account; agent-quotas reads the plan through it, and bl renews the session itself.`}
+    onclose={() => { signingIn = null; load(); }} />
+{/if}
 {#if connecting && CONNECTORS[connecting.name]}
   <ConnectDialog connector={CONNECTORS[connecting.name]} status={creds[connecting.name] ?? null} mode={connecting.mode} host={credsHost}
     onclose={() => (connecting = null)} onchange={connected} />

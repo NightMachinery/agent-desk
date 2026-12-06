@@ -116,3 +116,34 @@ func TestLoginCancel(t *testing.T) {
 		t.Fatal("a cancelled login finished")
 	}
 }
+
+// fakeBl stands in for bl auth login --oauth --no-browser: it talks on
+// stdout, its prompt has no newline, and it closes with "Exit code: N".
+const fakeBl = `printf 'Open this login URL in a browser on your computer or phone:\nhttps://signin.example.invalid/oauth2/v1/auth?state=s\n\n'
+printf 'After authorizing, the browser redirects to http://127.0.0.1:12345/oauth/callback. Copy the entire URL.\n'
+printf 'Callback URL (Ctrl+C to cancel): '
+read url
+case "$url" in http://127.0.0.1:12345/oauth/callback\?code=*) echo 'Signed in.' ;;
+*) echo 'Error: Invalid OAuth callback address.'; echo 'Exit code: 1'; exit 1 ;; esac`
+
+func TestLoginAlibabaCLI(t *testing.T) {
+	l := fakeLogins(fakeBl)
+	st, err := l.start(alibabaCLI)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Flow != "paste_url" || st.URL != "https://signin.example.invalid/oauth2/v1/auth?state=s" {
+		t.Fatalf("started: %+v", st)
+	}
+	note, err := l.finish(st.ID, "http://127.0.0.1:12345/oauth/callback?code=c&state=s")
+	if err != nil || !strings.Contains(note, "Alibaba's CLI is signed in") {
+		t.Fatalf("finish: %q, %v", note, err)
+	}
+	st, err = l.start(alibabaCLI)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.finish(st.ID, "not a url"); err == nil || !strings.Contains(err.Error(), "Invalid OAuth callback") {
+		t.Fatalf("a wrong address: %v", err)
+	}
+}
