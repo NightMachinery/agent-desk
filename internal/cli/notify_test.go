@@ -278,3 +278,67 @@ func TestHookTimeoutKillsGroup(t *testing.T) {
 		t.Fatalf("the hook's child %d survived the timeout", pid)
 	}
 }
+
+// A dismiss_command that keeps failing is given up on: after enough tries
+// over an hour, or a day after its first failure, the notification is
+// recorded as retracted (gave_up) and never tried again.
+func TestDismissGivesUp(t *testing.T) {
+	t0 := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
+	for _, c := range []struct {
+		f    dismissFailure
+		now  time.Time
+		want bool
+	}{
+		{dismissFailure{t0, 1}, t0, false},
+		{dismissFailure{t0, 50}, t0.Add(10 * time.Minute), false}, // a burst while offline
+		{dismissFailure{t0, 10}, t0.Add(time.Hour), true},
+		{dismissFailure{t0, 9}, t0.Add(2 * time.Hour), false},
+		{dismissFailure{t0, 2}, t0.Add(24 * time.Hour), true},
+	} {
+		if got := dismissGiveUp(c.f, c.now); got != c.want {
+			t.Errorf("dismissGiveUp(%+v, +%v) = %v", c.f, c.now.Sub(t0), got)
+		}
+	}
+
+	h := newHarness(t)
+	log := filepath.Join(t.TempDir(), "hooks.jsonl")
+	cfg := filepath.Join(h.home, ".config", "agent-desk", "config.toml")
+	must(t, os.MkdirAll(filepath.Dir(cfg), 0o755))
+	must(t, os.WriteFile(cfg, []byte(`notify_command = "cat >> '`+log+`'; echo H1"
+dismiss_command = "cat >> '`+log+`'; echo gone >&2; exit 1"
+`), 0o644))
+	a := h.as(sessA)
+	h.ok(a, "", "join", "r1/coord")
+	q := h.ok(a, "ctx", "ask", "--blocked", "--title", "Which split?")
+	_, stderr, _ := h.run(nil, "", "answer", q, "B")
+	if !strings.Contains(stderr, "dismiss command") || strings.Contains(stderr, "gave up") || len(kinds(h, "retracted")) != 0 {
+		t.Fatalf("first failure: %q, retracted %d", stderr, len(kinds(h, "retracted")))
+	}
+	ns := kinds(h, "notified")
+	path := filepath.Join(h.desk, "dismiss-failures.json")
+	var m map[string]dismissFailure
+	b, err := os.ReadFile(path)
+	must(t, err)
+	must(t, json.Unmarshal(b, &m))
+	if len(ns) != 1 || m[ns[0].ID].Tries != 1 {
+		t.Fatalf("failures recorded: %s", b)
+	}
+
+	// A day later the next run gives up, says so once, and stops trying.
+	m[ns[0].ID] = dismissFailure{First: time.Now().Add(-25 * time.Hour), Tries: 3}
+	b, _ = json.Marshal(m)
+	must(t, os.WriteFile(path, b, 0o600))
+	_, stderr, _ = h.run(nil, "", "notify-run")
+	xs := kinds(h, "retracted")
+	if !strings.Contains(stderr, "gave up after 4 tries") || len(xs) != 1 || desk.Meta(xs[0])["gave_up"] != true || xs[0].Ref != ns[0].ID {
+		t.Fatalf("giving up: %q, retracted %+v", stderr, xs)
+	}
+	before := len(readHookLog(t, log))
+	_, stderr, _ = h.run(nil, "", "notify-run")
+	if strings.Contains(stderr, "dismiss command") || len(readHookLog(t, log)) != before {
+		t.Fatalf("tried again after giving up: %q", stderr)
+	}
+	if b, _ := os.ReadFile(path); strings.Contains(string(b), ns[0].ID) {
+		t.Fatalf("record kept after giving up: %s", b)
+	}
+}

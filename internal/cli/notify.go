@@ -521,15 +521,93 @@ func (a *App) takeBack(c config.Config) error {
 			p.Cause = &cause
 		}
 		p.Channel, p.Handle, p.Dest = n.Channel, n.Handle, n.Dest
+		meta := map[string]any{"host": a.Host}
 		if _, err := a.hookOutput(c.DismissCommand, p); err != nil {
-			fmt.Fprintf(a.Stderr, "agent-desk: warning: dismiss command (%s %s): %v\n", n.Channel, d.Display(item.ID), err)
-			continue
+			f, give := a.dismissFailed(n.Event.ID, time.Now())
+			if !give {
+				fmt.Fprintf(a.Stderr, "agent-desk: warning: dismiss command (%s %s): %v\n", n.Channel, d.Display(item.ID), err)
+				continue
+			}
+			fmt.Fprintf(a.Stderr, "agent-desk: warning: dismiss command (%s %s): gave up after %d tries since %s, last: %v\n",
+				n.Channel, d.Display(item.ID), f.Tries, f.First.Local().Format("2006-01-02 15:04"), err)
+			meta["gave_up"] = true
 		}
-		x := a.event("retracted", item.Path, ident.From{}, "notify", map[string]any{"host": a.Host})
+		a.dismissDone(n.Event.ID)
+		x := a.event("retracted", item.Path, ident.From{}, "notify", meta)
 		x.Ref = n.Event.ID
 		made = append(made, x)
 	}
 	return a.appendQuiet(made)
+}
+
+// A dismiss_command that keeps failing (its message deleted by hand, a
+// card on a machine gone for good) is tried on every notify run until
+// dismissGiveUp: then the notification is recorded as retracted anyway,
+// marked gave_up, and the warning that says so is the last. The tries
+// must span dismissMinSpan, so a machine offline for a few minutes does
+// not give up on a burst of runs; a day after the first failure it gives
+// up however few tries there were.
+const (
+	dismissMaxTries = 10
+	dismissMinSpan  = time.Hour
+	dismissMaxSpan  = 24 * time.Hour
+)
+
+// dismissFailure is the record of a notification whose dismiss_command has
+// failed, kept in dismiss-failures.json on this machine only.
+type dismissFailure struct {
+	First time.Time `json:"first"`
+	Tries int       `json:"tries"`
+}
+
+func dismissGiveUp(f dismissFailure, now time.Time) bool {
+	span := now.Sub(f.First)
+	return span >= dismissMaxSpan || (f.Tries >= dismissMaxTries && span >= dismissMinSpan)
+}
+
+func (a *App) dismissFailuresPath() string { return filepath.Join(a.Home, "dismiss-failures.json") }
+
+// dismissFailures edits the failure records under a lock.
+func (a *App) dismissFailures(edit func(m map[string]dismissFailure)) {
+	unlock, err := a.deskLock("dismiss-failures.lock")
+	if err != nil {
+		return
+	}
+	defer unlock()
+	m := map[string]dismissFailure{}
+	if b, err := os.ReadFile(a.dismissFailuresPath()); err == nil {
+		_ = json.Unmarshal(b, &m)
+	}
+	n := len(m)
+	edit(m)
+	if len(m) == 0 && n == 0 {
+		return
+	}
+	b, _ := json.MarshalIndent(m, "", " ")
+	tmp := a.dismissFailuresPath() + ".tmp"
+	if os.WriteFile(tmp, append(b, '\n'), 0o600) == nil {
+		_ = os.Rename(tmp, a.dismissFailuresPath())
+	}
+}
+
+// dismissFailed counts one more failure of the notified event id's
+// dismiss and reports whether to give up on it.
+func (a *App) dismissFailed(id string, now time.Time) (f dismissFailure, give bool) {
+	a.dismissFailures(func(m map[string]dismissFailure) {
+		f = m[id]
+		if f.Tries == 0 {
+			f.First = now
+		}
+		f.Tries++
+		m[id] = f
+		give = dismissGiveUp(f, now)
+	})
+	return f, give
+}
+
+// dismissDone forgets the failures of a notification now retracted.
+func (a *App) dismissDone(id string) {
+	a.dismissFailures(func(m map[string]dismissFailure) { delete(m, id) })
 }
 
 // raise runs notify_command for one channel and returns the notified event

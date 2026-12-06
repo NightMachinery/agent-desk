@@ -907,8 +907,12 @@ back: `dismiss_command` runs with the handle, and the desk records a
 raised it; a remote one by whichever machine sees the cause first. Since
 handles are events, this works across a merge, and two machines may both
 take back the same remote notification before they merge, so the command
-must not mind being run twice. Items notified before this version have no
-handle; for them `dismiss_command` runs once, without one.
+must not mind being run twice (and should exit 0 when the notification is
+already gone). Items notified before this version have no handle; for them
+`dismiss_command` runs once, without one. A take-back that fails is tried
+again on later runs; after 10 failures over at least an hour, or a day
+after the first, the desk gives up, records the `retracted` event with
+`gave_up`, and says so once in `hooks.log`.
 
 **The JSON** carries `action` (`notify`, `dismiss`, `open` or `deliver`),
 `channel`, `dest` (`notify.remote.dest`, for the remote channel), `handle`
