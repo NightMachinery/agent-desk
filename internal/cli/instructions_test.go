@@ -79,7 +79,7 @@ func TestInstructionHook(t *testing.T) {
 	_, hd := testServer(t, h)
 	var list struct {
 		Items []verbatimView `json:"items"`
-		Total int               `json:"total"`
+		Total int            `json:"total"`
 	}
 	_, raw, _ := do(t, hd, "GET", "/api/verbatim?prefix=example-proj/r1", "", nil)
 	must(t, json.Unmarshal([]byte(raw), &list))
