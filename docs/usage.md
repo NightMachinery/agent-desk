@@ -754,9 +754,11 @@ back to the list. Sending a message in a conversation moves on the same way.
 The toast's Back (Undo for a dismissal or a read, also `u`) returns to it; `N` returns to it
 too, without undoing, so the Back button shows `N`. Settings, "Move to the
 next item" (per device), turns either case off, so you stay on the item.
-Toasts never cover the controls at the bottom of the screen: they rise above
-Previous and Next, the docked message box and the list's selection bar, and
-a tap on a toast (outside its button) closes it.
+Toasts never cover the page. On a phone (or a window up to 900 px wide)
+they dock as a strip across the top and push the page down while they
+show. On a wider screen they float at the bottom and rise above Previous
+and Next, the docked message box and the list's selection bar. A tap on a
+toast (outside its button) closes it.
 An item the page moved you to, or that `n` or `N` opened (see
 [keyboard.md](keyboard.md)), is not marked read just by being shown: it
 becomes read once you act on it (answer, message) or move on from it (to

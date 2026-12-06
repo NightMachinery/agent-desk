@@ -916,7 +916,7 @@
     gap: 6px;
   }
   .pad {
-    padding: max(12px, env(safe-area-inset-top)) 24px 0;
+    padding: max(12px, calc(env(safe-area-inset-top) - var(--toastbar-h, 0px))) 24px 0;
     max-width: 820px;
   }
   article.pad {

@@ -39,14 +39,22 @@
 
   let showRecordings = $state(false);
 
-  // Toasts rise above the controls at the bottom of the screen (Previous /
-  // Next, the docked message box, the list's selection bar: toastfloor.js)
-  // instead of covering them. Placed again every 120 ms while one is up,
-  // since the page under it changes (an answer moves on to the next item).
+  // On a wide screen, toasts float at the bottom and rise above the controls
+  // there (Previous / Next, the docked message box, the list's selection
+  // bar: toastfloor.js) instead of covering them. Placed again every 120 ms
+  // while one is up, since the page under it changes (an answer moves on to
+  // the next item). On a phone they dock at the top instead, as a strip
+  // that pushes the page down (--toastbar-h), so they cover nothing.
   let toastsEl = $state(/** @type {HTMLElement | undefined} */ (undefined));
   let toastLift = $state('');
+  let toastsH = $state(0);
+  $effect(() => {
+    const root = document.documentElement.style;
+    if (!screen.wide && toasts.length && toastsH) root.setProperty('--toastbar-h', `${toastsH}px`);
+    else root.removeProperty('--toastbar-h');
+  });
   function placeToasts() {
-    if (!toastsEl) return;
+    if (!toastsEl || !screen.wide) return void (toastLift = '');
     const css = getComputedStyle(document.documentElement);
     const below = (parseFloat(css.getPropertyValue('--modeline-h')) || 0) + (parseFloat(css.getPropertyValue('--updatebar-h')) || 0);
     const base = window.innerHeight - below;
@@ -478,7 +486,7 @@
 
 <SetEditor sets={globalView?.sets ?? []} paths={globalView?.paths ?? []} onchange={refresh} />
 
-<div class="toasts" aria-live="polite" bind:this={toastsEl} style:bottom={toastLift || null}>
+<div class="toasts" class:docked={!screen.wide} class:shown={toasts.length > 0} aria-live="polite" bind:this={toastsEl} bind:offsetHeight={toastsH} style:bottom={toastLift || null}>
   {#each toasts as t (t.id)}
     <!-- A repeat of a keyed toast pulses it (bump) instead of stacking a copy.
          A tap on the toast, outside its button, closes it. -->
@@ -500,7 +508,9 @@
   .shell {
     display: grid;
     grid-template-columns: var(--cols);
-    height: calc(100dvh - var(--modeline-h) - var(--updatebar-h, 0px));
+    position: relative; /* a margin would collapse through body and overflow it */
+    top: var(--toastbar-h, 0px);
+    height: calc(100dvh - var(--modeline-h) - var(--updatebar-h, 0px) - var(--toastbar-h, 0px));
   }
   /* The wide layout: sidebar, grip, list, grip, detail (layout.svelte.js's
      columns()); a hidden pane leaves a rail, and fullscreen shows only the
@@ -610,7 +620,7 @@
     display: none;
   }
   .settings-page {
-    padding: max(12px, env(safe-area-inset-top)) 24px 40px;
+    padding: max(12px, calc(env(safe-area-inset-top) - var(--toastbar-h, 0px))) 24px 40px;
     max-width: 640px;
   }
   .settings-page h1 {
@@ -660,6 +670,28 @@
     width: min(520px, calc(100vw - 24px));
     transition: bottom 0.15s ease-out;
     pointer-events: none; /* the gaps between toasts pass taps through */
+  }
+  /* A phone: a strip across the top that the page makes room for. */
+  .toasts.docked {
+    top: 0;
+    bottom: auto;
+    left: 0;
+    transform: none;
+    width: 100%;
+    gap: 0;
+    transition: none;
+  }
+  .toasts.docked.shown {
+    padding-top: env(safe-area-inset-top);
+    background: var(--text);
+  }
+  .toasts.docked .toast {
+    border-radius: 0;
+    box-shadow: none;
+    animation: none;
+  }
+  .toasts.docked .toast + .toast {
+    border-top: 1px solid rgb(255 255 255 / 0.2);
   }
   .toasts > :global(*) {
     pointer-events: auto;
@@ -768,7 +800,8 @@
     .shell.has-item .detail {
       display: block;
       position: fixed;
-      inset: 0;
+      /* Clear of the docked toasts above and the bars below. */
+      inset: var(--toastbar-h, 0px) 0 calc(var(--modeline-h) + var(--updatebar-h, 0px)) 0;
       z-index: 20;
       border: 0;
       animation: slide 0.18s ease-out;

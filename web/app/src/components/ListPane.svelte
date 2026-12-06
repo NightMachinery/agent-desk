@@ -539,7 +539,7 @@
        -webkit- one, which Chrome ignores, and rows showed through. */
     backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--line);
-    padding: max(10px, env(safe-area-inset-top)) 18px 10px;
+    padding: max(10px, calc(env(safe-area-inset-top) - var(--toastbar-h, 0px))) 18px 10px;
   }
   .top {
     display: flex;

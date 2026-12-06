@@ -1,7 +1,8 @@
-// Toasts sit at the bottom of the screen, where the page keeps controls:
+// On a wide screen, toasts sit at the bottom, where the page keeps controls:
 // Previous and Next, the docked message box, the list's selection bar.
 // Those mark themselves with use:toastFloor, and App lifts the toasts
-// above the ones they would cover (placeToasts).
+// above the ones they would cover (placeToasts). On a phone they dock at
+// the top and push the page down instead (App.svelte), so this is unused.
 
 /** @type {Set<HTMLElement>} */
 const floors = new Set();

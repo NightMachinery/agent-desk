@@ -190,7 +190,7 @@
 
 <style>
   .sync-page {
-    padding: max(16px, env(safe-area-inset-top)) 20px 40px;
+    padding: max(16px, calc(env(safe-area-inset-top) - var(--toastbar-h, 0px))) 20px 40px;
     max-width: 720px;
     display: flex;
     flex-direction: column;

@@ -255,7 +255,7 @@
     background: var(--line);
   }
   .panel {
-    padding: max(16px, env(safe-area-inset-top)) 24px 40px;
+    padding: max(16px, calc(env(safe-area-inset-top) - var(--toastbar-h, 0px))) 24px 40px;
     max-width: 820px;
   }
   .panel.compact {
