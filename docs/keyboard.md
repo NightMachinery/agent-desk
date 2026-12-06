@@ -229,7 +229,8 @@ swallows the next key, so it never runs a short key by accident.
   reason, `z` defer, `Z` defer for quota, `u` undefer, `o` reopen with a
   note, `l` start an agent on it.
 - A deliverable: `o` open its link, `g` download its file, `w` Works: send
-  with "This worked." in front, and mark it read.
+  with "This worked." in front, and mark it read, `d` Dismiss: mark it
+  read without sending anything (`d` alone does the same).
 - A question asking for the screen: `y` grant, `n` deny (`d` denies too:
   a screen request is not dismissed), `s` ask: send what the answer box
   holds as a message, leaving the request open.

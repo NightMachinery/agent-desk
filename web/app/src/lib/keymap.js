@@ -698,6 +698,7 @@ function discardDraft() {
   el.click();
 }
 C('draft-discard', 'Discard the draft in this box or the New task form (Undo brings it back)', discardDraft);
+C('deliverable-dismiss', 'Deliverable: dismiss it (mark it read without messaging the agent)', () => click('deliverable-dismiss'), tagged('deliverable-dismiss', 'an unread deliverable'));
 C('deliverable-works', 'Deliverable: send with "This worked." in front', () => click('deliverable-works'), tagged('deliverable-works', 'a deliverable whose agent can be messaged'));
 C('quota-archive', 'Out of quota: archive the first agent in Paseo', () => click('quota-archive'), tagged('quota-archive', 'an agent out of quota'));
 C('quota-resume', 'Stopped by an error: tell the agent to carry on (once its account is logged in again, for a login error)', () => click('quota-resume'), tagged('quota-resume', 'an agent stopped by an error'));

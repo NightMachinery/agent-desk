@@ -422,7 +422,17 @@
     try {
       await sent;
       if (question && !read) toast('Back in Needs you.', 'ok', 5000);
-      else if (!question) toast(read ? 'Marked read.' : 'Marked unread.', 'ok');
+      else if (!question && read)
+        toast('Marked read.', 'ok', 6000, {
+          label: 'Undo',
+          run: () => {
+            release(eventId);
+            act([display], { unread: true }, [], () => post('unread', { id: display }))
+              .then(() => onchange())
+              .catch((err) => failed(err));
+          },
+        });
+      else if (!question) toast('Marked unread.', 'ok');
       onchange();
     } catch (err) {
       if (held) release(eventId);
@@ -633,6 +643,13 @@
             <button data-cmd="deliverable-telegram" class="btn big" disabled={toTelegram} onclick={sendTelegram}
               title={files.length > 1 ? 'Send its files to your Telegram chat' : 'Send the file to your Telegram chat'}
               ><Icon name="send" /> {toTelegram ? 'Sending…' : 'Telegram'}</button
+            >
+          {/if}
+          <!-- Up here, beside Open, so a phone need not scroll to the message
+               box to be done with it: read, and nothing sent to the agent. -->
+          {#if it.unread}
+            <button data-cmd="deliverable-dismiss" class="btn big" title={tip('Dismiss: mark it read without messaging the agent', 'deliverable-dismiss')} onclick={() => mark(true)}
+              ><Icon name="read" /> Dismiss</button
             >
           {/if}
         </div>

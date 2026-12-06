@@ -312,7 +312,8 @@
  :deliverable
  {"o"       :deliverable-open
   "g"       :deliverable-download
-  "w"       :deliverable-works}
+  "w"       :deliverable-works
+  "d"       :deliverable-dismiss}
 
  ; A question asking for the screen.
  :screen

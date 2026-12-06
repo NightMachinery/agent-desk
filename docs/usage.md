@@ -301,8 +301,14 @@ Emacs follows by its link type (an app link needs an `org-link` type for its
 scheme that hands the URL to the system opener). Beside its message box's Send, **Works** sends
 the message with "This worked." in front (with the box empty, just that),
 and marks the deliverable read: the desk writes the read with the message,
-so a message it refuses leaves the deliverable unread.
-On the keyboard: `, o` opens the link, `, g` downloads the file, `, w` is
+so a message it refuses leaves the deliverable unread. **Dismiss**, beside
+Open at the top of the page, is for a deliverable you are done with but
+have nothing to tell the agent about: it marks it read and sends nothing,
+with Undo in its toast. It does not defer the deliverable as well: read, it
+already leaves the Deliverables section's default view and auto-navigation,
+and Defer (its own button) is for what you mean to come back to.
+On the keyboard: `, o` opens the link, `, g` downloads the file, `, d` is
+Dismiss (so is `d`), `, w` is
 Works (`,` or `SPC m` starts the keys only the open item has). Their notify class is `deliverable` (desktop: the
 machine it came from; phone when away), set in Settings like any other. A done report from a run's root coordinator marks
 the run finished. `agent-done` does this for you where it is installed.

@@ -318,7 +318,8 @@ import{t as e}from"./rolldown-runtime-4tVxZq34.js";import{H as t,I as n,K as r,L
  :deliverable
  {"o"       :deliverable-open
   "g"       :deliverable-download
-  "w"       :deliverable-works}
+  "w"       :deliverable-works
+  "d"       :deliverable-dismiss}
 
  ; A question asking for the screen.
  :screen
