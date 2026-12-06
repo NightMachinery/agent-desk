@@ -43,18 +43,20 @@
   // there (Previous / Next, the docked message box, the list's selection
   // bar: toastfloor.js) instead of covering them. Placed again every 120 ms
   // while one is up, since the page under it changes (an answer moves on to
-  // the next item). On a phone they dock at the top instead, as a strip
-  // that pushes the page down (--toastbar-h), so they cover nothing.
+  // the next item). On a phone, if Settings say so (ui.toastsAt), they dock
+  // at the top instead, as a strip that pushes the page down
+  // (--toastbar-h), so they cover nothing.
   let toastsEl = $state(/** @type {HTMLElement | undefined} */ (undefined));
   let toastLift = $state('');
   let toastsH = $state(0);
+  const docked = $derived(!screen.wide && ui.toastsAt === 'top');
   $effect(() => {
     const root = document.documentElement.style;
-    if (!screen.wide && toasts.length && toastsH) root.setProperty('--toastbar-h', `${toastsH}px`);
+    if (docked && toasts.length && toastsH) root.setProperty('--toastbar-h', `${toastsH}px`);
     else root.removeProperty('--toastbar-h');
   });
   function placeToasts() {
-    if (!toastsEl || !screen.wide) return void (toastLift = '');
+    if (!toastsEl || docked) return void (toastLift = '');
     const css = getComputedStyle(document.documentElement);
     const below = (parseFloat(css.getPropertyValue('--modeline-h')) || 0) + (parseFloat(css.getPropertyValue('--updatebar-h')) || 0);
     const base = window.innerHeight - below;
@@ -489,7 +491,7 @@
 
 <SetEditor sets={globalView?.sets ?? []} paths={globalView?.paths ?? []} onchange={refresh} />
 
-<div class="toasts" class:docked={!screen.wide} class:shown={toasts.length > 0} aria-live="polite" bind:this={toastsEl} bind:offsetHeight={toastsH} style:bottom={toastLift || null}>
+<div class="toasts" class:docked class:shown={toasts.length > 0} aria-live="polite" bind:this={toastsEl} bind:offsetHeight={toastsH} style:bottom={toastLift || null}>
   {#each toasts as t (t.id)}
     <!-- A repeat of a keyed toast pulses it (bump) instead of stacking a copy.
          A tap on the toast, outside its button, closes it. -->

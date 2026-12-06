@@ -16,7 +16,7 @@ import { tipText } from './tooltip.js';
 import { toast, bump, undo, canUndo } from './toast.svelte.js';
 import { get, post } from './api.js';
 import { exportHref, download } from './exports.js';
-import { ui, setNav, toggleSection, toggleLater, showDeliverables, deliverableModeLabel, showTasks, taskModeLabel, showFinished, finishedModeLabel } from './ui.svelte.js';
+import { ui, saveUI, setNav, toggleSection, toggleLater, showDeliverables, deliverableModeLabel, showTasks, taskModeLabel, showFinished, finishedModeLabel } from './ui.svelte.js';
 import {
   keys, ctx, command, pane, paneEl, cmdEl, say, dialog, moveFocus, focusables, startHints, openPalette, setKeymap,
   commands, commandItems, keysOf, keyFor, applies, describeKey, describeCommand, setVisual, syncMode, selectedField, selectField,
@@ -565,6 +565,11 @@ C('tasks-all', 'Tasks: every project', tasksAll);
 C('task-add', 'File a new task, bug or idea', taskAdd);
 C('sync', 'Sync: how this desk syncs with your other machines (mode, peers, last exchange)', syncPage);
 C('spend', "Spend: OpenCode's cost and tokens per day and model, and OpenRouter's credit left", spendPage);
+C('toasts-at', 'Settings: toasts on a phone at the bottom or docked at the top', () => {
+  ui.toastsAt = ui.toastsAt === 'top' ? 'bottom' : 'top';
+  saveUI();
+  say(ui.toastsAt === 'top' ? 'Toasts on a phone: docked at the top' : 'Toasts on a phone: at the bottom');
+}, tagged('toasts-at', 'Settings'));
 C('secrets', 'Secrets: what agents were given, who may use them, until when; revoke one', () => go({ item: '', secrets: true }));
 C('secret-revoke', 'Secrets page: revoke the secret in focus (asks to confirm)', () => {
   const b = /** @type {HTMLElement | null} */ (document.activeElement?.closest?.('[data-secret]')?.querySelector('[data-cmd="secret-revoke"]') ?? null);

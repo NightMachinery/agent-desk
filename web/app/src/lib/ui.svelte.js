@@ -74,6 +74,10 @@ export const ui = $state({
   // in a conversation. A phone goes back to the list instead.
   nextAfterQuestion: saved.nextAfterQuestion ?? true,
   nextAfterMessage: saved.nextAfterMessage ?? true,
+  // Where toasts show on a phone (up to 900 px wide): bottom floats them
+  // above the controls there; top docks them as a strip that pushes the
+  // page down. A wide screen always floats them at the bottom.
+  toastsAt: saved.toastsAt === 'top' ? 'top' : 'bottom',
   // Sections folded away, by name: needs, pinned, responses, new, runs.
   collapsed: saved.collapsed ?? {},
   // Which deliverables the list shows: unread (the newest of each key,
@@ -95,6 +99,7 @@ export function saveUI() {
         lingerSeconds: ui.lingerSeconds,
         nextAfterQuestion: ui.nextAfterQuestion,
         nextAfterMessage: ui.nextAfterMessage,
+        toastsAt: ui.toastsAt,
         collapsed: ui.collapsed,
         deliverablesShow: ui.deliverablesShow,
         tasksShow: ui.tasksShow,

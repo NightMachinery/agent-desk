@@ -279,6 +279,17 @@
       <label class="check"><input type="checkbox" checked={ui.nextAfterMessage} onchange={(e) => ((ui.nextAfterMessage = e.currentTarget.checked), saveUI())} /> after sending a message in a conversation</label>
       <div class="origin"><span class="faint">On a wide screen, to the next open item in the auto-navigation order; on a phone, back to the list. Off: stay on the item.</span></div>
     </div>
+    <div class="key">
+      <div class="key-head">
+        <span class="key-name">Toasts on a phone</span>
+        <span class="mono faint">this device</span>
+      </div>
+      <select class="input" data-cmd="toasts-at" value={ui.toastsAt} onchange={(e) => ((ui.toastsAt = e.currentTarget.value), saveUI())}>
+        <option value="bottom">At the bottom, above the controls</option>
+        <option value="top">Docked at the top, pushing the page down</option>
+      </select>
+      <div class="origin"><span class="faint">Up to 900 px wide. At the top they never cover anything, but the page shifts while one shows. A wider screen always shows them at the bottom.</span></div>
+    </div>
     <div class="key" id="org-files">
       <div class="key-head">
         <span class="key-name">Org files</span>
