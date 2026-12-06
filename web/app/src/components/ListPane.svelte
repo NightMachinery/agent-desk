@@ -6,6 +6,7 @@
   import { route, href, go, showMode, sortMode, showOver } from '../lib/route.svelte.js';
   import { agentName, copy, short } from '../lib/format.js';
   import { toast } from '../lib/toast.svelte.js';
+  import { toastFloor } from '../lib/toastfloor.js';
   import { post } from '../lib/api.js';
   import ItemRow from './ItemRow.svelte';
   import TreeNode from './TreeNode.svelte';
@@ -150,13 +151,14 @@
   // Open: what is still waiting (Needs you, and unread items elsewhere).
   const openAll = $derived(new Set([...needIds, ...freshUnread, ...responseUnread, ...deliverableUnread, ...pinned.filter((it) => it.unread).map((it) => it.display_id)]));
   // What auto-navigation ranks each item by (moveon.js): its kind, from its
-  // section (a question by its level), its time and the desk's view count.
+  // section (a question by its level), its time, the desk's view count and
+  // its node (nearness).
   const infoAll = $derived.by(() => {
     const m = new Map();
     const add = (groups, kindOf) => {
       for (const g of groups)
         for (const it of g.items)
-          if (!m.has(it.display_id)) m.set(it.display_id, { kind: kindOf(it), ts: Date.parse(it.event.ts), views: it.views ?? 0 });
+          if (!m.has(it.display_id)) m.set(it.display_id, { kind: kindOf(it), ts: Date.parse(it.event.ts), views: it.views ?? 0, path: it.event.path });
     };
     add(needs, (it) => (it.event.level === 'blocked' ? 'blocked' : 'default'));
     add(deliverables, () => 'deliverable');
@@ -446,7 +448,7 @@
 </div>
 
 {#if selecting()}
-  <div class="bulk" role="toolbar" aria-label="Selected items">
+  <div class="bulk" role="toolbar" aria-label="Selected items" use:toastFloor>
     <button data-cmd="select-clear" class="btn small ghost x" aria-label="Clear the selection" title="Clear (Esc)" onclick={clear}>✕</button>
     <span class="n">{#if !picked}Tap items to select them{:else}<strong>{picked}</strong> selected{/if}{pickedQuestions ? ` · ${pickedQuestions} ${pickedQuestions === 1 ? 'question' : 'questions'} to dismiss` : ''}</span>
     {#if !allOn(allIds)}<button data-cmd="select-all" class="btn small ghost" onclick={() => toggleAll(allIds)}>All {allIds.length}</button>{/if}

@@ -190,7 +190,8 @@ entry reuses the letter of its short key (`p` pins, so `SPC b p` pins).
   Verbatim log here or everywhere, `t` / `T` Tasks here or everywhere, `r`
   recordings, `o` the order of the list's sections (in Settings, with the
   first handle focused; `↑` / `↓` on a handle move its section), `n` the
-  auto-navigation order (the same, for its kinds), `a` reminders to agents
+  auto-navigation criteria (the same, for its criteria; the kind cards are
+  further down), `a` reminders to agents
   and the prompt templates (in Settings), `f` edit focus sets, `m` the Sync
   page (how this desk syncs with your other machines; clicking this
   machine's name at the top of the sidebar opens it too), `u` the Spend
@@ -246,9 +247,11 @@ swallows the next key, so it never runs a short key by accident.
   card, they act on that agent, else on the first. Out of quota only: `t`
   start a care-taker for the selected agents, or for that one, and `T` end
   the agent's care ([care-takers](usage.md#care-takers)).
-- Settings: `o` / `O` the section order or back to the default, `a` / `A`
-  the auto-navigation kinds or back to the default, `c` fewer views first
-  on or off, `d` oldest or newest first within a kind, `r` render
+- Settings: `o` / `O` the section order or back to the default, `n` / `N`
+  the auto-navigation criteria (fewer views, kind, nearness, age) or back to
+  the default, `a` / `A` its kinds or back to the default, `c` fewer views
+  on or off, `k` kind on or off, `h` nearness on or off, `d` oldest or
+  newest first, `r` render
   the org files now, `e` export the desk as one .org file, `E` as a zip, `p`
   push to this device on or off, `t` a test push, `l` copy the push logs,
   `b` copy Brave's push setting.

@@ -77,10 +77,88 @@ test('an item with no kind or time ranks after those with them, then by list ord
 test('normNav fills in and orders what is saved', () => {
   assert.deepEqual(normNav(null), defaultNav);
   assert.deepEqual(normNav({ views: false, kinds: ['notice', 'bogus', 'notice'], age: 'new' }), {
+    order: ['views', 'kind', 'near', 'age'],
     views: false,
+    kind: true,
+    near: true,
     kinds: ['notice', 'blocked', 'default', 'deliverable', 'response'],
     age: 'new',
   });
   assert.ok(isDefaultNav({}));
   assert.ok(!isDefaultNav({ age: 'old' }));
+});
+
+// Nearness (w-0e834): the item nearest the one just left, by node path.
+/** info from { id: [kind, ts, path] }, no views */
+const at = (m) => (id) => (m[id] ? { kind: m[id][0], ts: m[id][1], path: m[id][2], views: 0 } : undefined);
+
+test('by default kind beats nearness: a blocked question elsewhere first', () => {
+  const info = at({ here: ['notice', 1, 'p1/r1/a'], 't-same': ['notice', 1, 'p1/r1/a'], 'q-far': ['blocked', 1, 'p2/r9/z'] });
+  const order = ['here', 't-same', 'q-far'];
+  assert.equal(navTarget(order, 'here', none, all(order), info), 'q-far');
+});
+
+test('with nearness first, a notice on the same node beats a blocked question in another project', () => {
+  const info = at({ here: ['notice', 1, 'p1/r1/a'], 't-same': ['notice', 1, 'p1/r1/a'], 'q-far': ['blocked', 1, 'p2/r9/z'] });
+  const order = ['here', 'q-far', 't-same'];
+  assert.equal(navTarget(order, 'here', none, all(order), info, { ...defaultNav, order: ['near', 'views', 'kind', 'age'] }), 't-same');
+});
+
+test('within a kind the nearest: same node, then run, then project, then the rest', () => {
+  const info = at({
+    here: ['notice', 0, 'p1/r1/a'],
+    't-node': ['notice', 1, 'p1/r1/a'],
+    't-run': ['notice', 2, 'p1/r1/b'],
+    't-proj': ['notice', 3, 'p1/r2/c'],
+    't-far': ['notice', 9, 'p2/r1/a'],
+  });
+  const order = ['t-far', 't-proj', 't-run', 't-node'];
+  const open = all(order);
+  const walk = [];
+  let here = 'here';
+  while ((here = navTarget(order, here, none, open, info, defaultNav, here === 'here' ? 'p1/r1/a' : undefined))) {
+    walk.push(here);
+    open.delete(here);
+  }
+  assert.deepEqual(walk, ['t-node', 't-run', 't-proj', 't-far']);
+});
+
+test('the walk stays in the project it moved to', () => {
+  // p1 is done; p2's newest is the newest left, so the walk moves there and
+  // finishes p2 before p3, though p3 has the newer of the rest.
+  const info = at({ here: ['notice', 0, 'p1/r/a'], 'a-new': ['notice', 9, 'p2/r/a'], 'a-old': ['notice', 1, 'p2/r/b'], 'b-mid': ['notice', 5, 'p3/r/a'] });
+  const order = ['a-new', 'b-mid', 'a-old'];
+  const open = all(order);
+  const walk = [];
+  let here = 'here';
+  while ((here = navTarget(order, here, none, open, info))) {
+    walk.push(here);
+    open.delete(here);
+  }
+  assert.deepEqual(walk, ['a-new', 'a-old', 'b-mid']);
+});
+
+test('from the list (no item left) nearness has no effect; turned off, neither', () => {
+  const info = at({ 't-old': ['notice', 1, 'p1/r/a'], 't-new': ['notice', 2, 'p2/r/a'] });
+  const order = ['t-old', 't-new'];
+  assert.equal(navTarget(order, '', none, all(order), info, defaultNav, 'p1/r/a'), 't-new');
+  assert.equal(navTarget(order, 'x', none, all(order), info, { ...defaultNav, near: false }, 'p1/r/a'), 't-new');
+  assert.equal(navTarget(order, 'x', none, all(order), info, defaultNav, 'p1/r/a'), 't-old');
+});
+
+test('kind turned off: nearness decides between kinds', () => {
+  const info = at({ 't-same': ['notice', 1, 'p1/r1/a'], 'q-far': ['blocked', 1, 'p2/r9/z'] });
+  const order = ['q-far', 't-same'];
+  assert.equal(navTarget(order, 'x', none, all(order), info, { ...defaultNav, kind: false }, 'p1/r1/a'), 't-same');
+});
+
+test('a setting saved before nearness gets the default criteria', () => {
+  const old = { views: false, kinds: ['deliverable', 'blocked', 'default', 'response', 'notice'], age: 'old' };
+  const p = normNav(old);
+  assert.deepEqual(p.order, ['views', 'kind', 'near', 'age']);
+  assert.equal(p.near, true);
+  assert.equal(p.kind, true);
+  assert.equal(p.views, false);
+  assert.ok(isDefaultNav({ views: true, kinds: ['blocked', 'default', 'deliverable', 'response', 'notice'], age: 'new' }));
+  assert.deepEqual(normNav({ order: ['near', 'bogus', 'near'] }).order, ['near', 'views', 'kind', 'age']);
 });

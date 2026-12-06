@@ -83,6 +83,8 @@ func TestDashboardNav(t *testing.T) {
 		`{"key":"nav","data":{"views":true,"kinds":["blocked","default","deliverable","response","bogus"],"age":"old"}}`,
 		`{"key":"nav","data":{"views":true,"kinds":["blocked","default","deliverable","response","notice"],"age":"soon"}}`,
 		`{"key":"nav","data":"old"}`,
+		`{"key":"nav","data":{"order":["views","kind","age"],"views":true,"kinds":["blocked","default","deliverable","response","notice"],"age":"old"}}`,
+		`{"key":"nav","data":{"order":["views","kind","near","near"],"views":true,"kinds":["blocked","default","deliverable","response","notice"],"age":"old"}}`,
 	} {
 		if code, _, _ := do(t, hd, "POST", "/api/dashboard-prefs", bad, dashboard); code != 400 {
 			t.Fatalf("%s: %d, want 400", bad, code)
@@ -94,5 +96,10 @@ func TestDashboardNav(t *testing.T) {
 	}
 	if _, body, _ := do(t, hd, "GET", "/api/dashboard-prefs", "", nil); !strings.Contains(body, `"nav":`+good) {
 		t.Fatalf("read back: %s", body)
+	}
+	// With nearness: the criteria in any order, each once.
+	near := `{"order":["near","kind","views","age"],"views":true,"kind":true,"near":true,"kinds":["blocked","default","deliverable","response","notice"],"age":"new"}`
+	if code, body, _ := do(t, hd, "POST", "/api/dashboard-prefs", `{"key":"nav","data":`+near+`}`, dashboard); code != 200 {
+		t.Fatalf("set with order: %d %s", code, body)
 	}
 }

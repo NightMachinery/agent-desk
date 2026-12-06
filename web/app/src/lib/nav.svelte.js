@@ -30,6 +30,21 @@ export function snapshot(ids, current, pinned = new Set(), open = new Set(), inf
   nav.pinned = pinned;
   nav.open = open;
   nav.info = info;
+  for (const [id, x] of info) if (x.path) notePath(id, x.path);
+}
+
+// Node paths of the items seen here, kept after they leave the list:
+// nearness counts from the item just left, which reading may have dropped.
+const paths = new Map();
+const PATHS = 2000;
+
+/** Remembers id's node path (the list, and the item page for an item it
+ * opened directly). */
+export function notePath(id, path) {
+  if (!id || !path || paths.get(id) === path) return;
+  paths.delete(id);
+  paths.set(id, path);
+  if (paths.size > PATHS) paths.delete(paths.keys().next().value);
 }
 
 // Opens counted on this page, by display id. The desk's count reaches the
@@ -55,7 +70,7 @@ export function countOpen(eventId, displayId) {
 
 /** Where auto-navigation goes from here (moveon.js), or ''. */
 export function navNext(here) {
-  return navTarget(nav.order, here, nav.pinned, nav.open, navInfo, ui.nav);
+  return navTarget(nav.order, here, nav.pinned, nav.open, navInfo, ui.nav, paths.get(here) ?? '');
 }
 
 /** The item dir (+1 or -1) steps away from current, or ''. */

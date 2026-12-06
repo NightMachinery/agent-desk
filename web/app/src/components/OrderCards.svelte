@@ -1,14 +1,16 @@
 <script>
   // Cards in an order the user sets by dragging a card by its handle (mouse
   // or touch), with the arrow buttons, or with the arrow keys on a focused
-  // handle: the list's sections (SectionOrder), auto-navigation's kinds
-  // (NavSettings). onsave gets the new order, or null for the default one.
+  // handle: the list's sections (SectionOrder), auto-navigation's criteria
+  // and kinds (NavSettings). onsave gets the new order, or null for the
+  // default one. extra, when given, draws more in a card (a criterion's
+  // on/off switch); off(name) dims a card that is turned off.
   import { flip } from 'svelte/animate';
   import { tick } from 'svelte';
   import { off } from '../lib/why.js';
 
-  /** @type {{ value: string[], defaults: string[], names: Record<string, string>, about: Record<string, string>, tone: Record<string, string>, onsave: (order: string[] | null) => unknown, cmd: string, resetCmd: string, foot: string }} */
-  let { value, defaults, names, about, tone, onsave, cmd, resetCmd, foot } = $props();
+  /** @type {{ value: string[], defaults: string[], names: Record<string, string>, about: Record<string, string>, tone: Record<string, string>, onsave: (order: string[] | null) => unknown, cmd: string, resetCmd: string, foot: string, extra?: import('svelte').Snippet<[string]>, off?: (name: string) => boolean }} */
+  let { value, defaults, names, about, tone, onsave, cmd, resetCmd, foot, extra, off: turnedOff = () => false } = $props();
 
   let order = $state([]);
   // The card being dragged: its name, where the pointer holds it (px from
@@ -84,6 +86,7 @@
         bind:this={els[s]}
         class="card"
         class:lifted={drag?.name === s}
+        class:off={turnedOff(s)}
         style:--tone={tone[s]}
         style:transform={drag?.name === s ? `translateY(${drag.y}px) scale(1.02)` : null}
         animate:flip={{ duration: drag?.name === s ? 0 : 180 }}
@@ -108,6 +111,7 @@
           <span class="name">{names[s]}</span>
           <span class="about">{about[s]}</span>
         </span>
+        {#if extra}{@render extra(s)}{/if}
         <span class="moves">
           <button data-keys="none" class="nudge" aria-label={`Move ${names[s]} up`} {...off(undefined, [i === 0, 'Already first'])} onclick={() => nudge(s, -1)}>
             <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 7.5 3-3 3 3" /></svg>
@@ -160,6 +164,10 @@
   }
   .card:hover:not(:disabled) {
     box-shadow: 0 1px 2px #0000000d, 0 2px 8px #0000000a;
+  }
+  .card.off .what,
+  .card.off .pos {
+    opacity: 0.5;
   }
   .card.lifted {
     z-index: 2;

@@ -16,13 +16,33 @@ var dashboardSections = []string{"needs", "stopped", "quota", "deliverables", "p
 // deliverables, responses to the user, and notices (the New section).
 var navKinds = []string{"blocked", "default", "deliverable", "response", "notice"}
 
+// navCriteria are what auto-navigation ranks by, in the order the user
+// sets: fewer views, kind, nearness to the item just left, age.
+var navCriteria = []string{"views", "kind", "near", "age"}
+
 // navPrefs is the "nav" setting: auto-navigation's order (web/app's
-// lib/moveon.js). Views puts the items opened least first; Kinds ranks
-// them after that; Age breaks the remaining ties, "old" or "new" first.
+// lib/moveon.js). Order ranks the criteria (absent: the default order, as
+// a setting saved before nearness has none); Views, Kind and Near turn
+// theirs on or off; Kinds orders the kinds; Age is "old" or "new" first.
 type navPrefs struct {
+	Order []string `json:"order"`
 	Views bool     `json:"views"`
+	Kind  *bool    `json:"kind"`
+	Near  *bool    `json:"near"`
 	Kinds []string `json:"kinds"`
 	Age   string   `json:"age"`
+}
+
+// eachOnce reports whether names names each of all exactly once.
+func eachOnce(names, all []string) bool {
+	seen := map[string]bool{}
+	for _, k := range names {
+		if !slices.Contains(all, k) || seen[k] {
+			return false
+		}
+		seen[k] = true
+	}
+	return len(seen) == len(all)
 }
 
 func checkNavPrefs(data json.RawMessage) error {
@@ -33,15 +53,11 @@ func checkNavPrefs(data json.RawMessage) error {
 	if p.Age != "old" && p.Age != "new" {
 		return usagef("nav's age is old or new, not %q", p.Age)
 	}
-	seen := map[string]bool{}
-	for _, k := range p.Kinds {
-		if !slices.Contains(navKinds, k) || seen[k] {
-			return usagef("nav's kinds name each of %s once; %q is not one or is repeated", strings.Join(navKinds, ", "), k)
-		}
-		seen[k] = true
-	}
-	if len(seen) != len(navKinds) {
+	if !eachOnce(p.Kinds, navKinds) {
 		return usagef("nav's kinds name each of %s once", strings.Join(navKinds, ", "))
+	}
+	if p.Order != nil && !eachOnce(p.Order, navCriteria) {
+		return usagef("nav's order names each of %s once", strings.Join(navCriteria, ", "))
 	}
 	return nil
 }

@@ -523,6 +523,8 @@ function orderCard(cmd) {
   focus();
 }
 C('section-order', "Order the list's sections (Settings; every device)", () => orderCard('section-order'));
+C('nav-criteria', 'Auto-navigation: order the criteria n and moving on go by (fewer views, kind, nearness, age; Settings; every device)', () => orderCard('nav-criteria'));
+C('nav-criteria-reset', 'Auto-navigation: put the criteria back in the default order', () => setNav({ order: null }));
 C('nav-order', 'Auto-navigation: order the kinds n and moving on go to first (Settings; every device)', () => orderCard('nav-order'));
 C('reminders', 'Reminders to agents and the prompt templates the desk sends (Settings)', () => orderCard('reminders'));
 C('nav-order-reset', 'Auto-navigation: put the kinds back in the default order', () => setNav({ kinds: null }));
@@ -530,9 +532,17 @@ C('nav-views', 'Auto-navigation: toggle fewer views first', () => {
   setNav({ views: !ui.nav.views });
   say(ui.nav.views ? 'Auto-navigation: fewer views first' : 'Auto-navigation: views ignored');
 });
-C('nav-age', 'Auto-navigation: toggle oldest or newest first within a kind', () => {
+C('nav-kind', 'Auto-navigation: toggle the kind order', () => {
+  setNav({ kind: !ui.nav.kind });
+  say(ui.nav.kind ? 'Auto-navigation: by kind' : 'Auto-navigation: kinds ignored');
+});
+C('nav-near', 'Auto-navigation: toggle nearness to the item just left', () => {
+  setNav({ near: !ui.nav.near });
+  say(ui.nav.near ? 'Auto-navigation: nearest first' : 'Auto-navigation: nearness ignored');
+});
+C('nav-age', 'Auto-navigation: toggle oldest or newest first', () => {
   setNav({ age: ui.nav.age === 'old' ? 'new' : 'old' });
-  say(`Auto-navigation: ${ui.nav.age === 'old' ? 'oldest' : 'newest'} first within a kind`);
+  say(`Auto-navigation: ${ui.nav.age === 'old' ? 'oldest' : 'newest'} first`);
 });
 C('org-render', 'Render the org files now (inbox, boards, ledger)', async () => {
   try {

@@ -659,19 +659,36 @@ on the desk, so every device shows it.
 **Auto-navigation** is where Next open item (`n`) goes, and where a wide
 screen moves on to once you answer, approve, deny or dismiss a question or
 send a message. It goes only to open items (an open question, an unread
-item), never to pinned or deferred ones, in this order, which Settings, "Auto-navigation"
-(`SPC o n`), changes for every device:
+item), never to pinned or deferred ones. Four criteria rank them: the
+first decides, and each next one breaks the ties left. Settings,
+"Auto-navigation" (`SPC o n`), orders them by dragging their cards (or the
+arrows, or `↑` / `↓` on a focused handle), turns any but Age off with the
+switch on its card, and the change holds for every device. The default
+order:
 
-1. **Fewer views first:** the items the dashboard has opened least, on any
+1. **Fewer views:** the items the dashboard has opened least, on any
    device. Every open counts, including the page's own moves. Everything
    but a question is read on opening and drops out, so this puts the
    questions you have already looked at after everything you have not, and
-   `n` never goes back and forth between two open questions. It can be
-   turned off.
+   `n` never goes back and forth between two open questions.
 2. **Kind:** blocked questions (the agent waits for you), questions with a
    default (the agent goes on with it if you do not answer), deliverables,
-   responses to you, notices. Drag the cards to reorder them.
-3. **Age:** newest first (the default), or oldest first.
+   responses to you, notices. Drag the kind cards below to reorder them.
+3. **Nearness:** the item nearest the one you just left in the run tree,
+   to save switching context: the same node first, then the same run, then
+   the same project, then the rest (deeper trees likewise: the longest
+   shared node path wins). With nothing left in the project, the other
+   criteria pick the next item, and nearness then counts from that one, so
+   you stay in its project until it is done. From the list, with no item
+   just left, it has no effect.
+4. **Age:** newest first (the default), or oldest first. The list's order
+   breaks any tie still left.
+
+So by default a blocked question anywhere comes first; among items of one
+kind, the nearest; at the same nearness, the newest. Drag Nearness to the
+top to finish what is near before anything else, blocked questions
+included. A setting saved before Nearness existed gets the default order
+of the criteria and keeps its own kinds, age and Fewer views switch.
 
 The list keeps its own sort, so `n` (and the item page's Next) may jump
 around it; `J` / `K` still walk the list in order. Click a section's

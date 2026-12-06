@@ -20,7 +20,7 @@
   import Icon from './Icon.svelte';
   import Thread from './Thread.svelte';
   import { FOCUS_EVENT, focusItem } from '../lib/focus.js';
-  import { autoRead, countOpen, nav, navNext, position } from '../lib/nav.svelte.js';
+  import { autoRead, countOpen, nav, navNext, notePath, position } from '../lib/nav.svelte.js';
   import { deliversSomething, opensDelivery } from '../lib/opens.js';
   import { ALL_CLEAR, ALL_CLEAR_KEY } from '../lib/moveon.js';
   import { arrival, arrivedAuto, cancelArrival, settleArrival } from '../lib/arrival.js';
@@ -170,7 +170,7 @@
     if (!id) counted = ''; // closed: opening it again is a new open
     if (!id || id === counted) return;
     counted = id;
-    untrack(() => countOpen(id, display));
+    untrack(() => (countOpen(id, display), notePath(display, e.path)));
   });
 
   // Next and Previous are n and N (keymap.js, steps.js): Next goes to the

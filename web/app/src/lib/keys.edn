@@ -149,7 +149,7 @@
   "SPC o u" :spend
   "SPC o r" :recordings
   "SPC o o" :section-order
-  "SPC o n" :nav-order
+  "SPC o n" :nav-criteria
   "SPC o a" :reminders
   "SPC o f" :edit-sets
 
@@ -342,9 +342,13 @@
  :settings
  {"o"       :section-order
   "O"       :section-order-reset
+  "n"       :nav-criteria
+  "N"       :nav-criteria-reset
   "a"       :nav-order
   "A"       :nav-order-reset
   "c"       :nav-views
+  "k"       :nav-kind
+  "h"       :nav-near
   "d"       :nav-age
   "r"       :org-render
   "e"       :org-export
