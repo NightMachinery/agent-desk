@@ -554,7 +554,7 @@ func (a *App) taskLaunch(args []string) error {
 		out, err := a.runExt(ctx, in, "sh", "-c", c.Tasks.LaunchCommand)
 		cancel()
 		if err != nil {
-			failed = append(failed, fmt.Sprintf("%s: %v: %s", t.ID, err, clipLine(out, 200)))
+			failed = append(failed, fmt.Sprintf("%s: launch_command failed (%v):\n%s", t.ID, err, outputTail(out, 6, 800)))
 			continue
 		}
 		e := a.event("taskstate", t.Event.Path, from, "launch", map[string]any{"state": desk.TaskStarted, "agent": lastLine(out)})
@@ -571,6 +571,29 @@ func (a *App) taskLaunch(args []string) error {
 		return fmt.Errorf("launch failed:\n%s", strings.Join(failed, "\n"))
 	}
 	return nil
+}
+
+// outputTail is the end of a command's output, where its reason for
+// failing is: the last n non-empty lines, at most max characters. The first
+// line is often progress ("Created workspace ..."), not the error.
+func outputTail(s string, n, max int) string {
+	var lines []string
+	for _, l := range strings.Split(strings.TrimSpace(s), "\n") {
+		if l = strings.TrimRight(l, " \r\t"); strings.TrimSpace(l) != "" {
+			lines = append(lines, l)
+		}
+	}
+	if len(lines) == 0 {
+		return "(no output)"
+	}
+	if len(lines) > n {
+		lines = append([]string{"…"}, lines[len(lines)-n:]...)
+	}
+	out := strings.Join(lines, "\n")
+	if r := []rune(out); len(r) > max {
+		out = "…" + string(r[len(r)-max:])
+	}
+	return out
 }
 
 func lastLine(s string) string {

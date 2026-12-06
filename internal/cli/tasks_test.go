@@ -445,3 +445,16 @@ func TestUntitledTask(t *testing.T) {
 		t.Fatalf("target after the rename: %d %s", code, body)
 	}
 }
+
+func TestOutputTailShowsTheReason(t *testing.T) {
+	out := "Created workspace wks_1 - x\n\nworking...\nError: provider codex is not logged in\nhint: run codex login\n"
+	if got := outputTail(out, 2, 800); got != "…\nError: provider codex is not logged in\nhint: run codex login" {
+		t.Fatalf("%q", got)
+	}
+	if got := outputTail("", 3, 800); got != "(no output)" {
+		t.Fatalf("%q", got)
+	}
+	if got := outputTail(strings.Repeat("x", 50), 3, 10); got != "…xxxxxxxxxx" {
+		t.Fatalf("%q", got)
+	}
+}
