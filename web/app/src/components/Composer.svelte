@@ -201,7 +201,10 @@
   const remoteName = $derived(target?.remote_label || 'Phone');
 
   async function submit(value = text, behavior = '', allowMissing = false, via = send) {
-    if (busy || uploading || wait) return;
+    // Never silent: a press that sends nothing says why.
+    if (busy) return void toast('Still sending the last one…', 'info', 2500, null, 'composer-why');
+    if (uploading) return void toast(UPLOADING, 'info', 3000, null, 'composer-why');
+    if (wait) return void toast(wait, 'info', 3000, null, 'composer-why');
     const { used, ask: removed } = voice.sort(value);
     if (!allowMissing && removed.length) {
       missing = { value, behavior, removed, via };
@@ -209,7 +212,7 @@
       return;
     }
     if (compose) value = compose(value);
-    if (!value.trim() && !readyFiles.length) return;
+    if (!value.trim() && !readyFiles.length) return void toast('Nothing to send yet: write a message, pick an option or attach a file', 'info', 3000, null, 'composer-why');
     const key = draftOf;
     busy = true;
     try {
@@ -240,6 +243,12 @@
     missing = null;
     missingOpen = false;
     if (await voice.restore(choices.removed)) await submit(text, choices.behavior, true, choices.via);
+  }
+
+  function keepFocus(e) {
+    const a = document.activeElement;
+    const typing = a instanceof HTMLTextAreaElement && e.currentTarget.contains(a);
+    if (typing && e.target instanceof Element && e.target.closest('button')) e.preventDefault();
   }
 
   /** Sends what is in the box, as ⌘/Ctrl+Enter there does (for the
@@ -274,7 +283,10 @@
   });
 </script>
 
-<div class="composer" class:dragging role="group" data-scope
+<!-- A press on its buttons keeps the focus in the text box: losing it
+     shrinks a docked box and closes a phone's keyboard at once, so the
+     button would move between press and release and the click be lost. -->
+<div class="composer" class:dragging role="group" data-scope onmousedown={keepFocus}
   ondragover={(e) => { if (e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); dragging = true; } }}
   ondragleave={() => (dragging = false)} {ondrop}>
   {#if label}<label class="label" for={id}>{label}</label>{/if}
