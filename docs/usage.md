@@ -306,7 +306,9 @@ Emacs follows by its link type (an app link needs an `org-link` type for its
 scheme that hands the URL to the system opener). Beside its message box's Send, **Works** sends
 the message with "This worked." in front (with the box empty, just that),
 and marks the deliverable read: the desk writes the read with the message,
-so a message it refuses leaves the deliverable unread. **Dismiss**, beside
+so a message it refuses leaves the deliverable unread. Any other message
+on an unread deliverable (its Send) marks it read the same way: answering
+it is done with it. **Dismiss**, beside
 Open at the top of the page, is for a deliverable you are done with but
 have nothing to tell the agent about: it marks it read and sends nothing,
 with Undo in its toast. It does not defer the deliverable as well: read, it

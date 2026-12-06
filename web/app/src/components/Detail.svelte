@@ -400,6 +400,9 @@
     return queued;
   }
   async function reply(text, opts = {}) {
+    // Answering a deliverable is done with it, as Works is: it is read too.
+    const works = !!opts.read;
+    if (!opts.read && !opts.prompt && kind === 'deliverable' && it.unread) opts = { ...opts, read: it.display_id };
     const to = (!opts.prompt && replyingTo?.id) || e.id;
     const page = route.item;
     const choice = await chooseSendCache('reply', to);
@@ -413,7 +416,7 @@
     if (queued && to !== e.id) replyingTo = null;
     // Works is done with the item, as a read is: it moves on (or says so)
     // like Mark read; a message moves on as Settings say for messages.
-    if (queued && opts.read) moveOn(`Works sent on ${it.display_id}; marked read.`);
+    if (queued && opts.read) moveOn(works ? `Works sent on ${it.display_id}; marked read.` : `Message on ${it.display_id} queued; marked read.`);
     else if (queued && ui.nextAfterMessage) moveOn(`Message on ${it.display_id} queued.`, null, true);
     return queued;
   }
