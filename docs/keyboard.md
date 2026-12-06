@@ -221,7 +221,7 @@ entry reuses the letter of its short key (`p` pins, so `SPC b p` pins).
 `g` goes somewhere: `g c` / `g C` Tasks here or everywhere (on the page `/`
 searches; the list's Tasks section folds like the others), `g a` recordings,
 `g s` / `g S` settings, `g v` / `g V` the Verbatim log, `g m` the Sync page
-(`m` for machines), `g u` the Spend page (`u` for usage), `g h` the top, `g r` refresh, `g R` reload the page.
+(`m` for machines), `g u` the Spend page (`u` for usage), `g k` the Secrets page (`k` for keys), `g h` the top, `g r` refresh, `g R` reload the page.
 
 ## The localleader, `,` (or `SPC m`)
 
@@ -239,6 +239,10 @@ swallows the next key, so it never runs a short key by accident.
 - A question asking for the screen: `y` grant, `n` deny (`d` denies too:
   a screen request is not dismissed), `s` ask: send what the answer box
   holds as a message, leaving the request open.
+- A question asking for a secret: `i` its field, `s` show or hide what
+  is typed, `l` how long it lasts, `e` approve each use, `g` give it. A
+  request to use one: `y` approve, `n` deny. Revoking, on the Secrets page,
+  has no key: run `secret-revoke` by name on the secret in focus.
 - A message that failed: `r` retry the delivery, `t` retry the
   transcription, `s` send it without the recording.
 - An out-of-quota agent, or one stopped by an error, while focus is in
@@ -376,7 +380,7 @@ finds a command's name; the built-in keys are in
 - `:dialog`: while a sheet or the image viewer is open, only these keys work
   (in the viewer `h` / `l` and the arrows step through the images);
 - a context map for what is open, holding the keys typed after the
-  localleader: `:task`, `:deliverable`, `:screen`, `:message`, `:quota`,
+  localleader: `:task`, `:deliverable`, `:screen`, `:secret`, `:message`, `:quota`,
   `:settings`, `:verbatim` and `:spend`;
 - the focused pane's: `:list`, `:detail` or `:side`;
 - `:normal`;

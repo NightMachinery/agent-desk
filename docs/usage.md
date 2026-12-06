@@ -1484,6 +1484,62 @@ children, after a stack sample of each (macOS `sample`) is written to
 `hs` command has hung there before, leaving `screen take` and `release`
 processes behind for days; the samples are there to find out why.
 
+## Secrets
+
+An agent that needs a password or a token asks for it on the desk, and
+never sees it:
+
+    agent-desk ask --secret eva-sudo --blocked --title 'Password for eva (sudo)' <<'Q'
+    To run the hardening steps on eva with sudo.
+    Q
+    agent-desk secret run eva-sudo --stdin -- ssh eva sudo -S apt-get upgrade -y
+    agent-desk secret run eva-sudo --env PGPASSWORD -- psql -h db ...
+    agent-desk secret list               # the ones on the desk, and whether you may use them
+    agent-desk secret forget eva-sudo    # done with it
+
+**Giving it.** The question has a password field, never kept as a draft or
+autofilled, with how long it lasts (**7 days** preselected; 1 hour to 30
+days, or until you revoke it) and **Approve each use**. Give it sends the
+value to the login Keychain of the machine the agent runs on: one item per
+secret, service `agent-desk-secret`, account the name. Answered on another
+machine's dashboard, it goes there directly, server to server over the
+desk-sync link (HTTPS on the tailnet, with the sync token), and is never
+written on the machine you typed it on. If that machine cannot be reached,
+nothing is saved. The desk keeps only that it was given, to whom and until
+when: the value never becomes an event, so desk sync, the org files,
+notifications, Telegram and backups never carry it. The dashboard's request
+log, which an error report includes, shows it as `[hidden]`.
+
+**Using it.** `secret run` hands the value to the command, on its stdin
+(followed by a newline) or in one environment variable, and redacts it from
+the command's output, so it stays out of the agent's transcript. The
+command's exit status is `secret run`'s. Only agents run it: from your own
+shell it refuses, since the value is yours to read in Keychain Access.
+
+**Who may use it.** Only the agent that asked (its Paseo agent, else its
+session). Another agent's first use files a request in Needs you showing
+the full command, and `secret run` exits 75 until you answer; once you
+approve, that agent may use it until it ends, without you typing it again.
+With **Approve each use**, every use asks, for that exact command, and an
+approval runs it once. An agent that asks for a secret held by another is
+told to use it instead: its first use asks you.
+
+**Ending.** The **Secrets page** (`g k`, or the link under the password
+field) lists every machine's secrets: who holds them, until when, how often
+and with which command they were last used, with **Revoke**. Revoking
+deletes the value from its machine's Keychain at once, or, if that machine
+cannot be reached, stops every use there and is deleted when its desk
+syncs. At its end of life the desk server of its machine deletes it and
+marks it expired; an agent asks again with `ask --secret` if it still needs
+it.
+
+**What it does not protect against.** Every agent runs as you, so a
+determined process could read the Keychain item itself (`security
+find-generic-password`). The desk stops an agent from using another's
+secret by mistake, keeps values out of transcripts and logs, and lets you
+see and end every use; real isolation needs the agent to run as another
+user, or Approve each use.
+
 ## Agents stopped by an error
 
 Above Out of quota, the dashboard's **Stopped by an error** section lists

@@ -318,6 +318,27 @@ then take again for the banner; `screen release` gives up your place. An
 unanswered request lapses after 2 hours (or your longer `--wait --timeout`):
 take again if you still need the screen.
 
+## Secrets
+
+When you need a password or token from the user, ask for it on the desk,
+never in chat or a temp file:
+
+    agent-desk ask --secret eva-sudo --blocked --title 'Password for eva (sudo)' <<'Q'
+    To run the hardening steps on eva with sudo.
+    Q
+    agent-desk secret run eva-sudo --stdin -- ssh eva sudo -S apt-get upgrade -y
+    agent-desk secret run eva-sudo --env PGPASSWORD -- psql -h db ...
+
+- You never see the value: `secret run` hands it to the command (stdin plus
+  a newline, or one variable) and redacts it from the output. Never print it,
+  write it to a file, or read the Keychain item yourself.
+- It lives in this machine's Keychain until it expires (7 days unless the
+  user chose otherwise). After compaction, `agent-desk secret list` finds it;
+  do not ask again for one you hold unless it was wrong.
+- Exit 75 means the user must approve this use (another agent's secret, or
+  one whose every use they approve): you get their answer as a message, then
+  run the same command again. `secret forget NAME` when you are done.
+
 ## While you wait: the prompt cache
 
 Inside Paseo, when you expect to be woken within a few hours (a child

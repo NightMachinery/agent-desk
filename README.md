@@ -60,6 +60,9 @@ dashboard queues sends and retries delivery in the background. When
 agent-quotas is available, the desk shows local Paseo agents'
 [prompt cache policies](docs/usage.md#paseo-prompt-cache) and warns before
 sending to a large context whose cache has probably expired.
+An agent that needs a password asks for it on the desk; it goes into the
+Keychain of the agent's machine, and the agent uses it through a command
+without ever seeing it ([secrets](docs/usage.md#secrets)).
 Settings (`agent-desk pref`, or the dashboard) choose how messages are
 delivered and where you are notified, per project, run or agent.
 
