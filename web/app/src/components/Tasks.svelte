@@ -246,7 +246,16 @@
     el?.focus({ preventScroll: true });
     el?.scrollIntoView({ block: 'nearest' });
   }
+  // Opened before the tree arrived: the picker waits for it.
+  let pickWhenReady = $state(false);
+  $effect(() => {
+    if (pickWhenReady && nodes.length) untrack(() => ((pickWhenReady = false), pickNode()));
+  });
   function pickNode() {
+    if (adding && !runs.length) {
+      pickWhenReady = true;
+      return focusDetails();
+    }
     if (!adding || !nodes.length) return focusDetails();
     const recent = loadRecent(FILED);
     const filed = new Set(recent);
@@ -275,7 +284,7 @@
     });
   });
   $effect(() => {
-    if (!adding) return;
+    if (!adding) return void (pickWhenReady = false);
     taskForm.pick = pickNode;
     return () => {
       if (taskForm.pick === pickNode) taskForm.pick = null;
@@ -504,7 +513,7 @@
             </select>
           {:else}
             <!-- A phone's own list has no filter: this opens the picker. -->
-            <button type="button" class="input at-pick mono" data-cmd="task-at" aria-label="Node" onclick={pickNode}>{node || 'Pick a project, run or agent'}</button>
+            <button type="button" class="input at-pick" class:mono={!!node} data-cmd="task-at" aria-label="Node" onclick={pickNode}>{node || 'Pick a project, run or agent'}</button>
           {/if}
         </label>
         {#if parents.length}
@@ -734,7 +743,15 @@
   .spacer {
     flex: 1;
   }
+  /* Drawn as the select beside it (select.input in app.css). */
   .at-pick {
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--line-strong);
+    border-radius: 10px;
+    height: 36px;
+    padding: 0 11px;
+    font: inherit;
     text-align: left;
     font-size: 13px;
     max-width: 100%;
