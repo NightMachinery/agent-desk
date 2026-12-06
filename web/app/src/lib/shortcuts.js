@@ -61,7 +61,7 @@ const cheatsheet = [
     rows: [
       [[k('next-item', 'list'), k('prev-item', 'list')], 'Next or previous item'],
       [[k('next-item', 'normal'), k('prev-item', 'normal')], 'Next or previous, from any pane'],
-      [[k('next-open'), k('prev-open')], 'Next open item, or back along those steps'],
+      [[k('next-open'), k('prev-open')], 'Next open item (or forward again after N), or back along your steps'],
       [[k('first-item'), k('last-item')], 'First or last item'],
       [[k('next-section'), k('prev-section')], 'Next or previous section'],
       [[k('list-half-down'), k('list-half-up')], 'Half a page down or up'],

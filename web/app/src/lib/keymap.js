@@ -6,7 +6,7 @@ import { flushSync } from 'svelte';
 import { requestFocus } from './focus.js';
 import { ALL_CLEAR, ALL_CLEAR_KEY } from './moveon.js';
 import { arrival, isAutoArrival, stepArrival } from './arrival.js';
-import { back, ahead, push, nextStep, prevStep } from './steps.js';
+import { back, ahead, push, nextStep, prevStep, stepped } from './steps.js';
 import { itemMarkdown } from './itemmd.js';
 import { route, go, pageOpen, showMode, showOver } from './route.svelte.js';
 import { nav, navNext, step } from './nav.svelte.js';
@@ -68,9 +68,9 @@ function stepBy(n) {
 }
 const edge = (last) => openItem(last ? nav.order[nav.order.length - 1] : nav.order[0]);
 /** n and N (and the item page's Next and Previous) walk like forward and
- * back. n goes to the next open item (where moving on after an answer
- * goes), never one already read: forward along steps N retraced while they
- * are still open, else auto-navigation's next. N retraces the steps taken,
+ * back. n first retraces the steps N took back, read or not, so it returns
+ * to where you were; with none, it goes to the next open item (where
+ * moving on after an answer goes), never one already read. N retraces the steps taken,
  * read items included, because leaving an item for the next reads it; with
  * none to retrace, the item before in the list. The page's own move-on
  * after an answer is a step too, so N returns to the item answered
@@ -78,10 +78,9 @@ const edge = (last) => openItem(last ? nav.order[nav.order.length - 1] : nav.ord
  * an auto arrival (arrival.js): unread until n moves on from it or you act
  * on it. */
 const listed = (id) => nav.order.includes(id);
-const stillOpen = (id) => nav.open.has(id) && !nav.pinned.has(id) && listed(id);
 function openOpen(dir) {
   const here = route.item;
-  const id = dir > 0 ? nextStep(here, stillOpen, navNext) : prevStep(here, listed, nav.order);
+  const id = dir > 0 ? nextStep(here, listed, navNext) : prevStep(here, listed, nav.order);
   if (!id) {
     if (dir < 0) return endOf('Top of the list');
     // n looks at every open item, so nothing found means nothing else is
@@ -90,6 +89,7 @@ function openOpen(dir) {
     return clearDesk();
   }
   push(dir > 0 ? back : ahead, here);
+  stepped(id);
   stepArrival(here, id, dir > 0);
   openItem(id);
 }
@@ -494,7 +494,7 @@ C('reply-entry', 'Reply to an entry of the conversation (hints on the reply butt
 C('focus-item', 'Scroll to the open item: in a conversation, its entry to the top', () => (open() ? requestFocus() : say('Nothing open')));
 C('open-entry', 'Open a deliverable or done report of the conversation (hints on its Open buttons)', () => startHints('.open-entry-btn'), { when: () => !!document.querySelector('.open-entry-btn') });
 C('dismiss-entry', 'Dismiss a deliverable in the conversation without opening it (hints on its Dismiss buttons)', () => startHints('.dismiss-entry-btn'), { when: () => !!document.querySelector('.dismiss-entry-btn') });
-C('next-open', 'Next open item: the open question or unread item opened least, by kind, then newest (Settings: Auto-navigation); never one already read', () => openOpen(1));
+C('next-open', 'Forward to where Previous (N) left, read or not; else the next open item: the open question or unread item opened least, by kind, then newest (Settings: Auto-navigation), never one already read', () => openOpen(1));
 C('prev-open', 'Back along the items you visited, read or not (else the item before in the list)', () => openOpen(-1));
 C('search', 'Search', search);
 C('search-clear', 'Clear the search', () => go({ q: '', item: '' }, { replace: true }), { when: () => !!route.q, need: 'a search' });

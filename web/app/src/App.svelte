@@ -4,7 +4,7 @@
   import { get, watch } from './lib/api.js';
   import { preloader } from './lib/preload.js';
   import { nav, navNext } from './lib/nav.svelte.js';
-  import { back } from './lib/steps.js';
+  import { back, peekNext } from './lib/steps.js';
   import { sawBuild } from './lib/build.svelte.js';
   import { ui, loadSharedUI } from './lib/ui.svelte.js';
   import { hasDraft, onDraftChange, onItemDraftDropped } from './lib/drafts.js';
@@ -181,8 +181,8 @@
   }
 
   // Once an item is shown, the items Next and Previous would open are
-  // fetched ahead (lib/preload.js): Next's is auto-navigation's target,
-  // Previous's the last step back, else the item before in the list. A new
+  // fetched ahead (lib/preload.js): Next's is the step Previous left, else
+  // auto-navigation's target; Previous's the last step back, else the item before in the list. A new
   // view means the desk changed: they are fetched again.
   const preloads = preloader((id, signal, had) => get('item', { id, same: had?.hash ?? '' }, signal));
   let preloadedFor = null;
@@ -190,7 +190,7 @@
     const here = route.item;
     const v = view;
     if (!here || itemKey !== here) return;
-    const next = navNext(here);
+    const next = peekNext(here, (id) => nav.order.includes(id), navNext);
     const i = nav.order.indexOf(here);
     const prev = [...back].reverse().find((x) => x && x !== here) || (i > 0 ? nav.order[i - 1] : '');
     untrack(() => {

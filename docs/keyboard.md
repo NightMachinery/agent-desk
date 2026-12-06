@@ -99,7 +99,8 @@ On a phone, or a window under 900 pixels wide, there is one pane at a time
   back from it: you chose to see it, so `n` does not show it again. `N`
   (the Previous button too) retraces your steps, back to the item each came
   from, though leaving it has read it by now; `n` then goes forward again
-  along them, to those still open. The page
+  along them, read or not, back to where you were, and only then to the
+  next open item. Opening an item another way forgets that trail. The page
   moving on by itself after an answer or a message is such a step too, so
   `N` returns to the item you answered, as the toast's Back does (the
   button shows `N`), even after the item has left the list; the item the

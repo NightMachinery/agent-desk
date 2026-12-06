@@ -737,7 +737,11 @@ the notify command.
 Next at the bottom of an item is `n`: the next open item, never one
 already read (a pinned one neither), so a row read but still listed while
 it lingers is skipped. Previous is `N`: back along the items you visited,
-read or not, else the item before in the list. The page fetches both
+read or not, else the item before in the list. After Previous, Next first
+goes forward again along the items Previous stepped back over, read or
+not, as a browser's Forward does, so it returns you to where you were;
+only then does it look for the next open item. Opening an item any other
+way (the list, a link) forgets that trail. The page fetches both
 ahead once an item is shown, so they open at once (and are fetched again
 in the background); fetching ahead reads nothing and counts no view. Once you are done with an item, the page moves on: after you answer
 a question, approve or deny a screen request, or dismiss a question, and

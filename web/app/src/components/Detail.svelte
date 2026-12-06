@@ -25,7 +25,7 @@
   import { deliversSomething, opensDelivery } from '../lib/opens.js';
   import { ALL_CLEAR, ALL_CLEAR_KEY } from '../lib/moveon.js';
   import { arrival, arrivedAuto, cancelArrival, settleArrival } from '../lib/arrival.js';
-  import { back, movedOnFrom } from '../lib/steps.js';
+  import { back, movedOnFrom, peekNext } from '../lib/steps.js';
   import { ui } from '../lib/ui.svelte.js';
   import { keys, runCommand, syncMode } from '../lib/keys.svelte.js';
   import { askStatus, noteLabel, toldText, deferOff, DEFER_WHY, QUOTA_WHY } from '../lib/taskstatus.js';
@@ -174,10 +174,11 @@
     untrack(() => (countOpen(id, display), notePath(display, e.path)));
   });
 
-  // Next and Previous are n and N (keymap.js, steps.js): Next goes to the
-  // next open item, never one already read; Previous retraces the items
-  // visited, read or not, else the one before in the list.
-  const hasNext = $derived(!!navNext(route.item));
+  // Next and Previous are n and N (keymap.js, steps.js): Previous retraces
+  // the items visited, read or not, else the one before in the list; Next
+  // goes forward again along what Previous retraced, read or not, else to
+  // the next open item, never one already read.
+  const hasNext = $derived(!!peekNext(route.item, (id) => nav.order.includes(id), navNext));
   const hasPrev = $derived(!!route.item && (back.length > 0 || nav.order.indexOf(route.item) > 0));
   const pos = $derived(position(route.item));
 
@@ -822,7 +823,7 @@
         <button data-cmd="message" class="btn small msg-open" title={tip(`Message ${agentName(item.target.agent)}`, 'message')} onclick={() => runCommand('message')}><Icon name="message" size={14} /> Message</button>
       {/if}
       <span class="faint pos" class:with-msg={item.target && !retired && !dock}>{pos.at ? `${pos.at} of ${pos.of}` : ''}</span>
-      <button data-cmd="next" class="btn small" {...off(tip('Next open item', 'next'), [!hasNext, 'Nothing else is open'])} onclick={() => runCommand('next-open')}>Next <Icon name="next" size={14} /></button>
+      <button data-cmd="next" class="btn small" {...off(tip('Next: forward to where Previous left, else the next open item', 'next'), [!hasNext, 'Nothing else is open'])} onclick={() => runCommand('next-open')}>Next <Icon name="next" size={14} /></button>
     </nav>
   </article>
 {/if}
