@@ -29,7 +29,8 @@
   async function load() {
     const mine = ++seq;
     try {
-      const res = await get('tasks', { path });
+      // Only the finished tasks the span shows: a desk keeps hundreds.
+      const res = await get('tasks', { path, finished: Math.round(span || 0) });
       if (mine !== seq) return;
       tasks = res.tasks ?? [];
       error = '';
@@ -42,6 +43,7 @@
   $effect(() => {
     stamp;
     path;
+    span;
     load();
   });
 

@@ -974,6 +974,7 @@ func (s *server) apiView(w http.ResponseWriter, r *http.Request) {
 		v.Pinned = pinned
 		v.Runs = searchTree(v.Runs, strings.ToLower(query), nodeSessions(d))
 	}
+	v.Runs = sidebarTree(v.Runs)
 	markDrafted(&v, drafted)
 	s.markViewed(&v)
 	resp := viewResponse{
@@ -1131,6 +1132,27 @@ func searchTree(nodes []*desk.Node, query string, sessions map[string]string) []
 			c.Children = kids
 			out = append(out, &c)
 		}
+	}
+	return out
+}
+
+// sidebarTree is the run tree as the sidebar and the node pickers read it:
+// each node with its status slot only. Its tasks, other slots and agents'
+// notes were most of a busy desk's view (every task ever filed), sent again
+// on every change; the node panel (viewResponse.Node) and the Tasks page
+// carry them.
+func sidebarTree(nodes []*desk.Node) []*desk.Node {
+	out := make([]*desk.Node, len(nodes))
+	for i, n := range nodes {
+		c := *n
+		c.Tasks, c.Notes, c.Slots = nil, nil, nil
+		for _, sl := range n.Slots {
+			if sl.Name == "status" {
+				c.Slots = []desk.Slot{sl}
+			}
+		}
+		c.Children = sidebarTree(n.Children)
+		out[i] = &c
 	}
 	return out
 }

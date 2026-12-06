@@ -884,20 +884,37 @@ func (a *App) taskAddWeb(path, title, typ, brief, parent string, tags []string, 
 }
 
 // apiTasks lists the tasks under ?path= (every state; the page filters),
-// with the types there are.
+// with the types there are. ?finished=MS keeps only the done and dropped
+// tasks updated in the last MS milliseconds (0: none), for the list's Tasks
+// section, which shows no older ones: on a desk with hundreds finished they
+// were most of what it fetched on every change.
 func (s *server) apiTasks(w http.ResponseWriter, r *http.Request) {
 	d, _ := s.load(w)
 	if d == nil {
 		return
 	}
-	f := desk.Filter{Prefix: strings.Trim(r.URL.Query().Get("path"), "/")}
-	if r.URL.Query().Get("unfocused") != "1" {
+	q := r.URL.Query()
+	f := desk.Filter{Prefix: strings.Trim(q.Get("path"), "/")}
+	if q.Get("unfocused") != "1" {
 		f.Focus = d.FocusPrefixes()
 	}
-	tasks := d.Tasks(f)
-	out := make([]taskView, len(tasks))
-	for i, t := range tasks {
-		out[i] = taskView{Task: t, Media: s.a.mediaViews(d, t.Event)}
+	since := time.Time{}
+	if v := q.Get("finished"); v != "" {
+		ms, err := strconv.ParseInt(v, 10, 64)
+		if err != nil || ms < 0 {
+			http.Error(w, "finished: milliseconds", http.StatusBadRequest)
+			return
+		}
+		since = d.Now.Add(-time.Duration(ms) * time.Millisecond)
+	}
+	out := []taskView{}
+	for _, t := range d.Tasks(f) {
+		if !since.IsZero() && (t.State == desk.TaskDone || t.State == desk.TaskDropped) {
+			if u, _ := time.Parse(time.RFC3339Nano, t.Updated); !u.After(since) {
+				continue
+			}
+		}
+		out = append(out, taskView{Task: t, Media: s.a.mediaViews(d, t.Event)})
 	}
 	writeJSON(w, map[string]any{"tasks": out, "types": desk.TaskTypes})
 }

@@ -102,6 +102,39 @@ func TestTasks(t *testing.T) {
 		!strings.Contains(body, `"tasks":[`) {
 		t.Fatalf("view: %s", body)
 	}
+	// The tasks go with the node panel's node, not with every node of the
+	// sidebar's tree, which keeps only the status slot.
+	h.ok(a, "", "set", "status", "Rerunning")
+	h.ok(a, "", "set", "table", "a | b")
+	_, body, _ = do(t, hd, "GET", "/api/view?path=example-proj", "", nil)
+	var vr struct {
+		View struct{ Runs []*desk.Node } `json:"view"`
+		Node *desk.Node                  `json:"node"`
+	}
+	if err := json.Unmarshal([]byte(body), &vr); err != nil {
+		t.Fatal(err)
+	}
+	coord := desk.Find(vr.View.Runs, "example-proj/r1/coord")
+	if coord == nil || len(coord.Tasks) != 0 || len(coord.Slots) != 1 || coord.Slots[0].Name != "status" || desk.Find(vr.View.Runs, "example-proj/r1") == nil {
+		t.Fatalf("sidebar tree: %+v", coord)
+	}
+	if n := desk.Find([]*desk.Node{vr.Node}, "example-proj/r1/coord"); n == nil || len(n.Tasks) == 0 || len(n.Slots) != 2 {
+		t.Fatalf("node panel: %+v", n)
+	}
+	// The list's Tasks section asks only for the finished ones it shows.
+	finished := func(q string) (n int) {
+		code, body, _ := do(t, hd, "GET", "/api/tasks?path=example-proj"+q, "", nil)
+		if code != 200 {
+			t.Fatalf("tasks%s: %d %s", q, code, body)
+		}
+		return strings.Count(body, `"state":"done"`)
+	}
+	if all, none, day := finished(""), finished("&finished=0"), finished("&finished=86400000"); all != 2 || none != 0 || day != 2 {
+		t.Fatalf("finished: all %d, none %d, a day %d", all, none, day)
+	}
+	if code, _, _ := do(t, hd, "GET", "/api/tasks?finished=x", "", nil); code != 400 {
+		t.Fatalf("bad finished: %d", code)
+	}
 	if code, body, _ := do(t, hd, "POST", "/api/task", `{"action":"drop","id":"`+d1+`"}`, dashboard); code != 200 {
 		t.Fatalf("drop: %d %s", code, body)
 	}
