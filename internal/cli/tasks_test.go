@@ -148,6 +148,25 @@ func TestTasks(t *testing.T) {
 	if desk.Find(tr.View.Runs, "example-proj/r1/coord") == nil || tr.View.NeedsYou == nil || len(tr.View.NeedsYou)+len(tr.View.New) != 0 || tr.Deferred != nil {
 		t.Fatalf("part=tree: %s", body)
 	}
+	// An answer the page already has comes back as {same}, for the view,
+	// the sidebar's tree, the tasks and an item; any change sends it whole.
+	for _, u := range []string{"/api/view?path=example-proj", "/api/view?part=tree", "/api/tasks?path=example-proj", "/api/item?id=" + w1} {
+		_, body, _ := do(t, hd, "GET", u, "", nil)
+		var first struct{ Hash string }
+		if err := json.Unmarshal([]byte(body), &first); err != nil || first.Hash == "" {
+			t.Fatalf("%s: no hash: %s", u, body)
+		}
+		sep := "&"
+		if !strings.Contains(u, "?") {
+			sep = "?"
+		}
+		if _, body, _ := do(t, hd, "GET", u+sep+"same="+first.Hash, "", nil); !strings.Contains(body, `"same":true`) || len(body) > 200 {
+			t.Fatalf("%s: unchanged: %s", u, body)
+		}
+		if _, body, _ := do(t, hd, "GET", u+sep+"same=other", "", nil); strings.Contains(body, `"same":true`) {
+			t.Fatalf("%s: a stale hash got same: %s", u, body)
+		}
+	}
 	// The list's Tasks section asks only for the finished ones it shows.
 	finished := func(q string) (n int) {
 		code, body, _ := do(t, hd, "GET", "/api/tasks?path=example-proj"+q, "", nil)

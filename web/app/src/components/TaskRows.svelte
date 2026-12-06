@@ -26,13 +26,17 @@
   let error = $state('');
   let busy = $state('');
   let seq = 0;
+  let hash = ''; // of the tasks shown: the desk answers {same} while they are
   async function load() {
     const mine = ++seq;
     try {
       // Only the finished tasks the span shows: a desk keeps hundreds.
-      const res = await get('tasks', { path, finished: Math.round(span || 0) });
+      const res = await get('tasks', { path, finished: Math.round(span || 0), same: hash });
       if (mine !== seq) return;
-      tasks = res.tasks ?? [];
+      if (!res.same) {
+        tasks = res.tasks ?? [];
+        hash = res.hash ?? '';
+      }
       error = '';
     } catch (err) {
       if (mine === seq) error = err.message;

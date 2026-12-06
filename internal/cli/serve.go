@@ -849,6 +849,9 @@ type viewResponse struct {
 	// Telegram: telegram.toml is set up here, so deliverables' files can be
 	// sent to the user's chat.
 	Telegram bool `json:"telegram,omitempty"`
+	// Hash names this answer without its stamp: the page sends it back as
+	// ?same=, and gets only {"same": true} while the answer would not change.
+	Hash string `json:"hash,omitempty"`
 }
 
 type screenInfo struct {
@@ -1004,7 +1007,7 @@ func (s *server) apiView(w http.ResponseWriter, r *http.Request) {
 	}
 	resp.Projects, resp.Hosts = sortedKeys(projects), sortedKeys(hosts)
 	if part == "tree" {
-		writeJSON(w, resp)
+		writeView(w, r, resp)
 		return
 	}
 	resp.Deferred = []desk.Task{}
@@ -1037,7 +1040,33 @@ func (s *server) apiView(w http.ResponseWriter, r *http.Request) {
 		resp.Session = sessionInfo(d, f.Session)
 	}
 	resp.Refs = refsOf(d, textsOf(resp))
+	writeView(w, r, resp)
+}
+
+// writeView writes a view, or {"same": true} when ?same= is the hash of the
+// answer it would write. Most changes on a busy desk are elsewhere, and the
+// page asks again after each: an unchanged answer costs it no transfer,
+// parse or redraw.
+func writeView(w http.ResponseWriter, r *http.Request, resp viewResponse) {
+	stamp := resp.Stamp
+	resp.Stamp = ""
+	h := jsonHash(resp)
+	if r.URL.Query().Get("same") == h {
+		writeJSON(w, map[string]any{"same": true, "stamp": stamp, "hash": h})
+		return
+	}
+	resp.Stamp, resp.Hash = stamp, h
 	writeJSON(w, resp)
+}
+
+// jsonHash is a short hash of v as writeJSON writes it.
+func jsonHash(v any) string {
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	_ = enc.Encode(v)
+	sum := sha256.Sum256(b.Bytes())
+	return hex.EncodeToString(sum[:12])
 }
 
 // setPaths are every node on the desk, each followed by the nodes under it,
@@ -1510,6 +1539,8 @@ func (s *server) apiTarget(w http.ResponseWriter, r *http.Request) {
 }
 
 type itemResponse struct {
+	// Hash: as viewResponse.Hash, for ?same=.
+	Hash   string     `json:"hash,omitempty"`
 	Item   desk.Item  `json:"item"`
 	Node   string     `json:"node"`
 	Slot   string     `json:"slot,omitempty"`
@@ -1616,6 +1647,12 @@ func (s *server) apiItem(w http.ResponseWriter, r *http.Request) {
 		resp.Target = &t
 	}
 	resp.Refs = refsOf(d, textsOf(resp))
+	h := jsonHash(resp)
+	if r.URL.Query().Get("same") == h {
+		writeJSON(w, map[string]any{"same": true, "hash": h})
+		return
+	}
+	resp.Hash = h
 	writeJSON(w, resp)
 }
 

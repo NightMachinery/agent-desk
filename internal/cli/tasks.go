@@ -916,7 +916,13 @@ func (s *server) apiTasks(w http.ResponseWriter, r *http.Request) {
 		}
 		out = append(out, taskView{Task: t, Media: s.a.mediaViews(d, t.Event)})
 	}
-	writeJSON(w, map[string]any{"tasks": out, "types": desk.TaskTypes})
+	// ?same=: as for the view (writeView).
+	h := jsonHash(out)
+	if q.Get("same") == h {
+		writeJSON(w, map[string]any{"same": true, "hash": h})
+		return
+	}
+	writeJSON(w, map[string]any{"tasks": out, "types": desk.TaskTypes, "hash": h})
 }
 
 // taskView is a task as the Tasks page lists it: with its files, which it

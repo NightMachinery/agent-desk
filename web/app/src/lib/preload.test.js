@@ -65,3 +65,18 @@ test('a late answer for an aborted fetch is not kept', async () => {
   await settle();
   assert.equal(p.take('t-2'), undefined);
 });
+
+test('fetched again, an unchanged item keeps the copy it has', async () => {
+  const answers = [{ id: 't-2', hash: 'h1' }, { same: true, hash: 'h1' }];
+  const seen = [];
+  const p = preloader((id, signal, had) => {
+    seen.push(had?.hash ?? '');
+    return Promise.resolve(answers.shift());
+  });
+  p.want(['t-2']);
+  await settle();
+  p.want(['t-2'], true); // the desk changed
+  await settle();
+  assert.deepEqual(seen, ['', 'h1']);
+  assert.deepEqual(p.take('t-2'), { id: 't-2', hash: 'h1' });
+});

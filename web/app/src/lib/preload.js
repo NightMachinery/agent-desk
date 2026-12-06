@@ -10,7 +10,8 @@
 
 /**
  * @template R
- * @param {(id: string, signal: AbortSignal) => Promise<R>} fetch
+ * @param {(id: string, signal: AbortSignal, had?: R) => Promise<R>} fetch
+ *   had: the copy kept, if any; an answer {same: true} keeps it.
  */
 export function preloader(fetch) {
   /** @type {Map<string, R>} */
@@ -20,12 +21,13 @@ export function preloader(fetch) {
 
   function load(id) {
     const ctrl = new AbortController();
+    const had = cached.get(id);
     flying.set(id, ctrl);
-    fetch(id, ctrl.signal).then(
+    fetch(id, ctrl.signal, had).then(
       (res) => {
         if (flying.get(id) !== ctrl) return;
         flying.delete(id);
-        cached.set(id, res);
+        cached.set(id, /** @type {any} */ (res)?.same && had ? had : res);
       },
       () => {
         if (flying.get(id) === ctrl) flying.delete(id);
