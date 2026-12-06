@@ -27,6 +27,11 @@ const voiceIdle = 90 * time.Second
 const voiceFinalTimeout = 3 * time.Minute
 const maxVoiceJobs = 8
 
+// voiceInterrupted marks a recording whose server stopped under it (a
+// restart, such as an upgrade). The page keeps the audio flowing meanwhile,
+// so resumeVoice can pick it back up.
+const voiceInterrupted = "Transcription was interrupted. Retry the saved audio."
+
 type voiceHub struct {
 	mu    sync.Mutex
 	runs  map[string]*voiceRun
@@ -98,7 +103,7 @@ func (s *server) voiceSnapshot(rec recording) recording {
 	if run := s.voice.runs[rec.ID]; run != nil {
 		rec = run.rec
 	} else if rec.Status == voiceRecording || rec.Status == voiceTranscribing {
-		rec.Status, rec.Error = voiceFailed, "Transcription was interrupted. Retry the saved audio."
+		rec.Status, rec.Error = voiceFailed, voiceInterrupted
 	}
 	if rec.Status != voiceDeleted {
 		if file, err := os.Stat(voiceFile(s.a.Home, rec.ID)); err == nil && file.Size() > stt.WAVHeaderSize {
@@ -458,6 +463,9 @@ func (s *server) apiRecordingChunk(w http.ResponseWriter, r *http.Request) {
 	s.voice.mu.Lock()
 	defer s.voice.mu.Unlock()
 	run := s.voice.runs[r.PathValue("id")]
+	if run == nil {
+		run = s.resumeVoice(r.PathValue("id"), offset)
+	}
 	if run == nil || run.file == nil {
 		jsonError(w, 409, "Recording has stopped")
 		return
@@ -512,6 +520,13 @@ func (s *server) apiRecordingAction(w http.ResponseWriter, r *http.Request) {
 		if run != nil {
 			s.stopVoice(run, nil)
 			rec = run.rec
+		} else if resumable(rec, s.a.Now()) && rec.Bytes > 0 {
+			// Stopped while the server restarted: transcribe what it saved.
+			if run, err = s.transcribeSaved(rec, rec.Backend); err != nil {
+				voiceAPIError(w, err)
+				return
+			}
+			rec = run.rec
 		}
 	case "retry":
 		if run != nil || len(s.voice.runs) >= maxVoiceJobs {
@@ -527,36 +542,15 @@ func (s *server) apiRecordingAction(w http.ResponseWriter, r *http.Request) {
 			voiceAPIError(w, e)
 			return
 		}
+		_ = cfg
 		name := body.Backend
 		if name == "" {
 			name = rec.Backend
 		}
-		backend, e := s.voiceBackend(cfg, name)
-		if e != nil {
+		if run, e = s.transcribeSaved(rec, name); e != nil {
 			voiceAPIError(w, e)
 			return
 		}
-		f, e := os.Open(voiceFile(s.a.Home, rec.ID))
-		if e != nil {
-			voiceAPIError(w, e)
-			return
-		}
-		if _, e = f.Seek(stt.WAVHeaderSize, io.SeekStart); e != nil {
-			f.Close()
-			voiceAPIError(w, e)
-			return
-		}
-		rec.Status, rec.Backend, rec.Text, rec.Error, rec.Partial = voiceTranscribing, name, "", "", ""
-		if e = s.a.appendRecording(s.voice.store, rec); e != nil {
-			f.Close()
-			voiceAPIError(w, e)
-			return
-		}
-		s.wakeSendQueue()
-		run = &voiceRun{rec: rec}
-		s.voice.runs[rec.ID] = run
-		s.armVoice(run, voiceFinalTimeout)
-		s.runVoice(run, backend, f)
 	case "used":
 		d, err := desk.Load(s.voice.store, s.a.Host, s.a.Now())
 		if err != nil {
@@ -625,4 +619,120 @@ func (s *server) recoverVoice() error {
 		}
 	}
 	return nil
+}
+
+// transcribeSaved transcribes a stopped recording's saved audio again with
+// backend name (Retry, or a finish that arrives after a restart). Called
+// with s.voice.mu held.
+func (s *server) transcribeSaved(rec recording, name string) (*voiceRun, error) {
+	cfg, err := s.voiceConfig()
+	if err != nil {
+		return nil, err
+	}
+	backend, err := s.voiceBackend(cfg, name)
+	if err != nil {
+		return nil, err
+	}
+	f, err := os.Open(voiceFile(s.a.Home, rec.ID))
+	if err != nil {
+		return nil, err
+	}
+	if _, err = f.Seek(stt.WAVHeaderSize, io.SeekStart); err != nil {
+		f.Close()
+		return nil, err
+	}
+	rec.Status, rec.Backend, rec.Text, rec.Error, rec.Partial = voiceTranscribing, name, "", "", ""
+	if err = s.a.appendRecording(s.voice.store, rec); err != nil {
+		f.Close()
+		return nil, err
+	}
+	s.wakeSendQueue()
+	run := &voiceRun{rec: rec}
+	s.voice.runs[rec.ID] = run
+	s.armVoice(run, voiceFinalTimeout)
+	s.runVoice(run, backend, f)
+	return run, nil
+}
+
+// resumable: rec was being recorded when its server stopped, recently
+// enough that its page may still be sending audio.
+func resumable(rec recording, now time.Time) bool {
+	lost := rec.Status == voiceRecording || rec.Status == voiceTranscribing || (rec.Status == voiceFailed && rec.Error == voiceInterrupted)
+	return lost && now.Sub(rec.Created) < 30*time.Minute+voiceIdle
+}
+
+// resumeVoice picks a recording back up after the server restarted under
+// it. Its page keeps sending audio through the restart (voice.js retries),
+// so a chunk at exactly the saved length reopens the file, and the
+// transcription starts again from the saved audio followed by what comes
+// next. Nil when the recording cannot continue. Called with s.voice.mu held.
+func (s *server) resumeVoice(id string, offset int64) *voiceRun {
+	if !voiceID.MatchString(id) || len(s.voice.runs) >= maxVoiceJobs {
+		return nil
+	}
+	st, err := s.voiceStore()
+	if err != nil {
+		return nil
+	}
+	rec, err := loadRecording(st, id)
+	if err != nil || !resumable(rec, s.a.Now()) {
+		return nil
+	}
+	path := voiceFile(s.a.Home, id)
+	info, err := os.Stat(path)
+	if err != nil || info.Size()-stt.WAVHeaderSize != offset {
+		return nil
+	}
+	cfg, err := s.voiceConfig()
+	if err != nil {
+		return nil
+	}
+	backend, err := s.voiceBackend(cfg, rec.Backend)
+	if err != nil {
+		return nil
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY, 0o600)
+	if err != nil {
+		return nil
+	}
+	if _, err = f.Seek(0, io.SeekEnd); err != nil {
+		f.Close()
+		return nil
+	}
+	saved, err := os.Open(path)
+	if err == nil {
+		_, err = saved.Seek(stt.WAVHeaderSize, io.SeekStart)
+	}
+	if err != nil {
+		f.Close()
+		if saved != nil {
+			saved.Close()
+		}
+		return nil
+	}
+	rec.Status, rec.Error, rec.Text, rec.Partial, rec.Bytes = voiceRecording, "", "", "", offset
+	if err := s.a.appendRecording(st, rec); err != nil {
+		f.Close()
+		saved.Close()
+		return nil
+	}
+	input, pipe := io.Pipe()
+	run := &voiceRun{rec: rec, file: f, pipe: pipe, chunks: make(chan []byte, 128)}
+	s.voice.runs[id] = run
+	s.armVoice(run, voiceIdle)
+	go func() {
+		defer pipe.Close()
+		_, err := io.Copy(pipe, io.LimitReader(saved, offset))
+		saved.Close()
+		if err != nil {
+			return
+		}
+		for chunk := range run.chunks {
+			if _, err := pipe.Write(chunk); err != nil {
+				return
+			}
+		}
+	}()
+	s.runVoice(run, backend, input)
+	return run
 }

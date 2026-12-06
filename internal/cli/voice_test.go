@@ -146,3 +146,54 @@ func TestVoiceFenceWithLiteralBackticks(t *testing.T) {
 		t.Fatalf("voice fence = %q", block)
 	}
 }
+
+// A desk restarting under a recording (an upgrade) loses its in-memory run.
+// The page keeps sending audio, so the next chunk at the saved length picks
+// the recording back up, and the transcript covers the audio from before
+// and after the restart. A finish that comes first transcribes what was
+// saved.
+func TestVoiceResumesAfterRestart(t *testing.T) {
+	const counting = `
+media_keep_days = 0
+[voice]
+stt_backend = "command"
+keep_days = 1
+command = """
+n=$(wc -c | tr -d ' ')
+printf '{"type":"final","text":"bytes %s"}\n' "$n"
+"""
+`
+	h := newHarness(t)
+	h.ok(h.as(sessA), "", "join", "r1/coord")
+	writeConfig(t, h, counting)
+	req := `{"node":"example-proj/r1/coord"}`
+	for _, sendMore := range []bool{true, false} {
+		_, before := testServer(t, h)
+		rec := testVoiceRequest(t, before, "POST", "", req)
+		if code, body, _ := do(t, before, "POST", "/api/recordings/"+rec.ID+"/chunk?offset=0", "\x01\x02\x03\x04", dashboard); code != 200 {
+			t.Fatalf("first chunk: %d %s", code, body)
+		}
+		after, hd := testServer(t, h) // the restart
+		must(t, after.recoverVoice())
+		if got := testVoiceRequest(t, hd, "GET", "/"+rec.ID, ""); got.Status != voiceFailed || got.Error != voiceInterrupted {
+			t.Fatalf("after the restart: %+v", got)
+		}
+		want := "bytes 4"
+		if sendMore {
+			if code, body, _ := do(t, hd, "POST", "/api/recordings/"+rec.ID+"/chunk?offset=2", "\x05\x06", dashboard); code != 409 {
+				t.Fatalf("a chunk at the wrong offset resumed it: %d %s", code, body)
+			}
+			if code, body, _ := do(t, hd, "POST", "/api/recordings/"+rec.ID+"/chunk?offset=4", "\x05\x06", dashboard); code != 200 {
+				t.Fatalf("chunk after the restart: %d %s", code, body)
+			}
+			want = "bytes 6"
+		}
+		testVoiceRequest(t, hd, "POST", "/"+rec.ID, `{"action":"finish"}`)
+		final := testVoiceWait(t, hd, rec.ID, func(r recording) bool {
+			return r.Status == voiceReady || r.Status == voiceFailed && r.Error != voiceInterrupted
+		})
+		if final.Status != voiceReady || final.Text != want {
+			t.Fatalf("sendMore=%v: %+v, want %q", sendMore, final, want)
+		}
+	}
+}

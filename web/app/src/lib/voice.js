@@ -1,10 +1,12 @@
 import worklet from './voice-worklet.js?worker&url';
 import { post, uploadVoice } from './api.js';
+import { retrying } from './retry.js';
 
 export { placeBlock, transcriptBlock, voiceToken, voiceTokens } from './voicetext.js';
 
 // The microphone and the browser's uploader have separate lifetimes. Once
 // stopped, queued chunks drain before finishing the recording on the server.
+
 export async function captureVoice(node, onUpdate, onError) {
   if (!navigator.mediaDevices?.getUserMedia || !window.AudioContext) {
     throw new Error('Voice recording requires microphone access on HTTPS or localhost.');
@@ -49,7 +51,7 @@ export async function captureVoice(node, onUpdate, onError) {
         void context.close();
         void upload.then(async () => {
           try {
-            onUpdate(await post(name, { action: 'finish' }));
+            onUpdate(await retrying(() => post(name, { action: 'finish' })));
           } catch (err) {
             onError(err);
           } finally {
@@ -68,7 +70,7 @@ export async function captureVoice(node, onUpdate, onError) {
       pending++;
       upload = upload.then(async () => {
         if (uploadFailed) return;
-        const next = await uploadVoice(name, offset, data);
+        const next = await retrying(() => uploadVoice(name, offset, data));
         offset = next.bytes;
         onUpdate(next);
       }).catch((err) => {

@@ -2169,6 +2169,10 @@ Use **Record voice** beside an answer or message box. Speak while the desk
 shows the partial transcript, then select **Stop recording**. The final
 transcript goes into the message as a fenced `speech-to-text` block. Phone
 recording requires opening the dashboard over HTTPS.
+A desk that restarts while you speak (an upgrade, with its "new version"
+bar) does not stop the recording: the page holds the audio and sends it
+again for up to 30 seconds, and the restarted desk carries on with the same
+recording, so the transcript covers all of it.
 
 You can select **Send** while the recording or transcription is still running.
 Sending stops the microphone and queues the message with its voice token.
