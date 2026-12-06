@@ -379,7 +379,12 @@
     const page = route.item;
     const choice = await chooseSendCache('reply', to);
     if (choice === 'cancel' || route.item !== page) return false;
-    const queued = queueMessage('reply', { to, text, ...opts, ...(choice === 'compact' && { after_compaction: true }) }, to, { quiet: ui.nextAfterMessage, box: 'reply:' + it.display_id });
+    // opts.read (Works) reads the deliverable with the message, in the same
+    // write on the desk: shown read at once, unread again if it is refused.
+    if (opts.read) hold(e.id, opts.read);
+    const shownRead = opts.read ? change([opts.read], { unread: false }) : null;
+    const queued = queueMessage('reply', { to, text, ...opts, ...(choice === 'compact' && { after_compaction: true }) }, to, { quiet: ui.nextAfterMessage, change: shownRead, box: 'reply:' + it.display_id });
+    if (!queued && opts.read) (shownRead.failed(), release(e.id));
     if (queued && to !== e.id) replyingTo = null;
     if (queued && ui.nextAfterMessage) moveOn(`Message on ${it.display_id} queued.`, null, true);
     return queued;
@@ -430,9 +435,15 @@
     { label: 'Ask', cmd: 'screen-ask', title: 'Send it to the agent as a message without deciding: the request stays open in Needs you', send: (t, opts) => reply(t, opts) },
   ];
   // A deliverable's Works, beside Send: the message starts "This worked.",
-  // with anything typed after it.
+  // with anything typed after it, and the deliverable is read with it.
   const tried = [
-    { label: 'Works', cmd: 'deliverable-works', title: 'Send with "This worked." in front (the box may be empty)', wrap: (t) => (t ? `This worked.\n\n${t}` : 'This worked.') },
+    {
+      label: 'Works',
+      cmd: 'deliverable-works',
+      title: 'Send with "This worked." in front (the box may be empty), and mark it read',
+      wrap: (t) => (t ? `This worked.\n\n${t}` : 'This worked.'),
+      send: (t, opts) => reply(t, { ...opts, read: it.display_id }),
+    },
   ];
   const files = $derived(kind === 'deliverable' ? (item?.media ?? []).filter((m) => m.kind === 'file') : []);
   const shownMedia = $derived(kind === 'deliverable' ? (item?.media ?? []).filter((m) => m.kind !== 'file') : (item?.media ?? []));

@@ -299,7 +299,9 @@ and older versions. Notifications always open the item's dashboard page,
 never the link. In the org render the link is `Open: [[URL][Open]]`, which
 Emacs follows by its link type (an app link needs an `org-link` type for its
 scheme that hands the URL to the system opener). Beside its message box's Send, **Works** sends
-the message with "This worked." in front (with the box empty, just that).
+the message with "This worked." in front (with the box empty, just that),
+and marks the deliverable read: the desk writes the read with the message,
+so a message it refuses leaves the deliverable unread.
 On the keyboard: `, o` opens the link, `, g` downloads the file, `, w` is
 Works (`,` or `SPC m` starts the keys only the open item has). Their notify class is `deliverable` (desktop: the
 machine it came from; phone when away), set in Settings like any other. A done report from a run's root coordinator marks

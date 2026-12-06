@@ -333,6 +333,7 @@ type request struct {
 	To              string   `json:"to"`         // reply: an item or a node path
 	Prompt          string   `json:"prompt"`     // reply: a prepared message instead of text (velocity-report)
 	Auto            string   `json:"auto"`       // reply: a generated message (task-filed), see markAuto
+	Read            string   `json:"read"`       // reply: an item the message also marks read (a deliverable's Works)
 	Target          string   `json:"target"`     // read: an item or a node path
 	Targets         []string `json:"targets"`    // read, unread: several at once
 	AfterCompaction bool     `json:"after_compaction,omitempty"`
@@ -516,7 +517,23 @@ func replyFromRequest(app *App, body request) ([]store.Event, error) {
 		return nil, err
 	}
 	markAuto(&e, auto)
-	return []store.Event{e}, nil
+	evs := []store.Event{e}
+	// Works on a deliverable says it is done with: the read goes in with
+	// the message, so a refused message leaves it unread.
+	if body.Read != "" {
+		d, err := app.load()
+		if err != nil {
+			return nil, err
+		}
+		item, err := d.Resolve(body.Read)
+		if err != nil {
+			return nil, err
+		}
+		if d.Unread(item.ID) {
+			evs = append(evs, app.readMark(item, ident.From{}, "web"))
+		}
+	}
+	return evs, nil
 }
 
 func (s *server) apiRead(app *App, body request) (any, error) {
