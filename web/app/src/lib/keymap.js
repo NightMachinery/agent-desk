@@ -503,7 +503,7 @@ C('reply-entry', 'Reply to an entry of the conversation (hints on the reply butt
 C('focus-item', 'Scroll to the open item: in a conversation, its entry to the top', () => (open() ? requestFocus() : say('Nothing open')));
 C('open-entry', 'Open a deliverable or done report of the conversation (hints on its Open buttons)', () => startHints('.open-entry-btn'), { when: () => !!document.querySelector('.open-entry-btn') });
 C('dismiss-entry', 'Dismiss a deliverable in the conversation without opening it (hints on its Dismiss buttons)', () => startHints('.dismiss-entry-btn'), { when: () => !!document.querySelector('.dismiss-entry-btn') });
-C('next-open', 'Next open item: the open question or unread item opened least, by kind, then oldest (Settings: Auto-navigation)', () => openOpen(1));
+C('next-open', 'Next open item: the open question or unread item opened least, by kind, then newest (Settings: Auto-navigation)', () => openOpen(1));
 C('prev-open', 'Back along your n steps (else the previous open item)', () => openOpen(-1));
 C('search', 'Search', search);
 C('search-clear', 'Clear the search', () => go({ q: '', item: '' }, { replace: true }), { when: () => !!route.q, need: 'a search' });

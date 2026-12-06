@@ -671,7 +671,7 @@ item), never to pinned or deferred ones, in this order, which Settings, "Auto-na
 2. **Kind:** blocked questions (the agent waits for you), questions with a
    default (the agent goes on with it if you do not answer), deliverables,
    responses to you, notices. Drag the cards to reorder them.
-3. **Age:** oldest first, or newest first.
+3. **Age:** newest first (the default), or oldest first.
 
 The list keeps its own sort, so `n` may jump around it; Previous and Next
 (`J` / `K`) still walk the list in order. Click a section's

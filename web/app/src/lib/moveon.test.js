@@ -22,7 +22,7 @@ test('fewer views first: a question already opened goes after everything unseen'
     views[here]++;
     if (!here.startsWith('q')) open.delete(here); // read on opening; a question stays open
   }
-  assert.deepEqual(walk, ['q-b', 'b-c', 't-d', 'q-a', 'q-b']);
+  assert.deepEqual(walk, ['q-b', 'b-c', 't-d', 'q-b', 'q-a']); // the two questions tie on views: the newer first
 });
 
 test('two open questions do not trap it once each has a view', () => {
@@ -39,7 +39,7 @@ test('two open questions do not trap it once each has a view', () => {
   assert.deepEqual(seen, ['q-a', 'q-b', 'b-c']);
 });
 
-test('kinds: blocked, default, deliverable, response, notice; then oldest first', () => {
+test('kinds: blocked, default, deliverable, response, notice; then newest first', () => {
   const order = ['t-n', 't-r', 'b-d', 'q-d', 'q-b2', 'q-b1'];
   const info = infoOf({ 't-n': ['notice', 1], 't-r': ['response', 1], 'b-d': ['deliverable', 1], 'q-d': ['default', 1], 'q-b2': ['blocked', 9], 'q-b1': ['blocked', 5] });
   const walk = [];
@@ -49,16 +49,16 @@ test('kinds: blocked, default, deliverable, response, notice; then oldest first'
     walk.push(here);
     open.delete(here); // read on opening
   }
-  assert.deepEqual(walk, ['q-b1', 'q-b2', 'q-d', 'b-d', 't-r', 't-n']);
+  assert.deepEqual(walk, ['q-b2', 'q-b1', 'q-d', 'b-d', 't-r', 't-n']);
 });
 
-test('the settings: views off, kinds reordered, newest first', () => {
+test('the settings: views off, kinds reordered, oldest first', () => {
   const order = ['q-a', 'b-old', 'b-new'];
   const info = infoOf({ 'q-a': ['blocked', 1, 3], 'b-old': ['deliverable', 1, 0], 'b-new': ['deliverable', 2, 0] });
   const open = all(order);
   assert.equal(navTarget(order, '', none, open, info, { ...defaultNav, views: false }), 'q-a');
-  assert.equal(navTarget(order, '', none, open, info, { ...defaultNav, views: false, kinds: ['deliverable', 'blocked', 'default', 'response', 'notice'] }), 'b-old');
-  assert.equal(navTarget(order, '', none, open, info, { ...defaultNav, age: 'new' }), 'b-new');
+  assert.equal(navTarget(order, '', none, open, info, { ...defaultNav, views: false, kinds: ['deliverable', 'blocked', 'default', 'response', 'notice'] }), 'b-new');
+  assert.equal(navTarget(order, '', none, open, info, { ...defaultNav, age: 'old' }), 'b-old');
 });
 
 test('skips here, pinned and read items; nothing else open gives ""', () => {
@@ -82,5 +82,5 @@ test('normNav fills in and orders what is saved', () => {
     age: 'new',
   });
   assert.ok(isDefaultNav({}));
-  assert.ok(!isDefaultNav({ age: 'new' }));
+  assert.ok(!isDefaultNav({ age: 'old' }));
 });

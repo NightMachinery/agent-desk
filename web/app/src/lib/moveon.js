@@ -12,7 +12,7 @@
 //    looked at, and never back and forth between two open questions.
 // 2. Kind (kinds): blocked questions, questions with a default,
 //    deliverables, responses, notices, unless reordered.
-// 3. Age (age): oldest first, or newest first.
+// 3. Age (age): newest first (the default), or oldest first.
 
 export const navKinds = ['blocked', 'default', 'deliverable', 'response', 'notice'];
 
@@ -28,7 +28,7 @@ export const navKindNames = {
 /** @typedef {{ kind?: string, ts?: number, views?: number }} NavInfo */
 
 /** @type {NavPrefs} */
-export const defaultNav = { views: true, kinds: navKinds, age: 'old' };
+export const defaultNav = { views: true, kinds: navKinds, age: 'new' };
 
 /** prefs made whole: unknown kinds dropped, missing ones appended in the
  * default order, anything else back to its default.
@@ -39,7 +39,7 @@ export function normNav(prefs) {
   return {
     views: typeof p.views === 'boolean' ? p.views : defaultNav.views,
     kinds: [...kinds, ...navKinds.filter((k) => !kinds.includes(k))],
-    age: p.age === 'new' ? 'new' : 'old',
+    age: p.age === 'old' ? 'old' : 'new',
   };
 }
 

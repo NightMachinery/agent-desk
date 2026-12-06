@@ -34,9 +34,9 @@
 />
 <label class="age">
   <span>Within a kind</span>
-  <select class="input" data-cmd="nav-age" value={ui.nav.age} onchange={(e) => setNav({ age: e.currentTarget.value === 'new' ? 'new' : 'old' })}>
-    <option value="old">Oldest first</option>
+  <select class="input" data-cmd="nav-age" value={ui.nav.age} onchange={(e) => setNav({ age: e.currentTarget.value === 'old' ? 'old' : 'new' })}>
     <option value="new">Newest first</option>
+    <option value="old">Oldest first</option>
   </select>
 </label>
 
