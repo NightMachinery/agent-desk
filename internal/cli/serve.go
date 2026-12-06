@@ -960,9 +960,19 @@ func (s *server) apiView(w http.ResponseWriter, r *http.Request) {
 			f.Linger[strings.TrimSpace(id)] = true
 		}
 	}
-	v := d.Build(f)
+	// part=tree: only what the sidebar reads (the run tree, the sets, the
+	// hosts), for a filtered route's second fetch, which was a whole
+	// Everything view sent again on every change.
+	part := q.Get("part")
+	var v desk.View
+	if part == "tree" {
+		v = desk.View{Pinned: []desk.Item{}, NeedsYou: []desk.Group{}, Deliverables: []desk.Group{}, Responses: []desk.Group{}, New: []desk.Group{},
+			Runs: desk.Visible(d.Tree(f))}
+	} else {
+		v = d.Build(f)
+	}
 	query := strings.TrimSpace(q.Get("q"))
-	if query != "" {
+	if query != "" && part != "tree" {
 		v.NeedsYou = searchGroups(d, v.NeedsYou, query)
 		v.Responses = searchGroups(d, v.Responses, query)
 		v.Deliverables = searchGroups(d, v.Deliverables, query)
@@ -972,6 +982,8 @@ func (s *server) apiView(w http.ResponseWriter, r *http.Request) {
 			pinned = g.Items
 		}
 		v.Pinned = pinned
+	}
+	if query != "" {
 		v.Runs = searchTree(v.Runs, strings.ToLower(query), nodeSessions(d))
 	}
 	v.Runs = sidebarTree(v.Runs)
@@ -991,6 +1003,10 @@ func (s *server) apiView(w http.ResponseWriter, r *http.Request) {
 		hosts[e.Host] = true
 	}
 	resp.Projects, resp.Hosts = sortedKeys(projects), sortedKeys(hosts)
+	if part == "tree" {
+		writeJSON(w, resp)
+		return
+	}
 	resp.Deferred = []desk.Task{}
 	resp.Screens = screens(d)
 	lq := strings.ToLower(query)

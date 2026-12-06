@@ -81,8 +81,10 @@
   let viewKey = $state('');
   const viewStale = $derived(!!view && viewKey !== routeKey);
   // Only the sidebar needs the unfiltered view; a filtered route asks for it
-  // on its own, so switching routes never waits for it.
-  const filtered = (p) => !!(p.path || p.session || p.all || p.q || p.linger);
+  // on its own (part=tree: the tree, sets and hosts, without the lists), so
+  // switching routes never waits for it. Rows held after reading (linger)
+  // change only the lists, so Everything stays one fetch.
+  const filtered = (p) => !!(p.path || p.session || p.all || p.q);
   const views = loader({
     fetch: (/** @type {any} */ a, signal) => get('view', a.params, signal),
     done: (key, v, a) => {
@@ -106,7 +108,7 @@
   });
   let globalHost = '';
   const globals = loader({
-    fetch: (/** @type {any} */ a, signal) => get('view', { host: a.host }, signal),
+    fetch: (/** @type {any} */ a, signal) => get('view', { host: a.host, part: 'tree' }, signal),
     done: (_, g, a) => {
       globalView = g;
       globalHost = a.host;

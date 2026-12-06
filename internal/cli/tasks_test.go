@@ -121,6 +121,22 @@ func TestTasks(t *testing.T) {
 	if n := desk.Find([]*desk.Node{vr.Node}, "example-proj/r1/coord"); n == nil || len(n.Tasks) == 0 || len(n.Slots) != 2 {
 		t.Fatalf("node panel: %+v", n)
 	}
+	// The sidebar's own fetch (part=tree) gets the tree without the lists.
+	_, body, _ = do(t, hd, "GET", "/api/view?part=tree", "", nil)
+	var tr struct {
+		View struct {
+			Runs     []*desk.Node     `json:"runs"`
+			NeedsYou []map[string]any `json:"needs_you"`
+			New      []map[string]any `json:"new"`
+		} `json:"view"`
+		Deferred []any `json:"deferred"`
+	}
+	if err := json.Unmarshal([]byte(body), &tr); err != nil {
+		t.Fatal(err)
+	}
+	if desk.Find(tr.View.Runs, "example-proj/r1/coord") == nil || tr.View.NeedsYou == nil || len(tr.View.NeedsYou)+len(tr.View.New) != 0 || tr.Deferred != nil {
+		t.Fatalf("part=tree: %s", body)
+	}
 	// The list's Tasks section asks only for the finished ones it shows.
 	finished := func(q string) (n int) {
 		code, body, _ := do(t, hd, "GET", "/api/tasks?path=example-proj"+q, "", nil)
