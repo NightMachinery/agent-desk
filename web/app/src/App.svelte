@@ -2,6 +2,9 @@
   import LazyPanel from './components/LazyPanel.svelte';
   import { route, go, pageOpen } from './lib/route.svelte.js';
   import { get, watch } from './lib/api.js';
+  import { preloader } from './lib/preload.js';
+  import { nav, navNext } from './lib/nav.svelte.js';
+  import { back } from './lib/steps.js';
   import { sawBuild } from './lib/build.svelte.js';
   import { ui, loadSharedUI } from './lib/ui.svelte.js';
   import { hasDraft, onDraftChange, onItemDraftDropped } from './lib/drafts.js';
@@ -147,8 +150,36 @@
       itemKey = '';
       return;
     }
+    // Preloaded (Next or Previous): shown at once, and the load below
+    // revalidates it. Not shown() as an answer: the user's changes stay
+    // laid over it until the fresh one shows them.
+    const hit = preloads.take(id);
+    if (hit && itemKey !== id) {
+      item = hit;
+      itemKey = id;
+      itemError = '';
+    }
     items.ask(id, { id, t: ticket() });
   }
+
+  // Once an item is shown, the items Next and Previous would open are
+  // fetched ahead (lib/preload.js): Next's is auto-navigation's target,
+  // Previous's the last step back, else the item before in the list. A new
+  // view means the desk changed: they are fetched again.
+  const preloads = preloader((id, signal) => get('item', { id }, signal));
+  let preloadedFor = null;
+  $effect(() => {
+    const here = route.item;
+    const v = view;
+    if (!here || itemKey !== here) return;
+    const next = navNext(here);
+    const i = nav.order.indexOf(here);
+    const prev = [...back].reverse().find((x) => x && x !== here) || (i > 0 ? nav.order[i - 1] : '');
+    untrack(() => {
+      preloads.want([next, prev], preloadedFor !== null && preloadedFor !== v);
+      preloadedFor = v;
+    });
+  });
   // The clicked row's title, for the item pane while the item loads.
   function rowTitle(v, id) {
     for (const pool of Object.values(v?.view ?? {})) {
@@ -193,7 +224,8 @@
     untrack(() => moved(cur));
   });
   // Leaving an item the page moved to by itself reads it (arrival.js).
-  arrivalHooks({ poster: (id) => act([id], { unread: false }, [], () => post('read', { target: id })), onRead: () => refresh(), kept: hasDraft, hold });
+  // Its refresh joins the one the desk's change event asks for (soon).
+  arrivalHooks({ poster: (id) => act([id], { unread: false }, [], () => post('read', { target: id })), onRead: () => soon(), kept: hasDraft, hold });
   // A box emptied here (sent, discarded, cleared): its row stops saying
   // Draft at once, and stays so until the desk's answers agree.
   onItemDraftDropped((display, taken) => {
@@ -219,18 +251,18 @@
   $effect(() => watchCache());
 
   let timer;
-  // The desk took a change: look again soon, so the page stops laying it
-  // over what the desk says (pending.svelte.js).
-  onTaken(() => {
+  /** Refreshes in a moment: the changes of one action (a read, the desk's
+   * event for it, the change taken) make one refresh, not three. */
+  function soon() {
     clearTimeout(timer);
     timer = setTimeout(refresh, 120);
-  });
+  }
+  // The desk took a change: look again soon, so the page stops laying it
+  // over what the desk says (pending.svelte.js).
+  onTaken(soon);
   $effect(() =>
     watch(
-      () => {
-        clearTimeout(timer);
-        timer = setTimeout(refresh, 120);
-      },
+      soon,
       (s) => {
         if (live === 'reconnecting' && s === 'live') refresh();
         live = s;

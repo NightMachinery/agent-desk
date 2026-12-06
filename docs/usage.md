@@ -731,7 +731,9 @@ the notify command.
 Next at the bottom of an item is `n`: the next open item, never one
 already read (a pinned one neither), so a row read but still listed while
 it lingers is skipped. Previous is `N`: back along the items you visited,
-read or not, else the item before in the list. Once you are done with an item, the page moves on: after you answer
+read or not, else the item before in the list. The page fetches both
+ahead once an item is shown, so they open at once (and are fetched again
+in the background); fetching ahead reads nothing and counts no view. Once you are done with an item, the page moves on: after you answer
 a question, approve or deny a screen request, or dismiss a question, and
 after you mark any other item read (its read button, `d`, a deliverable's
 Dismiss or Works, or "Discard and mark read" while you are still on it).
