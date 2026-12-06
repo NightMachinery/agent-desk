@@ -1,4 +1,4 @@
-// The view is the URL: #/p/<path>?session=&host=&all=1|show=hour&q=&sort=old|read&item=&settings=1&verbatim=1&tasks=1&sync=1&spend=1.
+// The view is the URL: #/p/<path>?session=&host=&all=1|show=hour&q=&sort=old|read&item=&settings=1&verbatim=1&tasks=1&sync=1&spend=1&secrets=1.
 // Hash routing keeps the page at the root of wherever it is mounted.
 //
 // The list shows the unread items (the default), with hour also those read
@@ -6,7 +6,7 @@
 // (oldest first) or 'read' (most recently read first, the unread on top),
 // which the unread-only list cannot use.
 
-export const route = $state({ path: '', item: '', q: '', session: '', host: '', all: false, hour: false, sort: '', settings: false, verbatim: false, tasks: false, sync: false, spend: false });
+export const route = $state({ path: '', item: '', q: '', session: '', host: '', all: false, hour: false, sort: '', settings: false, verbatim: false, tasks: false, sync: false, spend: false, secrets: false });
 
 /** The list's show mode: 'unread', 'hour' or 'all'. */
 export const showMode = () => (route.all ? 'all' : route.hour ? 'hour' : 'unread');
@@ -37,18 +37,19 @@ function parse() {
   route.tasks = params.get('tasks') === '1';
   route.sync = params.get('sync') === '1';
   route.spend = params.get('spend') === '1';
+  route.secrets = params.get('secrets') === '1';
 }
 
 parse();
 window.addEventListener('hashchange', parse);
 
-/** A page (settings, the verbatim log, tasks, sync, spend) fills the detail pane. */
-export const pageOpen = () => route.settings || route.verbatim || route.tasks || route.sync || route.spend;
+/** A page (settings, the verbatim log, tasks, sync, spend, secrets) fills the detail pane. */
+export const pageOpen = () => route.settings || route.verbatim || route.tasks || route.sync || route.spend || route.secrets;
 
 /** The URL of the current view with some parts replaced. A page (settings,
  * the verbatim log) is left by any link that does not ask for it. */
 export function href(over = {}) {
-  const r = { ...route, settings: false, verbatim: false, tasks: false, sync: false, spend: false, ...over };
+  const r = { ...route, settings: false, verbatim: false, tasks: false, sync: false, spend: false, secrets: false, ...over };
   const params = new URLSearchParams();
   if (r.session) params.set('session', r.session);
   if (r.host) params.set('host', r.host);
@@ -62,6 +63,7 @@ export function href(over = {}) {
   if (r.tasks) params.set('tasks', '1');
   if (r.sync) params.set('sync', '1');
   if (r.spend) params.set('spend', '1');
+  if (r.secrets) params.set('secrets', '1');
   const base = r.path ? '#/p/' + r.path.split('/').map(encodeURIComponent).join('/') : '#/';
   const qs = params.toString();
   return base + (qs ? '?' + qs : '');

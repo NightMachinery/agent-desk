@@ -3,6 +3,7 @@
   import StaleMark from './StaleMark.svelte';
   import CopyIds from './CopyIds.svelte';
   import Choices from './Choices.svelte';
+  import SecretGive from './SecretGive.svelte';
   import { tip } from '../lib/shortcuts.js';
   import { route, href, go } from '../lib/route.svelte.js';
   import { post } from '../lib/api.js';
@@ -69,7 +70,7 @@
     return titleOf(it);
   });
   const quick = $derived(
-    !isQuestion || e.meta?.screen
+    !isQuestion || e.meta?.screen || e.meta?.secret || e.meta?.secret_use
       ? []
       : item.default
         ? [{ label: 'Go with the default', text: `Go ahead with your default: ${item.default}` }]
@@ -280,6 +281,24 @@
     } catch (err) {
       failed(err);
     }
+  }
+
+  // A request to use a secret (secret run): approving lets that agent use
+  // it from then on, or runs this one command when each use needs
+  // approval. A secret given (SecretGive) moves on too.
+  async function secretAct(action) {
+    try {
+      const res = await post('secret', { action, id: it.display_id });
+      moveOn(action === 'deny' ? 'Denied.' : res.decision === 'grant' ? 'Approved: that agent may use it from now on.' : 'Approved for this one command.');
+      onchange();
+    } catch (err) {
+      failed(err);
+    }
+  }
+  function secretGiven(res) {
+    const until = res.expires ? ` until ${new Date(res.expires).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : ' until you revoke it';
+    moveOn(`Given: kept in the Keychain on ${res.host}${until}.`);
+    onchange();
   }
 
   // Once an item is dealt with (a question answered, approved, denied or
@@ -585,6 +604,15 @@
         <button data-cmd="screen-deny" class="btn small" onclick={() => screenAct('deny')}>Deny</button>
       </div>
     {/if}
+    {#if isQuestion && !item.answered && !retired && e.meta?.secret_use}
+      {@const u = e.meta.secret_use}
+      <div class="task-bar">
+        <span class="faint">{#if u.why === 'each'}Asks to run the command above with secret <code>{u.name}</code> on {u.host}{:else}Asks to use secret <code>{u.name}</code> on {u.host}{/if}</span>
+        <span class="spacer"></span>
+        <button data-cmd="secret-approve" class="btn small primary" title={u.why === 'each' ? 'Run this one command with it' : 'Let this agent use it from now on, until it expires'} onclick={() => secretAct('approve')}>Approve</button>
+        <button data-cmd="secret-deny" class="btn small" onclick={() => secretAct('deny')}>Deny</button>
+      </div>
+    {/if}
     {#if item.task}
       {@const t = item.task}
       <div class="task-bar">
@@ -751,6 +779,11 @@
         <a data-cmd="open-replacement" class="btn small primary" href={href({ item: it.superseded_by })}>Open {it.superseded_by}</a>
       </section>
     {:else if isQuestion && !item.answered && !answerQueued}
+      {#if e.meta?.secret}
+        <section class="act">
+          <SecretGive id={it.display_id} name={e.meta.secret.name} host={e.meta.secret.host} ongiven={secretGiven} />
+        </section>
+      {/if}
       {#if e.meta?.choices}
         <section class="act">
           <Choices choices={e.meta.choices} draft={'choices:' + it.display_id} voiceNode={e.path} bind:lines={choiceLines} bind:count={choiceCount} bind:waiting={choiceWaits} onsubmit={() => answerBox?.sendNow()} />
@@ -764,8 +797,8 @@
           draft={'answer:' + it.display_id}
           linked={e.meta?.choices ? ['choices:' + it.display_id] : []}
           voiceNode={['set', 'clear', 'link'].includes(e.kind) ? e.path.slice(0, e.path.lastIndexOf('/')) : e.path}
-          label={e.meta?.choices ? 'A message with your answers (optional)' : 'Answer'}
-          placeholder={e.meta?.choices ? 'Anything that is not about one question…' : 'Type your answer…'}
+          label={e.meta?.choices ? 'A message with your answers (optional)' : e.meta?.secret ? 'Or answer in words' : 'Answer'}
+          placeholder={e.meta?.choices ? 'Anything that is not about one question…' : e.meta?.secret ? 'Not the secret: that goes in the field above…' : 'Type your answer…'}
           compose={e.meta?.choices ? (t) => choiceLines + (t.trim() ? '\n\n' + t.trim() : '') : null}
           ready={!!e.meta?.choices && choiceCount > 0}
           wait={e.meta?.choices && choiceWaits ? WAIT_VOICE : ''}

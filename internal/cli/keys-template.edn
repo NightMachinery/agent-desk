@@ -13,8 +13,8 @@
 ;
 ; The maps: :normal (everywhere), :list :detail :side (one pane), :dialog
 ; (a sheet), :insert (a text box: C- and M- chords only), and the keys
-; after "," or "SPC m" for what is open: :task :deliverable :screen
-; :message :quota :settings :verbatim.
+; after "," or "SPC m" for what is open: :task :deliverable :screen :secret
+; :message :quota :settings :verbatim :spend.
 ; More: https://github.com/NightMachinery/agent-desk/blob/main/docs/keyboard.md#your-own-keys
 {
  ;; :normal {"C-c t" :task-add     ; C-c t files a task

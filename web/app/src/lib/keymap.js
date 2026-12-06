@@ -344,7 +344,7 @@ function escape() {
   else if (route.item) {
     go({ item: '' });
     keys.pane = layout.hidden.list && !layout.full ? 'detail' : 'list';
-  } else if (pageOpen()) go({ settings: false, verbatim: false, tasks: false, sync: false, spend: false });
+  } else if (pageOpen()) go({ settings: false, verbatim: false, tasks: false, sync: false, spend: false, secrets: false });
   else if (route.q) go({ q: '' }, { replace: true });
   else /** @type {HTMLElement} */ (document.activeElement)?.blur?.();
 }
@@ -565,6 +565,12 @@ C('tasks-all', 'Tasks: every project', tasksAll);
 C('task-add', 'File a new task, bug or idea', taskAdd);
 C('sync', 'Sync: how this desk syncs with your other machines (mode, peers, last exchange)', syncPage);
 C('spend', "Spend: OpenCode's cost and tokens per day and model, and OpenRouter's credit left", spendPage);
+C('secrets', 'Secrets: what agents were given, who may use them, until when; revoke one', () => go({ item: '', secrets: true }));
+C('secret-revoke', 'Secrets page: revoke the secret in focus (asks to confirm)', () => {
+  const b = /** @type {HTMLElement | null} */ (document.activeElement?.closest?.('[data-secret]')?.querySelector('[data-cmd="secret-revoke"]') ?? null);
+  if (b) b.click();
+  else say('Focus a secret first (Tab)');
+}, tagged('secret-revoke', 'the Secrets page'));
 C('spend-days-7', 'Spend: show the last 7 days', () => click('spend-days-7'), tagged('spend-days-7', 'the Spend page'));
 C('spend-days-14', 'Spend: show the last 14 days', () => click('spend-days-14'), tagged('spend-days-14', 'the Spend page'));
 C('spend-days-30', 'Spend: show the last 30 days', () => click('spend-days-30'), tagged('spend-days-30', 'the Spend page'));
@@ -652,6 +658,13 @@ C('attach', 'Attach a file to the message', () => click('attach'), tagged('attac
 C('screen-grant', 'Screen request: grant it', () => click('screen-grant'), tagged('screen-grant', 'an open screen request'));
 C('screen-deny', 'Screen request: deny it', () => click('screen-deny'), tagged('screen-deny', 'an open screen request'));
 C('screen-ask', 'Screen request: send what the answer box holds to the agent as a question, without deciding', () => click('screen-ask'), tagged('screen-ask', 'an open screen request whose agent can be messaged'));
+C('secret-give', 'Secret asked for: give the value typed in its field', () => click('secret-give'), tagged('secret-give', 'a question asking for a secret'));
+C('secret-value', 'Secret asked for: go to its field', () => cmdEl('secret-value')?.focus(), tagged('secret-value', 'a question asking for a secret'));
+C('secret-each', 'Secret asked for: approve each use, or not', () => click('secret-each'), tagged('secret-each', 'a question asking for a secret'));
+C('secret-show', 'Secret asked for: show or hide what is typed', () => click('secret-show'), tagged('secret-show', 'a question asking for a secret'));
+C('secret-life', 'Secret asked for: choose how long it lasts', () => cmdEl('secret-life')?.focus(), tagged('secret-life', 'a question asking for a secret'));
+C('secret-approve', 'Request to use a secret: approve it', () => click('secret-approve'), tagged('secret-approve', 'an open request to use a secret'));
+C('secret-deny', 'Request to use a secret: deny it', () => click('secret-deny'), tagged('secret-deny', 'an open request to use a secret'));
 C('screen-release', 'Release the screen lock', () => click('screen-release'), tagged('screen-release', 'a screen lock held here'));
 C('deliver-retry', 'Retry delivering the message', () => click('deliver-retry'), tagged('deliver-retry', 'a message that failed to deliver'));
 C('yank-link', 'Copy a link to the item', () => yank(open() ? location.href : '', 'Link'));
@@ -747,6 +760,7 @@ ctx.context = () => {
   if (r?.task) return 'task';
   if (e?.kind === 'deliverable') return 'deliverable';
   if (e?.kind === 'ask' && e.meta?.screen && !r.answered) return 'screen';
+  if (e?.kind === 'ask' && (e.meta?.secret || e.meta?.secret_use) && !r.answered) return 'secret';
   if (paneEl('detail')?.querySelector('[data-cmd="deliver-retry"], [data-cmd="voice-retry"], [data-cmd="voice-omit"]')) return 'message';
   return '';
 };

@@ -69,6 +69,7 @@
   "g C"     :tasks-all
   "g m"     :sync
   "g u"     :spend
+  "g k"     :secrets
   "g a"     :recordings
   "g r"     :refresh
   "g R"     :reload-page
@@ -147,6 +148,7 @@
   "SPC o T" :tasks-all
   "SPC o m" :sync
   "SPC o u" :spend
+  "SPC o k" :secrets
   "SPC o r" :recordings
   "SPC o o" :section-order
   "SPC o n" :nav-criteria
@@ -321,6 +323,17 @@
   "n"       :screen-deny
   "s"       :screen-ask}
 
+ ; A question asking for a secret (i: its field, s: show it, l: how long it
+ ; lasts, e: approve each use, g: give it), or a request to use one (y, n).
+ :secret
+ {"y"       :secret-approve
+  "n"       :secret-deny
+  "i"       :secret-value
+  "s"       :secret-show
+  "l"       :secret-life
+  "e"       :secret-each
+  "g"       :secret-give}
+
  ; A message that failed to deliver, or whose recording failed to transcribe.
  :message
  {"r"       :deliver-retry
@@ -380,4 +393,5 @@
            :compose                                 ; i does it, and returns to the box Esc left
            :deferred-launch :deferred-launch-top     ; they start agents: by name only
            :login-open                              ; Tab and Enter reach it in its dialog
-           :deliverable-telegram]}                  ; by name only, beside the download
+           :deliverable-telegram                    ; by name only, beside the download
+           :secret-revoke]}                         ; cannot be undone: by name only, and it confirms

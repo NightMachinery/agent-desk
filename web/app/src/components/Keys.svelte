@@ -22,8 +22,8 @@
   });
   const paneName = { side: 'sidebar', list: 'list', detail: 'detail', dialog: 'sheet' };
   const ctxName = {
-    task: 'a task', deliverable: 'a deliverable', screen: 'a screen request', message: 'a message',
-    quota: 'an agent out of quota', settings: 'Settings', verbatim: 'the Verbatim log',
+    task: 'a task', deliverable: 'a deliverable', screen: 'a screen request', secret: 'a secret asked for or a request to use one', message: 'a message',
+    quota: 'an agent out of quota', settings: 'Settings', verbatim: 'the Verbatim log', spend: 'the Spend page',
   };
   const sheet = $derived(keys.help === 'sheet' ? cheatsheetNow() : []);
 

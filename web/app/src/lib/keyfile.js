@@ -29,7 +29,7 @@ import { parseEDNString } from 'edn-data';
 
 export const PANES = ['list', 'detail', 'side'];
 export const MAPS = ['normal', ...PANES, 'dialog', 'insert'];
-export const CONTEXTS = ['task', 'deliverable', 'screen', 'message', 'quota', 'settings', 'verbatim', 'spend'];
+export const CONTEXTS = ['task', 'deliverable', 'screen', 'secret', 'message', 'quota', 'settings', 'verbatim', 'spend'];
 export const MAX_BYTES = 64 * 1024;
 const MAX_STROKES = 4;
 
