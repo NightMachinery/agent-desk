@@ -743,7 +743,8 @@ read or not, else the item before in the list. After Previous, Next first
 goes forward again along the items Previous stepped back over, read or
 not, as a browser's Forward does, so it returns you to where you were;
 only then does it look for the next open item. Opening an item any other
-way (the list, a link) forgets that trail. The page fetches both
+way (the list, a link) forgets that trail. On a phone the list has the
+same Previous and Next at its bottom, with the number of open items. The page fetches both
 ahead once an item is shown, so they open at once (and are fetched again
 in the background); fetching ahead reads nothing and counts no view. Once you are done with an item, the page moves on: after you answer
 a question, approve or deny a screen request, or dismiss a question, and

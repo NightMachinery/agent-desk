@@ -23,7 +23,9 @@
   let stoppedCount = $state(0);
   let stoppedHidden = $state(0);
   import { sel, toggleAll, clear, prune, markSelected, pinSelected, selecting, deferSelected } from '../lib/select.svelte.js';
-  import { snapshot } from '../lib/nav.svelte.js';
+  import { snapshot, nav, navNext } from '../lib/nav.svelte.js';
+  import { back } from '../lib/steps.js';
+  import Icon from './Icon.svelte';
   import { ui, toggleSection, laterOpen, toggleLater, deliverableModes, deliverableModeLabel, showDeliverables, orderedSections, taskModes, taskModeLabel, taskSpans, showTasks } from '../lib/ui.svelte.js';
   import { act, left, patched, patchedGroups, READ_LEAVES } from '../lib/pending.svelte.js';
   import { hasDraft } from '../lib/drafts.js';
@@ -461,6 +463,18 @@
   </div>
 {/if}
 
+{#if !selecting() && !route.item}
+  <!-- A phone's list has the item page's Previous and Next too: Next opens
+       the next open item, Previous the item you were last on. -->
+  {@const next = navNext('')}
+  {@const open = nav.order.filter((id) => nav.open.has(id) && !nav.pinned.has(id)).length}
+  <nav class="list-stepper" aria-label="Previous and next" use:toastFloor>
+    <button data-cmd="prev" class="btn small" {...off(tip('Previous: back to the item you were on', 'prev'), [!back.length, 'No item visited yet'])} onclick={() => runCommand('prev-open')}><Icon name="prev" size={14} /> Previous</button>
+    <span class="faint pos">{open ? `${open} open` : 'Nothing open'}</span>
+    <button data-cmd="next" class="btn small" {...off(tip('Next open item', 'next'), [!next, 'Nothing is open'])} onclick={() => runCommand('next-open')}>Next <Icon name="next" size={14} /></button>
+  </nav>
+{/if}
+
 {#snippet markAll(ids, under = '')}
   <button class="mark-all" class:sub={!!under} data-cmd={under ? undefined : 'mark-all-read'}
     title={under ? `Mark the ${ids.length} unread in ${under} read` : `Mark all ${ids.length} read`}
@@ -867,6 +881,32 @@
     border: 1px solid var(--line-strong);
     box-shadow: var(--shadow);
     animation: rise 0.16s ease-out;
+  }
+  .list-stepper {
+    display: none;
+  }
+  @media (max-width: 900px) {
+    .list-stepper {
+      position: sticky;
+      bottom: 0;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 14px max(10px, env(safe-area-inset-bottom));
+      background: color-mix(in srgb, var(--panel) 92%, transparent);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid var(--line);
+    }
+    .list-stepper .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .list-stepper .pos {
+      font-size: 12.5px;
+    }
   }
   .bulk .x {
     padding: 0 8px;
