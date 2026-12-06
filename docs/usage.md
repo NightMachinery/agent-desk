@@ -113,6 +113,19 @@ what it retired:
 
     agent-desk: retires q-ex52 (same key ypaseo-merge)
 
+**A revised question.** When you rewrite a question that is still open
+(the user's message changed it, say), name the old one with
+`--replaces q-ID` (repeat it, or give `q-a,q-b`). The old question is
+superseded by the new one exactly as with `--key`: closed, its
+notifications taken back, marked superseded, and `answer` and messages to
+it refused. Writing "this replaces q-ID" in the body does nothing; only the
+flag does. You may replace only your own nodes' questions (a node you took
+over counts); another node's is refused. A question already answered keeps
+its answer, and the command says so:
+
+    agent-desk ask --blocked --re m-57kd --title 'Plan, revised' --replaces q-krm3 <<'Q' ... Q
+    agent-desk: replaces q-krm3
+
 **Several decisions at once.** `--choices FILE` adds multiple-choice
 questions, as many as needed (up to 30), each with 2 to 12 options:
 
@@ -245,7 +258,8 @@ This files a done report and sets the node's `status` to "Finished." (or
 "Finished; see report."). `--re` makes it the response to a message.
 `--key K` works as for questions: a newer done report of the same key in
 the project supersedes the older one, which counts as read and names its
-replacement.
+replacement. `--replaces d-ID` supersedes a done report of your own by
+hand, as for questions.
 
 **Deliverables.** When something is ready for the user to open or install
 (a deployment, an Android APK, a release), file a deliverable instead of a
@@ -266,7 +280,8 @@ machine has registered, such as `myapp://open?path=~/report.pdf&page=3`.
 is, how to try it and what you checked. `--key` names what it is a version
 of: a newer deliverable with the same key in the same project supersedes the
 older one, which leaves the Deliverables section and counts as read (it
-stays in its thread, and the section's All lists it). `--re` and `--re-chat`
+stays in its thread, and the section's All lists it). `--replaces b-ID`
+does the same for a deliverable of your own nodes without a key. `--re` and `--re-chat`
 work as for `tell`. Android packages (`.apk`) may be up to 256 MB.
 
 The dashboard lists deliverables in their own section, **Deliverables**,

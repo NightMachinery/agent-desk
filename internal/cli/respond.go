@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/NightMachinery/agent-desk/internal/desk"
@@ -69,7 +70,7 @@ func (r responding) apply(d *desk.Desk, node string, extra map[string]any) (ref,
 // try it on stdin. It is listed in Deliverables, above Responses, and may
 // respond to a message like any agent item.
 func (a *App) cmdDeliverable(args []string) error {
-	o, err := parse(args, []string{"quiet"}, append([]string{"title", "url", "key", "project", "node", "re", "re-chat"}, attachOpts...), 0, 0)
+	o, err := parse(args, []string{"quiet"}, append([]string{"title", "url", "key", "replaces", "project", "node", "re", "re-chat"}, attachOpts...), 0, 0)
 	if err != nil {
 		return err
 	}
@@ -122,6 +123,9 @@ func (a *App) cmdDeliverable(args []string) error {
 		if err != nil {
 			return nil, err
 		}
+		if err := retired.replaces(a, o, d, from, "deliverable", extra); err != nil {
+			return nil, err
+		}
 		e := a.event("deliverable", node, from, "cli", extra)
 		e.Title, e.Body, e.Ref = title, body, ref
 		retired.note(d, e)
@@ -147,23 +151,97 @@ func keyOpt(o opts, extra map[string]any) error {
 	return nil
 }
 
-// retiredItems remembers which items a keyed item supersedes, to say so
-// once it is committed.
+// retiredItems remembers which items a new item supersedes, by --key or
+// --replaces, to say so once it is committed.
 type retiredItems struct {
-	ids []string
-	key string
+	ids      []string // by key
+	key      string
+	replaced []string // by --replaces
+	kept     []string // answered questions --replaces named
 }
 
 func (r *retiredItems) note(d *desk.Desk, e store.Event) {
 	r.key = desk.KeyOf(e)
+	r.ids = nil
 	for _, id := range d.Retires(e) {
-		r.ids = append(r.ids, d.Display(id))
+		if !slices.Contains(r.replaced, d.Display(id)) {
+			r.ids = append(r.ids, d.Display(id))
+		}
 	}
+}
+
+// replaces checks --replaces and stores the items it names in
+// meta.replaces: items of the same kind on a node this session holds (its
+// own, or one it took over) or filed by this session. An answered
+// question is left out: it keeps its answer.
+func (r *retiredItems) replaces(a *App, o opts, d *desk.Desk, from ident.From, kind string, extra map[string]any) error {
+	r.replaced, r.kept = nil, nil
+	delete(extra, "replaces")
+	var toks []string
+	for _, kv := range o.seq {
+		if kv[0] == "replaces" {
+			toks = append(toks, strings.Split(kv[1], ",")...)
+		}
+	}
+	if len(toks) == 0 {
+		return nil
+	}
+	held := map[string]bool{}
+	for _, j := range a.held(d, from) {
+		held[j.Path] = true
+	}
+	var ids []string
+	for _, tok := range toks {
+		tok = strings.TrimSpace(tok)
+		if tok == "" {
+			if o.set["replaces"] && len(toks) == 1 {
+				return usagef("--replaces needs the id of the %s it revises", kindNoun(kind))
+			}
+			continue
+		}
+		x, err := d.Resolve(tok)
+		if err != nil {
+			return err
+		}
+		switch {
+		case x.Kind != kind:
+			return usagef("--replaces %s: that is not a %s; a %s replaces only another %s", tok, kindNoun(kind), kindNoun(kind), kindNoun(kind))
+		case !held[x.Path] && (from.Session == "" || sessionOf(x) != from.Session):
+			return usagef("--replaces %s: it is %s's, a node this session does not hold; replace only your own nodes' items (or take the node over first)", d.Display(x.ID), x.Path)
+		case kind == "ask" && d.AnswerID(x.ID) != "":
+			r.kept = append(r.kept, d.Display(x.ID))
+			continue
+		}
+		if !slices.Contains(ids, x.ID) {
+			ids = append(ids, x.ID)
+			r.replaced = append(r.replaced, d.Display(x.ID))
+		}
+	}
+	if len(ids) > 0 {
+		extra["replaces"] = ids
+	}
+	return nil
+}
+
+func kindNoun(kind string) string {
+	switch kind {
+	case "ask":
+		return "question"
+	case "done":
+		return "done report"
+	}
+	return kind
 }
 
 // report prints the retired items, once the write went through.
 func (r *retiredItems) report(a *App) {
+	if len(r.replaced) > 0 {
+		fmt.Fprintf(a.Stderr, "agent-desk: replaces %s\n", strings.Join(r.replaced, ", "))
+	}
 	if len(r.ids) > 0 {
 		fmt.Fprintf(a.Stderr, "agent-desk: retires %s (same key %s)\n", strings.Join(r.ids, ", "), r.key)
+	}
+	for _, id := range r.kept {
+		fmt.Fprintf(a.Stderr, "agent-desk: %s is answered already, so it keeps its answer\n", id)
 	}
 }

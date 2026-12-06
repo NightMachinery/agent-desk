@@ -63,6 +63,11 @@ type Desk struct {
 	// latestKeyed maps a keyed item's key (supersedeKey) to the newest
 	// item with that key: an older one is superseded.
 	latestKeyed map[string]string
+	// replacedBy maps an item a newer one of its kind named with
+	// --replaces (meta.replaces) to the newest such item; replacing holds
+	// the items that name any.
+	replacedBy map[string]string
+	replacing  map[string]bool
 
 	// display maps display ids to event ids, built on first use and shared
 	// by the copies a server makes per request.
@@ -736,9 +741,7 @@ func (d *Desk) DeliverableCount(f Filter) int {
 // "" when e has no key. Matching is per project, never per node: each run
 // of a recurring job may join a new node.
 func supersedeKey(e store.Event) string {
-	switch e.Kind {
-	case "deliverable", "ask", "done":
-	default:
+	if !supersedeKind(e.Kind) {
 		return ""
 	}
 	k := MetaString(e, "key")
@@ -758,30 +761,64 @@ func KeyOf(e store.Event) string {
 	return MetaString(e, "key")
 }
 
-// SupersededBy is the id of the newest item with e's key in its project
-// when that is not e, else "". An answered question is never superseded:
-// it keeps its answer.
-func (d *Desk) SupersededBy(e store.Event) string {
-	k := supersedeKey(e)
-	if k == "" {
-		return ""
+// ReplacesOf are the ids a deliverable, question or done report e names
+// with --replaces (meta.replaces): items of its kind it supersedes.
+func ReplacesOf(e store.Event) []string {
+	if supersedeKind(e.Kind) {
+		if xs, ok := metaValue(e, "replaces").([]any); ok {
+			out := make([]string, 0, len(xs))
+			for _, x := range xs {
+				if s, ok := x.(string); ok && s != "" {
+					out = append(out, s)
+				}
+			}
+			return out
+		}
 	}
-	by := d.latestKeyed[k]
-	if by == "" || by == e.ID || (e.Kind == "ask" && d.answers[e.ID] != "") {
-		return ""
-	}
-	return by
+	return nil
 }
 
-// Replaced are the items e superseded, oldest first.
+func supersedeKind(kind string) bool {
+	return kind == "deliverable" || kind == "ask" || kind == "done"
+}
+
+// indexReplaces records e's --replaces: each older item of e's kind it
+// names is superseded by e, unless a newer item names it too.
+func (d *Desk) indexReplaces(e store.Event) {
+	for _, id := range ReplacesOf(e) {
+		if x, ok := d.ByID[id]; ok && x.Kind == e.Kind && x.ID < e.ID {
+			d.replacedBy[id] = e.ID
+			d.replacing[e.ID] = true
+		}
+	}
+}
+
+// SupersededBy is the id of the item that superseded e, else "": the
+// newest item with e's key in its project when that is not e, or else the
+// newest one that named e with --replaces. An answered question is never
+// superseded: it keeps its answer.
+func (d *Desk) SupersededBy(e store.Event) string {
+	if e.Kind == "ask" && d.answers[e.ID] != "" {
+		return ""
+	}
+	if k := supersedeKey(e); k != "" {
+		if by := d.latestKeyed[k]; by != "" && by != e.ID {
+			return by
+		}
+	}
+	return d.replacedBy[e.ID]
+}
+
+// Replaced are the items e superseded, by key or by --replaces, oldest
+// first.
 func (d *Desk) Replaced(e store.Event) []string {
 	k := supersedeKey(e)
-	if k == "" || d.latestKeyed[k] != e.ID {
+	if (k == "" || d.latestKeyed[k] != e.ID) && !d.replacing[e.ID] {
 		return nil
 	}
 	var out []string
 	for _, x := range d.Events {
-		if x.ID != e.ID && supersedeKey(x) == k && d.SupersededBy(x) == e.ID {
+		if x.ID != e.ID && x.Kind == e.Kind && d.SupersededBy(x) == e.ID {
 			out = append(out, x.ID)
 		}
 	}

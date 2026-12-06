@@ -157,6 +157,10 @@ Agent side (only coordinators write; workers report to their parent):
       key in the project supersedes the older ones, whichever node filed
       them: older unanswered questions close (answered ones stay answered),
       older done reports count as read; it prints what it retires
+      ask, done and deliverable take --replaces ID (repeat, or a,b): the
+      revised version of items still open; they close exactly as with
+      --key. Only your own nodes' items (ones you took over count); an
+      answered question keeps its answer
   agent-desk tell [--notify] --title T                <<'R' ... R
   agent-desk tell --re <m-id|q-id|a-id|w-id> [--quiet] [--title T] <<'R' ... R
                                       respond to the user's message or answer
@@ -202,8 +206,8 @@ Agent side (only coordinators write; workers report to their parent):
                                       banner shows while you hold it
   agent-desk screen release | status [--host H]
   agent-desk answer <id> --from-chat 'text'   record an answer given in chat
-  agent-desk done --title T [--report FILE] [--key K]  <<'S' ... S   (agent-done calls this)
-  agent-desk deliverable --title T [--url URL] [--attach FILE --caption C]... [--key K] <<'D' ... D
+  agent-desk done --title T [--report FILE] [--key K] [--replaces d-ID]  <<'S' ... S   (agent-done calls this)
+  agent-desk deliverable --title T [--url URL] [--attach FILE --caption C]... [--key K] [--replaces b-ID] <<'D' ... D
                                       something the user can open or download now (a
                                       deployment, an APK): what it is and how to try it;
                                       --key K: a newer one with the same key supersedes it
@@ -218,7 +222,7 @@ User side:
   agent-desk screen grant|deny <q-id>   hand an agent the screen, or refuse it
   agent-desk answer <id> [--behavior B] [--notify-desktop V] [--notify-remote V] 'text'
                                       record, then type it into the asking session; a
-                                      superseded question (ask --key) is refused: answer
+                                      superseded question (ask --key/--replaces) is refused: answer
                                       the newer one, or record one given in chat (--from-chat)
   agent-desk reply <id|path> [--behavior B] [--notify-desktop V] [--notify-remote V] 'text'
                                       message the session behind an item or node; the
@@ -831,7 +835,7 @@ func (a *App) cmdJoin(args []string) error {
 }
 
 func (a *App) cmdAsk(args []string) error {
-	o, err := parse(args, []string{"blocked", "quiet"}, append([]string{"default", "title", "key", "project", "node", "choices", "on-answer", "re", "re-chat"}, attachOpts...), 0, 0)
+	o, err := parse(args, []string{"blocked", "quiet"}, append([]string{"default", "title", "key", "replaces", "project", "node", "choices", "on-answer", "re", "re-chat"}, attachOpts...), 0, 0)
 	if err != nil {
 		return err
 	}
@@ -924,6 +928,9 @@ func (a *App) cmdAsk(args []string) error {
 			if title == "" {
 				title = def
 			}
+		}
+		if err := retired.replaces(a, o, d, from, "ask", extra); err != nil {
+			return nil, err
 		}
 		e := a.event("ask", node, from, "cli", extra)
 		e.Level, e.Title, e.Body, e.Ref = level, title, body, ref
@@ -1873,7 +1880,7 @@ func (a *App) cmdOpen(args []string) (err error) {
 // cmdDone files a finished session's summary and report path, and sets its
 // status slot to say so, in one transaction.
 func (a *App) cmdDone(args []string) error {
-	o, err := parse(args, nil, append([]string{"title", "report", "key", "project", "node", "re", "re-chat"}, attachOpts...), 0, 0)
+	o, err := parse(args, nil, append([]string{"title", "report", "key", "replaces", "project", "node", "re", "re-chat"}, attachOpts...), 0, 0)
 	if err != nil {
 		return err
 	}
@@ -1911,6 +1918,9 @@ func (a *App) cmdDone(args []string) error {
 		// A done report may respond to a message, like any agent item.
 		ref, _, err := r.apply(d, node, extra)
 		if err != nil {
+			return nil, err
+		}
+		if err := retired.replaces(a, o, d, from, "done", extra); err != nil {
 			return nil, err
 		}
 		e := a.event("done", node, from, "cli", extra)

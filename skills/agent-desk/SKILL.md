@@ -125,6 +125,7 @@ File a decision you need, and raise it in chat as well, with its id:
   lets the user answer cold: the context, every option with its tradeoffs,
   your recommendation. Never point at earlier chat.
 - One question per `ask`; never refile one still open (`show --mine`).
+- Revising a question that is still open? Pass `--replaces q-ID`, so the old one closes.
 - A recurring question filed by successive runs takes `--key K`; the newest
   retires older unanswered ones in the project.
 

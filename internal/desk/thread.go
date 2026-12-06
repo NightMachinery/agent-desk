@@ -182,11 +182,13 @@ func (d *Desk) indexThreads() {
 		progress:  map[string]int{},
 	}
 	d.latestKeyed = map[string]string{}
+	d.replacedBy, d.replacing = map[string]string{}, map[string]bool{}
 	about := map[string][]string{} // thread root id: the generated messages in its thread so far
 	for i, e := range d.Events {
 		if k := supersedeKey(e); k != "" {
 			d.latestKeyed[k] = e.ID
 		}
+		d.indexReplaces(e)
 		x := e
 		switch e.Kind {
 		case "delivered":

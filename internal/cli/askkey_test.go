@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -119,4 +120,90 @@ func TestDoneKeySupersedes(t *testing.T) {
 	if plain := h.ok(nil, "", "show"); strings.Contains(plain, d1) || !strings.Contains(plain, plainID) {
 		t.Fatalf("show lists the superseded done report:\n%s", plain)
 	}
+}
+
+// ask --replaces: the named open questions of this session's nodes close
+// as with --key; another node's question is refused until taken over, an
+// answered one keeps its answer, and the supersede survives a merge.
+func TestAskReplaces(t *testing.T) {
+	h := newHarness(t)
+	a, b, c := h.as(sessA), h.as(sessB), h.as(sessC)
+	h.ok(a, "", "join", "--project", "yp", "harden/coord")
+	h.ok(b, "", "join", "--project", "yp", "other/coord")
+	q1 := h.ok(a, "Option A or B?", "ask", "--title", "Plan", "--blocked")
+	q2 := h.ok(a, "Two?", "ask", "--title", "Two", "--blocked")
+	q3 := h.ok(a, "Three?", "ask", "--title", "Three", "--default", "go")
+	answered := h.ok(a, "Done yet?", "ask", "--title", "Answered", "--blocked")
+	h.ok(nil, "", "answer", answered, "yes")
+	theirs := h.ok(b, "Theirs?", "ask", "--title", "Theirs", "--blocked")
+	report := h.ok(a, "Finished.", "done", "--title", "Report")
+
+	h.fails(a, "x", "not-an-id", "ask", "--title", "R", "--blocked", "--replaces", "not-an-id")
+	h.fails(a, "x", "not a question", "ask", "--title", "R", "--blocked", "--replaces", report)
+	h.fails(a, "x", "does not hold", "ask", "--title", "R", "--blocked", "--replaces", theirs)
+	h.fails(a, "x", "--replaces needs", "ask", "--title", "R", "--blocked", "--replaces", " ")
+
+	_, stderr, code := h.run(a, "Option A, B or C?", "ask", "--title", "Plan, revised", "--blocked", "--replaces", q1, "--replaces", answered)
+	if code != 0 || !strings.Contains(stderr, "replaces "+q1) || !strings.Contains(stderr, answered+" is answered already") {
+		t.Fatalf("ask --replaces: code %d, stderr %q", code, stderr)
+	}
+	_, stderr, code = h.run(a, "Both together?", "ask", "--title", "Two and three", "--blocked", "--replaces", q2+", "+q3)
+	if code != 0 || !strings.Contains(stderr, "replaces "+q2+", "+q3) {
+		t.Fatalf("comma list: code %d, stderr %q", code, stderr)
+	}
+	check := func(d *desk.Desk, old, byTitle string) {
+		t.Helper()
+		by := ""
+		for _, q := range d.Questions {
+			if q.Title == byTitle {
+				by = d.Display(q.ID)
+			}
+		}
+		e, _ := d.Resolve(old)
+		if got := d.SupersededBy(e); got == "" || d.Display(got) != by {
+			t.Fatalf("%s superseded by %q, want %s (%s)", old, got, by, byTitle)
+		}
+		eb, _ := d.Resolve(by)
+		found := false
+		for _, id := range d.Replaced(eb) {
+			found = found || d.Display(id) == old
+		}
+		if !found {
+			t.Fatalf("%s does not list %s as replaced", by, old)
+		}
+		for _, it := range d.OpenQuestions(desk.Filter{All: true}) {
+			if it.ID == old {
+				t.Fatalf("%s is still open", old)
+			}
+		}
+	}
+	d := h.loadDesk()
+	check(d, q1, "Plan, revised")
+	check(d, q2, "Two and three")
+	check(d, q3, "Two and three")
+	if ea, _ := d.Resolve(answered); d.SupersededBy(ea) != "" || d.AnswerID(ea.ID) == "" {
+		t.Fatal("an answered question was superseded")
+	}
+	h.fails(nil, "", "superseded by", "answer", q1, "late")
+	h.fails(nil, "", "superseded by", "reply", q2, "about the old one")
+
+	// Taken over, the other node's question may be replaced.
+	h.ok(c, "", "join", "--project", "yp", "--takeover", "other/coord")
+	h.ok(c, "Theirs, revised?", "ask", "--title", "Theirs 2", "--blocked", "--replaces", theirs)
+	check(h.loadDesk(), theirs, "Theirs 2")
+
+	// done --replaces works the same way: the old report counts as read.
+	h.ok(a, "Finished again.", "done", "--title", "Report 2", "--replaces", report)
+	d = h.loadDesk()
+	if e, _ := d.Resolve(report); d.SupersededBy(e) == "" || d.Unread(e.ID) {
+		t.Fatal("done --replaces left the old report current")
+	}
+
+	// Another machine sees the same after a merge.
+	other := newHarness(t)
+	other.host = "host-b"
+	snap := filepath.Join(t.TempDir(), "s.db")
+	h.ok(nil, "", "snapshot", snap)
+	other.ok(nil, "", "merge", snap)
+	check(other.loadDesk(), q1, "Plan, revised")
 }

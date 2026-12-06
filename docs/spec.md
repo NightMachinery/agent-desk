@@ -253,6 +253,14 @@ Event semantics:
   An answered question is never superseded. An older done report or
   deliverable counts as read. Each names its replacement in
   `superseded_by` (display id).
+- Replaced items: `ask`, `done` and `deliverable` may also carry
+  `meta.replaces`, a list of event ids of the same kind (`--replaces`), for
+  an item revised by hand (the user chose 2026-12-06, q-jkqs: an explicit
+  flag only, not a rule for `--re` replies). Each named older item is
+  superseded by the newest item naming it, with the same effects and the
+  same load-time computation as a key. The CLI accepts only items on a node
+  the filing session holds, or filed by it; an answered question is left
+  out.
 - `deliverable`: something the user can open or download now (a
   deployment, an Android package, a release): `meta.url` (an http or https address,
   or an app link such as `myapp://open?x=1` whose scheme is not
