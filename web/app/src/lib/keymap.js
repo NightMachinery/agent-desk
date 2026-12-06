@@ -278,9 +278,10 @@ function message() {
 }
 
 /** Marks the selection, or else the open item, read (dismissing a question).
- * Done with the item, it moves on as n does; a question moves on by itself
- * (Detail's moveOn, as Settings say). A draft keeps the item unread, and its
- * toast asks what to do, so d stays there. */
+ * Done with the item, the page moves on by itself (Detail's moveOn, as
+ * Settings say), as after answering. An item already read moves on as n
+ * does. A draft keeps the item unread, and its toast asks what to do, so d
+ * stays there. */
 const readToggle = () => cmdEl('read-toggle')?.getAttribute('aria-label');
 function markRead() {
   if (picking()) return click('bulk-read');
@@ -288,11 +289,7 @@ function markRead() {
   if (cmdEl('screen-deny')) return click('screen-deny'); // a screen request is not set aside: d denies it
   if (cmdEl('dismiss')) return click('dismiss');
   if (!readToggle()) return say('Already read');
-  if (readToggle() === 'Mark read') {
-    cmdEl('read-toggle').click();
-    flushSync(); // n must see it read: the list's snapshot (nav.open) follows in an effect
-    if (readToggle() === 'Mark read') return;
-  }
+  if (readToggle() === 'Mark read') return cmdEl('read-toggle').click(); // it moves on (or stays, with a draft)
   openOpen(1);
 }
 function markUnread() {
@@ -643,7 +640,7 @@ C('compose', 'Write in the first message box', focusComposer);
 C('insert', 'Back into the selected field (the one Esc left), else the first message box', insert);
 C('kill-word-backward', 'In a text box: delete the blanks, the line break, or the word or punctuation before the cursor (as in Doom)', () => void killBackward(document.activeElement), { palette: false });
 C('take', 'Take the recommendation or the default', () => click('quick', 'Not an open question'), tagged('quick', 'an open question with a recommendation or default'));
-C('read', 'Mark read and go to the next open item, as n does (a question: dismiss it)', after(markRead));
+C('read', 'Mark read (a question: dismiss it) and move on, as after answering', after(markRead));
 C('unread', 'Mark unread (a question: back to Needs you)', after(markUnread));
 C('pin', 'Pin or unpin', after(pin));
 C('defer', 'Defer or undefer: fold it under Deferred in its section, out of auto-navigation, until undeferred', after(deferItem));

@@ -277,8 +277,9 @@
     }
   }
 
-  // Once a question is dealt with (answered, approved, denied, dismissed) or
-  // a message is sent in a conversation, move on: on a wide screen to the
+  // Once an item is dealt with (a question answered, approved, denied or
+  // dismissed; any other item marked read, a deliverable's Dismiss and
+  // Works included) or a message is sent in a conversation, move on: on a wide screen to the
   // next open item in auto-navigation's order (moveon.js), on a phone back
   // to the list. The toast's Back returns to it, and so does N: the move is
   // a step in n and N's history (steps.js), and the button names N's key.
@@ -383,10 +384,13 @@
     // write on the desk: shown read at once, unread again if it is refused.
     if (opts.read) hold(e.id, opts.read);
     const shownRead = opts.read ? change([opts.read], { unread: false }) : null;
-    const queued = queueMessage('reply', { to, text, ...opts, ...(choice === 'compact' && { after_compaction: true }) }, to, { quiet: ui.nextAfterMessage, change: shownRead, box: 'reply:' + it.display_id });
+    const queued = queueMessage('reply', { to, text, ...opts, ...(choice === 'compact' && { after_compaction: true }) }, to, { quiet: !!opts.read || ui.nextAfterMessage, change: shownRead, box: 'reply:' + it.display_id });
     if (!queued && opts.read) (shownRead.failed(), release(e.id));
     if (queued && to !== e.id) replyingTo = null;
-    if (queued && ui.nextAfterMessage) moveOn(`Message on ${it.display_id} queued.`, null, true);
+    // Works is done with the item, as a read is: it moves on (or says so)
+    // like Mark read; a message moves on as Settings say for messages.
+    if (queued && opts.read) moveOn(`Works sent on ${it.display_id}; marked read.`);
+    else if (queued && ui.nextAfterMessage) moveOn(`Message on ${it.display_id} queued.`, null, true);
     return queued;
   }
   async function mark(read) {
@@ -397,7 +401,9 @@
         run: () => {
           const restore = discardDrafts(itemDraftKeys(ref.display));
           const unread = readDiscarded(ref);
-          toast('Draft discarded.', 'ok', 8000, { label: 'Undo', run: () => (restore(), unread()) });
+          // Still on it: move on as Mark read does; else only the toast.
+          if (route.item === ref.display) moveOn('Draft discarded; marked read.', () => (restore(), unread()));
+          else toast('Draft discarded.', 'ok', 8000, { label: 'Undo', run: () => (restore(), unread()) });
         },
       });
       return;
@@ -414,25 +420,24 @@
     const patch = question ? { unread: !read, dismissed: read } : { unread: !read };
     const sent = act([display], patch, question && read && !route.all ? ['needs'] : [], () =>
       post(read ? 'read' : 'unread', read ? { target: display } : { id: display }));
+    // Done with it, as after a question: move on (Settings, "after dealing
+    // with an item"), Undo leaving it unread again.
     if (question && read)
       moveOn(
         `Dismissed: out of Needs you, still open. ${e.level === 'blocked' ? 'The agent stays blocked until you answer.' : 'The agent goes ahead with its default unless you answer.'}`,
         () => act([display], { unread: true, dismissed: false }, [], () => post('unread', { id: display })).then(onchange),
       );
+    else if (read)
+      moveOn(`${display} marked read.`, () => {
+        release(eventId);
+        act([display], { unread: true }, [], () => post('unread', { id: display }))
+          .then(() => onchange())
+          .catch((err) => failed(err));
+      });
     try {
       await sent;
       if (question && !read) toast('Back in Needs you.', 'ok', 5000);
-      else if (!question && read)
-        toast('Marked read.', 'ok', 6000, {
-          label: 'Undo',
-          run: () => {
-            release(eventId);
-            act([display], { unread: true }, [], () => post('unread', { id: display }))
-              .then(() => onchange())
-              .catch((err) => failed(err));
-          },
-        });
-      else if (!question) toast('Marked unread.', 'ok');
+      else if (!read) toast('Marked unread.', 'ok');
       onchange();
     } catch (err) {
       if (held) release(eventId);

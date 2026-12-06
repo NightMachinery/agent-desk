@@ -712,12 +712,15 @@ block or a longer code span links. The org files link such ids to the item's
 heading when it is in the same file, and notifications carry the links for
 the notify command.
 Previous and Next at the bottom of an item walk the list in the order
-shown. Once you answer a question, approve or deny a screen request, or
-dismiss a question, the page moves on: on a wide screen to the next question
+shown. Once you are done with an item, the page moves on: after you answer
+a question, approve or deny a screen request, or dismiss a question, and
+after you mark any other item read (its read button, `d`, a deliverable's
+Dismiss or Works, or "Discard and mark read" while you are still on it).
+It moves on a wide screen to the next question
 still in the list (else the next item), skipping pinned items wherever they
 are listed, and back to the list when only pinned items are left; on a phone
 back to the list. Sending a message in a conversation moves on the same way.
-The toast's Back (Undo for a dismissal, also `u`) returns to it; `N` returns to it
+The toast's Back (Undo for a dismissal or a read, also `u`) returns to it; `N` returns to it
 too, without undoing, so the Back button shows `N`. Settings, "Move to the
 next item" (per device), turns either case off, so you stay on the item.
 An item the page moved you to, or that `n` or `N` opened (see

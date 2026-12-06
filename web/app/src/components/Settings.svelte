@@ -276,7 +276,7 @@
         <span class="key-name">Move to the next item</span>
         <span class="mono faint">this device</span>
       </div>
-      <label class="check"><input type="checkbox" checked={ui.nextAfterQuestion} onchange={(e) => ((ui.nextAfterQuestion = e.currentTarget.checked), saveUI())} /> after answering, approving, denying or dismissing a question</label>
+      <label class="check"><input type="checkbox" checked={ui.nextAfterQuestion} onchange={(e) => ((ui.nextAfterQuestion = e.currentTarget.checked), saveUI())} /> after dealing with an item: answering, approving, denying or dismissing a question, or marking any other item read (a deliverable's Dismiss and Works too)</label>
       <label class="check"><input type="checkbox" checked={ui.nextAfterMessage} onchange={(e) => ((ui.nextAfterMessage = e.currentTarget.checked), saveUI())} /> after sending a message in a conversation</label>
       <div class="origin"><span class="faint">On a wide screen, to the next open item in the auto-navigation order; on a phone, back to the list. Off: stay on the item.</span></div>
     </div>
