@@ -1546,8 +1546,18 @@ func (s *server) apiTarget(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.behaviors(d, &t)
-	if seat, ok := s.seatSnapshot()[t.Paseo]; ok && t.Paseo != "" && t.Via != "merge" {
-		t.Seat = &QuotaSeat{Account: seat.Account, Label: seat.Label}
+	if t.Paseo != "" && t.Via != "merge" {
+		if seat, ok := s.seatSnapshot()[t.Paseo]; ok {
+			t.Seat = &QuotaSeat{Account: seat.Account, Label: seat.Label}
+		}
+		// Events filed before the desk recorded models have none: its
+		// Paseo record says what it runs now.
+		if rec, ok := ident.PaseoRecord(s.a.paseoHome(), t.Paseo); ok && t.Model == "" {
+			t.Model, t.Effort = rec.RuntimeInfo.Model, rec.Config.Thinking
+			if t.Model == "" {
+				t.Model = rec.Config.Model
+			}
+		}
 	}
 	writeJSON(w, t)
 }

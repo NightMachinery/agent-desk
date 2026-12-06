@@ -304,7 +304,12 @@
   let targetFor = $state('');
   // Who gets the message about a new task: its account and model, as the
   // item page names an agent ("Claude work · Opus 5.5 High").
-  const receiver = (t) => [accountName({ seat: t.seat }), senderName({ agent: t.agent, model: t.model, effort: t.effort })].filter(Boolean).join(' · ');
+  // Without a model, the account alone ("Claude work"), not "Claude work · Claude".
+  function receiver(t) {
+    const account = accountName({ seat: t.seat });
+    const model = t.model || !account ? senderName({ agent: t.agent, model: t.model, effort: t.effort }) : '';
+    return [account, model].filter(Boolean).join(' · ');
+  }
   $effect(() => {
     const at = node;
     target = null;
