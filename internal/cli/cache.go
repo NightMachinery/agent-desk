@@ -202,7 +202,7 @@ func (a *App) cmdCache(cmd string, args []string) error {
 			return usagef("use agent-desk standby [<paseo-id>]")
 		}
 	}
-	own := a.Env.Getenv("PASEO_AGENT_ID")
+	own := ident.OwnPaseo(a.Env) // an OpenCode agent's too
 	if id == "" {
 		id = own
 	}

@@ -216,7 +216,12 @@ its answer); anything else is refused. A message with no response 15
 minutes after it was delivered is flagged "no response yet", and
 `show --mine` lists every message still awaiting your response.
 `agent-desk whoami` prints the nodes this session holds, one per line, and
-exits 1 when it holds none.
+exits 1 when it holds none. `agent-desk whoami --paseo-id` prints the
+Paseo agent this session is, or exits 1 outside Paseo: `PASEO_AGENT_ID`,
+else (an OpenCode agent, whose shell has none) the agent whose record runs
+its `OPENCODE_SESSION_ID`. agent-quotas and the shell's
+`agent-auto-continue-on` ask it rather than read the variable, so cache,
+standby and auto-continue work in OpenCode agents too.
 
 A substantive answer to something the user asked in chat is filed the same
 way, with the question in one line instead of an id:

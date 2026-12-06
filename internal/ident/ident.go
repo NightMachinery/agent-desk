@@ -317,6 +317,19 @@ func PaseoByNative(paseoHome, native string) (paseoRecord, bool) {
 	return paseoRecord{}, false
 }
 
+// OwnPaseo is the Paseo agent this process runs inside, or "": the
+// PASEO_AGENT_ID every process a Paseo agent starts inherits, else (an
+// OpenCode agent, whose shell has none, as Paseo runs one OpenCode server
+// for all of them) the agent whose record runs this session (Resolve).
+// The one place this is worked out: other tools ask
+// "agent-desk whoami --paseo-id" rather than repeat it.
+func OwnPaseo(env Env) string {
+	if id := env.Getenv("PASEO_AGENT_ID"); id != "" {
+		return id
+	}
+	return Resolve(env).Paseo
+}
+
 // Resolve reads the identity of the session behind this process.
 func Resolve(env Env) From {
 	get := env.Getenv

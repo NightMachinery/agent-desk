@@ -126,4 +126,15 @@ func TestOpenCode(t *testing.T) {
 	if f.Paseo != "" || f.Parent != "paseo:p-oc" {
 		t.Fatalf("opencode started by a paseo agent: %+v", f)
 	}
+
+	// OwnPaseo: PASEO_AGENT_ID first, else the OpenCode session's record.
+	if got := OwnPaseo(env(map[string]string{"AI_AGENT": "opencode", "OPENCODE_SESSION_ID": "ses_3"})); got != "p-oc" {
+		t.Fatalf("own paseo of an opencode agent: %q", got)
+	}
+	if got := OwnPaseo(env(map[string]string{"PASEO_AGENT_ID": "p-claude"})); got != "p-claude" {
+		t.Fatalf("own paseo from the environment: %q", got)
+	}
+	if got := OwnPaseo(env(map[string]string{"AI_AGENT": "opencode", "OPENCODE_SESSION_ID": "ses_9"})); got != "" {
+		t.Fatalf("an opencode session outside paseo: %q", got)
+	}
 }

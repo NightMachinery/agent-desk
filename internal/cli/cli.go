@@ -169,6 +169,7 @@ Agent side (only coordinators write; workers report to their parent):
   agent-desk ask --re <m-id|q-id|a-id|w-id> | --re-chat '...' --blocked|--default '...' [--title T] <<'Q' ... Q
                                       respond with a question: you need a decision first
   agent-desk whoami                   this session's nodes, one per line, or exit 1
+  agent-desk whoami --paseo-id        this session's Paseo agent id (OpenCode too), or exit 1
   agent-desk instructions [<path-prefix>] [--since 2d] [--format json]
                                       the user's messages to this run, word for word
   agent-desk hook prompt --agent claude|codex   the UserPromptSubmit hook that records them
@@ -1143,8 +1144,19 @@ func clipLine(s string, n int) string {
 // cmdWhoami prints the nodes the calling session holds, one per line, in
 // the order it joined them.
 func (a *App) cmdWhoami(args []string) error {
-	if _, err := parse(args, nil, nil, 0, 0); err != nil {
+	o, err := parse(args, []string{"paseo-id"}, nil, 0, 0)
+	if err != nil {
 		return err
+	}
+	// --paseo-id: this session's Paseo agent id, for agent-quotas and the
+	// shell (ident.OwnPaseo), without the desk.
+	if o.bools["paseo-id"] {
+		id := ident.OwnPaseo(a.Env)
+		if id == "" {
+			return errors.New("not inside a Paseo agent")
+		}
+		fmt.Fprintln(a.Stdout, id)
+		return nil
 	}
 	st, err := a.store()
 	if err != nil {

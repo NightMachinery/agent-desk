@@ -209,3 +209,13 @@ func TestLeaveMergesAcrossDesks(t *testing.T) {
 		t.Fatalf("leave events after the round trip: %d", n)
 	}
 }
+
+// whoami --paseo-id prints the session's Paseo agent (ident.OwnPaseo), the
+// one lookup agent-quotas and the shell use; outside Paseo it fails.
+func TestWhoamiPaseoID(t *testing.T) {
+	h := newHarness(t)
+	if got := h.ok(map[string]string{"PASEO_AGENT_ID": "0f7b1e2a-1111-4222-8333-444455556666"}, "", "whoami", "--paseo-id"); got != "0f7b1e2a-1111-4222-8333-444455556666" {
+		t.Fatalf("whoami --paseo-id: %q", got)
+	}
+	h.fails(h.as(sessA), "", "not inside a Paseo agent", "whoami", "--paseo-id")
+}
