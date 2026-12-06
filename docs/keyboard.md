@@ -167,8 +167,9 @@ entry reuses the letter of its short key (`p` pins, so `SPC b p` pins).
   previous open item, `o` its node, `w` what its session wrote, `e` export it
   with its conversation as one .org file.
 - `SPC i`: the message box: `i` write in it, `f` attach a file, `v` start or
-  stop a voice recording (also `M-'`, which works while you type too), `r`
-  pick a recording to insert its transcript, `n` "Notify me", `s` "Send
+  stop a voice recording (also `M-'`, which works while you type too, in
+  any text box with a microphone: the one you are typing in), `r` pick a
+  recording to insert its transcript, `n` "Notify me", `s` "Send
   how?", `x` discard the draft (with Undo; in the New task form, its draft),
   `c` stop replying to an entry, `a` in the New task form, pick where the
   task goes again (also `M-a`, which works while you type).

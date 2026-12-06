@@ -102,6 +102,20 @@ func TestVoiceCaptureResolveAndExpire(t *testing.T) {
 	}
 }
 
+// A box with no destination (a new task's details) records under the
+// desk's own node, which needs no session.
+func TestVoiceWithoutNode(t *testing.T) {
+	h := newHarness(t)
+	writeConfig(t, h, voiceTestConfig)
+	_, hd := testServer(t, h)
+	if rec := testVoiceRequest(t, hd, "POST", "", `{"node":""}`); rec.Node != voiceNoNode {
+		t.Fatalf("recording without a node filed at %q", rec.Node)
+	}
+	if code, _, _ := do(t, hd, "POST", "/api/recordings", `{"node":"nowhere/at/all"}`, dashboard); code != 404 {
+		t.Fatalf("an unknown node: %d", code)
+	}
+}
+
 func TestVoiceRetryAfterFailure(t *testing.T) {
 	h := newHarness(t)
 	h.ok(h.as(sessA), "", "join", "r1/coord")

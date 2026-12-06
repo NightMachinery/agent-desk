@@ -2119,6 +2119,17 @@ thread shows why. **Retry transcription** uses the saved audio and resumes the
 queued send when it succeeds. **Send without recording** queues the same
 message with a short note in place of the failed recording.
 
+**Every other text box** has the same Record voice and Recordings buttons: a
+new task's details, the note on each multiple-choice question, a
+care-taker's instructions and a prompt template. The token and the
+transcript work the same way, and a box whose text is a draft (a new task,
+the question notes) keeps an unfinished recording's token, so its
+transcript lands when the draft is opened again. These boxes send no audio,
+only the transcript: their File it, Answer, Start or Save waits until every
+recording in them is transcribed. A recording made outside a message box is
+filed under the desk's own node `_desk/voice`, and their Recordings lists
+every recording, to insert any transcript.
+
 Edit the transcript freely before sending; an edited transcript still counts
 as the recording's. If you delete a recording's token before its transcript
 arrives, **Send** asks whether to put it back at the end or leave it out,

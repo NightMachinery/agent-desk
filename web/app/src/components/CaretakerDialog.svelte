@@ -17,6 +17,8 @@
   import { SvelteSet } from 'svelte/reactivity';
   import Sheet from './Sheet.svelte';
   import ProviderPicker from './ProviderPicker.svelte';
+  import VoiceArea from './VoiceArea.svelte';
+  import { WAIT_VOICE } from '../lib/why.js';
 
   /** wards: the candidate cards of api/quota; host: the machine this
    * dashboard runs on; presets: the [quota] profiles of the wards' machines. */
@@ -43,6 +45,7 @@
   let model = $state('');
   let thinking = $state('');
   let text = $state('');
+  let textWaits = $state(false); // a recording in the instructions is not transcribed yet
   let starting = $state(false);
   let failed = $state('');
   let now = $state(Date.now());
@@ -69,7 +72,7 @@
 
   async function start(e) {
     e?.preventDefault();
-    if (!profile || starting || !chosen.length) return;
+    if (!profile || starting || !chosen.length || textWaits) return;
     starting = true;
     failed = '';
     const several = groups.length > 1;
@@ -134,7 +137,7 @@
 
     <label class="instructions">
       <span class="lbl">Instructions</span>
-      <textarea rows="3" bind:value={text} disabled={starting} placeholder="Optional: what to watch, what to leave alone"></textarea>
+      <VoiceArea rows="3" bind:value={text} bind:pending={textWaits} disabled={starting} placeholder="Optional: what to watch, what to leave alone" />
     </label>
 
     {#if failed}<p class="err">{failed}</p>{/if}
@@ -142,7 +145,7 @@
     <footer>
       <span class="profile faint" title="The profile handed to launch_command">{profileSummary(providers, provider, model, thinking)}</span>
       <button data-cmd="sheet-close" type="button" class="btn" onclick={close}>Cancel</button>
-      <button type="submit" class="btn primary" data-keys="none" {...off(undefined, [starting, 'Wait: starting the care-taker'], [loading && !providers.length, 'Wait: loading the providers'], [!chosen.length, 'Check at least one agent'], [!profile, 'Pick a provider first'])}>
+      <button type="submit" class="btn primary" data-keys="none" {...off(undefined, [starting, 'Wait: starting the care-taker'], [textWaits, WAIT_VOICE], [loading && !providers.length, 'Wait: loading the providers'], [!chosen.length, 'Check at least one agent'], [!profile, 'Pick a provider first'])}>
         {starting ? 'Starting…' : groups.length > 1 ? `Start ${groups.length} care-takers` : 'Start care-taker'}
       </button>
     </footer>
@@ -236,7 +239,7 @@
     display: flex;
     flex-direction: column;
   }
-  textarea {
+  .instructions :global(textarea) {
     font: inherit;
     font-size: 14px;
     padding: 7px 8px;

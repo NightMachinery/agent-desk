@@ -1,6 +1,5 @@
 <script>
-  import LazyPanel from './LazyPanel.svelte';
-  import { onDestroy, tick, untrack } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { tip } from '../lib/shortcuts.js';
   // A text box that sends on ⌘/Ctrl+Enter, with optional quick replies.
   // Given a target, the Send button uses its resolved behaviour, a menu
@@ -13,8 +12,9 @@
   import Icon from './Icon.svelte';
   import { toast } from '../lib/toast.svelte.js';
   import Sheet from './Sheet.svelte';
-  import { captureVoice, placeBlock, transcriptBlock, voiceToken, voiceTokens } from '../lib/voice.js';
-  import { sortVoice } from '../lib/voicetext.js';
+  import { VoiceBox } from '../lib/voicebox.svelte.js';
+  import VoiceButtons from './VoiceButtons.svelte';
+  import VoiceNotes from './VoiceNotes.svelte';
   import { off } from '../lib/why.js';
   import { openImage } from '../lib/viewer.svelte.js';
 
@@ -32,7 +32,9 @@
   // moves on, with Undo running restore); else a toast offers Undo.
   // active (bindable) says the box holds something unsent: text, files or
   // a recording; the item page keeps such a box docked in view.
-  let { voiceNode = '', draft = '', id = undefined, label, placeholder, send, hint = '', quick = [], sendLabel = 'Send', target = null, compose = null, ready = false, alongside = [], linked = [], ondiscard = null, active = $bindable(false) } = $props();
+  // wait, when set, says why Send must wait (a recording in the questions
+  // above, components/Choices.svelte).
+  let { wait = '', voiceNode = '', draft = '', id = undefined, label, placeholder, send, hint = '', quick = [], sendLabel = 'Send', target = null, compose = null, ready = false, alongside = [], linked = [], ondiscard = null, active = $bindable(false) } = $props();
   let text = $state('');
   let busy = $state(false);
   let menu = $state(false);
@@ -45,184 +47,26 @@
   let dragging = $state(false);
   let seq = 0;
   let textarea = $state();
-  let capture = $state.raw(null);
-  let micBusy = $state(false);
-  let voiceError = $state('');
-  let recordingBin = $state(false);
-  let voiceDraft = $state([]);
-  let voiceStatus = $state({});
   let missing = $state(null);
   let missingOpen = $state(false);
-  const preview = $derived([...new Set(voiceTokens(text).map(({ id }) => id))].map((id) => voiceStatus[id]).filter(Boolean));
-  const hasVoice = $derived(voiceDraft.length > 0);
+  // The voice side (lib/voicebox.svelte.js): the microphone, the tokens and
+  // transcripts in the text, and its recordings, saved as voice:<draft>.
+  const voice = new VoiceBox({ get: () => text, set: (v) => (text = v), el: () => textarea, node: () => voiceNode });
   $effect(() => {
-    active = !!text.trim() || files.length > 0 || !!capture || hasVoice;
+    active = !!text.trim() || files.length > 0 || !!voice.capture || voice.has;
   });
   let closed = false;
 
-  function rememberVoice(entries) {
-    voiceDraft = entries;
-    saveDraft('voice:' + draftOf, entries, !entries.length);
-  }
-
-  function changeText(start, end, value) {
-    const from = textarea?.selectionStart ?? 0;
-    const to = textarea?.selectionEnd ?? from;
-    text = text.slice(0, start) + value + text.slice(end);
-    const move = (position) => position <= start ? position : position >= end ? position + value.length - (end - start) : start + value.length;
-    if (textarea === document.activeElement) {
-      const nextStart = move(from);
-      const nextEnd = move(to);
-      const updated = text;
-      void tick().then(() => {
-        if (text === updated && textarea === document.activeElement) textarea.setSelectionRange(nextStart, nextEnd);
-      });
-    }
-  }
-
-  function updateVoice(rec, key) {
-    if (closed || key !== draftOf || !voiceDraft.some((item) => item.id === rec.id)) return;
-    voiceStatus[rec.id] = rec;
-    const tokens = voiceTokens(text).filter((token) => token.id === rec.id).reverse();
-    if (rec.status === 'ready') {
-      const block = transcriptBlock(rec.text);
-      for (const token of tokens) changeText(token.start, token.end, placeBlock(text, token.start, token.end, block));
-      if (tokens.length) rememberVoice(voiceDraft.map((item) => item.id === rec.id ? { id: rec.id, block } : item));
-    } else {
-      const marker = voiceToken(rec);
-      for (const token of tokens) if (token.token !== marker) changeText(token.start, token.end, marker);
-    }
-  }
-
   $effect(() => {
-    const key = draft;
-    const ids = voiceDraft.filter(({ block }) => !block).map(({ id }) => id);
-    if (!ids.length) return;
-    let stopped = false;
-    let timer;
-    async function refreshVoice() {
-      await Promise.allSettled(ids.map(async (id) => {
-        try {
-          const state = await get(`recordings/${id}`);
-          if (!stopped) updateVoice(state, key);
-        } catch (err) {
-          if (!stopped && err.message === 'Recording is unavailable') {
-            voiceStatus[id] = { id, status: 'failed', error: err.message };
-          }
-        }
-      }));
-      if (!stopped) timer = setTimeout(refreshVoice, 750);
-    }
-    void refreshVoice();
-    return () => { stopped = true; clearTimeout(timer); };
+    void draft;
+    return voice.watch();
   });
 
   onDestroy(() => {
     closed = true;
     stopWatch();
-    void capture?.stop();
+    voice.destroy();
   });
-
-  async function toggleMic() {
-    if (capture) {
-      const current = capture;
-      micBusy = true;
-      await current.stop();
-      if (capture === current) capture = null;
-      micBusy = false;
-      return;
-    }
-    const key = draftOf;
-    const start = textarea?.selectionEnd ?? text.length;
-    const original = text;
-    const node = voiceNode;
-    micBusy = true;
-    voiceError = '';
-    try {
-      const current = await captureVoice(node, (rec) => updateVoice(rec, key), (err) => {
-        if (key === draftOf && !closed) voiceError = err.message;
-      });
-      if (closed || draftOf !== key) {
-        void current.stop();
-        return;
-      }
-      capture = current;
-      void current.ended.then(() => { if (capture === current) capture = null; });
-      const rec = current.rec;
-      rememberVoice([...voiceDraft, { id: rec.id }]);
-      voiceStatus[rec.id] = rec;
-      if (original === text) changeText(start, start, voiceToken(rec));
-      else text += (text ? ' ' : '') + voiceToken(rec);
-    } catch (err) {
-      if (key === draftOf && !closed) voiceError = err.message;
-    } finally {
-      micBusy = false;
-    }
-  }
-
-  function insertRecording(rec) {
-    const block = transcriptBlock(rec.text);
-    const start = textarea?.selectionStart ?? text.length;
-    const end = textarea?.selectionEnd ?? start;
-    if (text.includes(block)) {
-      recordingBin = false;
-      return;
-    }
-    changeText(start, end, placeBlock(text, start, end, block));
-    rememberVoice([...voiceDraft.filter((item) => item.id !== rec.id), { id: rec.id, block }]);
-    recordingBin = false;
-  }
-
-  // A recording deleted under Recordings leaves no token behind to send.
-  function forgetRecording(rec) {
-    for (const token of voiceTokens(text).filter((t) => t.id === rec.id).reverse()) {
-      const space = text[token.end] === ' ' ? 1 : 0;
-      changeText(token.start, token.end + space, '');
-    }
-    rememberVoice(voiceDraft.filter((item) => item.id !== rec.id));
-    delete voiceStatus[rec.id];
-  }
-
-  function expandTokens(start, end) {
-    const intersect = voiceTokens(text).filter((token) => token.start < end && start < token.end);
-    if (intersect.length) {
-      start = Math.min(start, intersect[0].start);
-      end = Math.max(end, intersect.at(-1).end);
-    }
-    return [start, end];
-  }
-
-  function beforeInput(e) {
-    const el = e.currentTarget;
-    const from = el.selectionStart;
-    const to = el.selectionEnd;
-    if (e.inputType.startsWith('delete') && e.inputType !== 'deleteByCut') {
-      const [start, end] = expandTokens(
-        from === to && e.inputType.endsWith('Backward') ? from - 1 : from,
-        from === to && e.inputType.endsWith('Forward') ? to + 1 : to,
-      );
-      if ((start < from || end > to) && voiceTokens(text).some((token) => token.start < end && start < token.end)) {
-        e.preventDefault();
-        changeText(start, end, '');
-        void tick().then(() => el.setSelectionRange(start, start));
-      }
-    } else if (e.inputType.startsWith('insert')) {
-      const [start, end] = expandTokens(from, to);
-      if (start !== from || end !== to) {
-        el.setSelectionRange(end, end);
-        if (e.cancelable && e.data != null) {
-          e.preventDefault();
-          changeText(end, end, e.data);
-          void tick().then(() => el.setSelectionRange(end + e.data.length, end + e.data.length));
-        }
-      }
-    }
-  }
-
-  function oncut(e) {
-    const el = e.currentTarget;
-    if (el.selectionStart !== el.selectionEnd) el.setSelectionRange(...expandTokens(el.selectionStart, el.selectionEnd));
-  }
 
   let draftOf = null; // the box whose text is in the field
   let stopWatch = () => {};
@@ -234,9 +78,7 @@
     const next = typeof v === 'string' ? v : '';
     if (next === text) return;
     text = next;
-    for (const { id } of voiceTokens(text)) {
-      if (!voiceDraft.some((item) => item.id === id)) voiceDraft.push({ id });
-    }
+    voice.adopt();
   }
   $effect(() =>
     onDraftChange((key) => {
@@ -252,7 +94,7 @@
   function discard() {
     const restore = discardDrafts([draftOf, 'voice:' + draftOf, ...linked]);
     text = '';
-    voiceDraft = [];
+    voice.entries = [];
     if (ondiscard) ondiscard(restore);
     else toast('Draft discarded.', 'ok', 8000, { label: 'Undo', run: restore });
   }
@@ -263,9 +105,7 @@
     const next = typeof v === 'string' ? v : '';
     if (next === text) return;
     text = next;
-    for (const { id } of voiceTokens(text)) {
-      if (!voiceDraft.some((item) => item.id === id)) voiceDraft.push({ id });
-    }
+    voice.adopt();
     if (next.trim()) toast('Picked up the draft from your other device.', 'info', 3000);
   }
   $effect(() => {
@@ -273,15 +113,9 @@
     const t = text;
     if (k !== draftOf) {
       draftOf = k;
-      void untrack(() => capture?.stop());
-      capture = null;
-      voiceStatus = {};
-      voiceError = '';
-      voiceDraft = loadDraft('voice:' + k) ?? [];
+      untrack(() => voice.open(k));
       text = loadDraft(k) ?? '';
-      for (const { id } of voiceTokens(text)) {
-        if (!voiceDraft.some((item) => item.id === id)) voiceDraft.push({ id });
-      }
+      untrack(() => voice.adopt());
       clearFiles();
       notify = { desktop: '', remote: '' };
       stopWatch();
@@ -298,7 +132,8 @@
   const sendWhy = $derived(/** @type {[unknown, string][]} */ ([
     [busy, SENDING],
     [uploading, UPLOADING],
-    [!(text.trim() || ready || readyFiles.length || hasVoice), 'Nothing to send yet: write a message, pick an option or attach a file'],
+    [!!wait, wait],
+    [!(text.trim() || ready || readyFiles.length || voice.has), 'Nothing to send yet: write a message, pick an option or attach a file'],
   ]));
 
   function sizeText(n) {
@@ -343,9 +178,7 @@
       e.preventDefault();
       addFiles(list);
     } else {
-      const el = e.currentTarget;
-      const [start, end] = expandTokens(el.selectionStart, el.selectionEnd);
-      if (start !== el.selectionStart || end !== el.selectionEnd) el.setSelectionRange(end, end);
+      voice.paste(e);
     }
   }
   function ondrop(e) {
@@ -368,9 +201,8 @@
   const remoteName = $derived(target?.remote_label || 'Phone');
 
   async function submit(value = text, behavior = '', allowMissing = false, via = send) {
-    if (busy || uploading) return;
-    const status = Object.fromEntries(Object.entries(voiceStatus).map(([id, rec]) => [id, rec.status]));
-    const { used, ask: removed } = sortVoice(value, voiceDraft, status);
+    if (busy || uploading || wait) return;
+    const { used, ask: removed } = voice.sort(value);
     if (!allowMissing && removed.length) {
       missing = { value, behavior, removed, via };
       missingOpen = true;
@@ -387,12 +219,12 @@
       if (readyFiles.length) opts.media = readyFiles.map((f) => f.ref);
       if (used.length) opts.voice_recordings = used.map(({ id }) => id);
       if (await via(value, opts)) {
-        if (draftOf === key) void capture?.stop();
+        if (draftOf === key) void voice.capture?.stop();
         clearDraft(key);
         clearDraft('voice:' + key);
         if (draftOf === key) {
           text = '';
-          rememberVoice([]);
+          voice.remember([]);
           notify = { desktop: '', remote: '' };
           clearFiles();
         }
@@ -405,27 +237,9 @@
 
   async function restoreMissing() {
     const choices = missing;
-    const key = draftOf;
     missing = null;
     missingOpen = false;
-    const entries = await Promise.allSettled(choices.removed.map(({ id }) => get(`recordings/${id}`)));
-    if (closed || draftOf !== key) return;
-    for (const entry of entries) {
-      if (entry.status !== 'fulfilled') {
-        voiceError = 'A removed recording is no longer available.';
-        continue;
-      }
-      const rec = entry.value;
-      if (rec.status === 'ready') {
-        const block = transcriptBlock(rec.text);
-        text += placeBlock(text, text.length, text.length, block);
-        rememberVoice(voiceDraft.map((item) => item.id === rec.id ? { id: rec.id, block } : item));
-      } else {
-        text += (text ? '\n\n' : '') + voiceToken(rec);
-        voiceStatus[rec.id] = rec;
-      }
-    }
-    if (entries.every((entry) => entry.status === 'fulfilled')) await submit(text, choices.behavior, true, choices.via);
+    if (await voice.restore(choices.removed)) await submit(text, choices.behavior, true, choices.via);
   }
 
   /** Sends what is in the box, as ⌘/Ctrl+Enter there does (for the
@@ -460,7 +274,7 @@
   });
 </script>
 
-<div class="composer" class:dragging role="group"
+<div class="composer" class:dragging role="group" data-scope
   ondragover={(e) => { if (e.dataTransfer?.types?.includes('Files')) { e.preventDefault(); dragging = true; } }}
   ondragleave={() => (dragging = false)} {ondrop}>
   {#if label}<label class="label" for={id}>{label}</label>{/if}
@@ -472,14 +286,8 @@
   {#if defSupport && !defSupport.supported}
     <div class="finished">Your default, {behaviorLabel[def].toLowerCase()}, is unavailable here: {defSupport.why}.</div>
   {/if}
-  <textarea {id} class="input" rows="3" {placeholder} bind:this={textarea} bind:value={text} {onkeydown} {onpaste} onbeforeinput={beforeInput} {oncut} disabled={busy}></textarea>
-  {#if voiceError}<div class="voice-error" role="alert">{voiceError}</div>{/if}
-  {#each preview as rec (rec.id)}
-    {#if rec.partial}<div class="voice-preview" aria-live="polite">{rec.partial}</div>{/if}
-    {#if rec.error}
-      <div class="voice-error">{rec.error} <button data-cmd="voice-recordings" class="btn small" onclick={() => (recordingBin = true)}>Recordings</button></div>
-    {/if}
-  {/each}
+  <textarea {id} class="input" rows="3" {placeholder} bind:this={textarea} bind:value={text} {onkeydown} {onpaste} onbeforeinput={voice.beforeinput} oncut={voice.oncut} disabled={busy}></textarea>
+  <VoiceNotes {voice} {text} />
   {#if files.length}
     <ul class="files">
       {#each files as f (f.key)}
@@ -499,12 +307,7 @@
       <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 4.5 5.8 9.2a1.3 1.3 0 0 0 1.9 1.9l5-5a2.7 2.7 0 0 0-3.8-3.8l-5 5a4 4 0 0 0 5.7 5.7l4.2-4.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
       <span class="lbl">Attach</span>
     </button>
-    {#if voiceNode}
-      <button data-cmd="voice-toggle" class="btn ghost small attach" class:recording={!!capture} aria-label={capture ? 'Stop recording' : 'Record voice'} {...off(tip(capture ? 'Stop recording' : 'Record a voice message', 'voice-toggle'), [busy, SENDING], [micBusy, 'Wait: the recorder is starting or stopping'])} onclick={toggleMic}>
-        <Icon name={capture ? 'stop' : 'mic'} size={14} /><span class="lbl">{capture ? 'Stop recording' : 'Record voice'}</span>
-      </button>
-      <button data-cmd="voice-recordings" class="btn ghost small attach" aria-label="Recordings" title={tip('Your recordings: insert one\'s transcript here', 'voice-recordings')} onclick={() => (recordingBin = true)}><Icon name="tape" size={14} /><span class="lbl">Recordings</span></button>
-    {/if}
+    {#if voiceNode}<VoiceButtons {voice} node={voiceNode} why={[[busy, SENDING]]} />{/if}
     <!-- Always in the row, hidden with no draft: typing must not move Send
          to a second row (the item page docks this box). -->
     <button data-cmd="draft-discard" class="btn ghost small discard" class:idle={!(text.trim() || linkedFilled)} aria-label="Discard" tabindex={text.trim() || linkedFilled ? undefined : -1}
@@ -523,7 +326,7 @@
     <span class="hint faint" title={hint || undefined}>{hint}</span>
     <div class="sends">
     {#each alongside as a (a.label)}
-      <button data-cmd={a.cmd} class="btn small alongside" {...off(tip(a.title, a.cmd), [busy, SENDING], [uploading, UPLOADING])} onclick={() => submit(a.wrap ? a.wrap(text.trim()) : text.trim(), '', false, a.send ?? send)}>{a.label}</button>
+      <button data-cmd={a.cmd} class="btn small alongside" {...off(tip(a.title, a.cmd), [busy, SENDING], [uploading, UPLOADING], [!!wait, wait])} onclick={() => submit(a.wrap ? a.wrap(text.trim()) : text.trim(), '', false, a.send ?? send)}>{a.label}</button>
     {/each}
     <div class="split">
       <button data-cmd="send" class="btn primary small main" onclick={() => submit()} {...off(tip(behaviorHelp[def] || 'Send', 'send'), ...sendWhy)}>
@@ -538,10 +341,6 @@
     </div>
   </div>
 </div>
-
-<Sheet bind:open={recordingBin} title="Recordings">
-  {#if recordingBin}<LazyPanel view={import('./Recordings.svelte')} node={voiceNode} insert={insertRecording} forget={forgetRecording} />{/if}
-</Sheet>
 
 <Sheet bind:open={missingOpen} title="Recording removed">
   {#if missing}
@@ -617,16 +416,6 @@
       padding: 0 8px;
     }
   }
-  .attach.recording {
-    color: var(--blocked);
-  }
-  .voice-preview, .voice-error {
-    font-size: 13px;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
-  .voice-preview { color: var(--muted); }
-  .voice-error { color: var(--blocked); }
   .label {
     font-weight: 600;
     font-size: 13px;

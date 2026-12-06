@@ -15,5 +15,9 @@ export function off(title, ...why) {
   return { disabled: false, title, 'data-tip-what': undefined };
 }
 
+/** The reason while a text box still waits on a recording's transcript
+ * (components/VoiceArea.svelte). */
+export const WAIT_VOICE = 'Wait: a recording is still being transcribed';
+
 /** The reason while a request this control started is still running. */
 export const BUSY = 'Wait: the last request is still running';

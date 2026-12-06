@@ -259,6 +259,9 @@ func readVoiceRequest(w http.ResponseWriter, r *http.Request, s *server) (voiceR
 	return body, true
 }
 
+// voiceNoNode is where a recording made for no destination is filed.
+const voiceNoNode = desk.SystemPrefix + "/voice"
+
 func (s *server) apiRecordingStart(w http.ResponseWriter, r *http.Request) {
 	body, ok := readVoiceRequest(w, r, s)
 	if !ok {
@@ -287,10 +290,15 @@ func (s *server) apiRecordingStart(w http.ResponseWriter, r *http.Request) {
 		voiceAPIError(w, err)
 		return
 	}
-	_, _, node, _, err := replyTarget(d, body.Node)
-	if err != nil {
-		jsonError(w, 404, "Unknown recording destination")
-		return
+	// A box that sends to no session (a new task's details, a prompt
+	// template) records under the desk's own node: only its transcript is
+	// used.
+	node := voiceNoNode
+	if body.Node != "" {
+		if _, _, node, _, err = replyTarget(d, body.Node); err != nil {
+			jsonError(w, 404, "Unknown recording destination")
+			return
+		}
 	}
 	if len(s.voice.runs) >= maxVoiceJobs {
 		jsonError(w, 409, "Too many active recordings")

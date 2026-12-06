@@ -20,7 +20,8 @@
   import { askStatus, noteLabel, toldText, stateLabel, deferOff, DEFER_WHY, QUOTA_WHY } from '../lib/taskstatus.js';
   import ReopenForm from './ReopenForm.svelte';
   import DropWhy from './DropWhy.svelte';
-  import { off, BUSY } from '../lib/why.js';
+  import { off, BUSY, WAIT_VOICE } from '../lib/why.js';
+  import VoiceArea from './VoiceArea.svelte';
   import { listDrafts, loadDraft, saveDraft, clearDraft, discardDrafts } from '../lib/drafts.js';
   import { untrack } from 'svelte';
   import { failed } from '../lib/errors.svelte.js';
@@ -303,11 +304,13 @@
 
   // A title is optional when there are details: the agent names the task
   // (agent-desk task title), and the brief's first line stands in until then.
-  const canFile = $derived(!!(title.trim() || brief.trim() || readyRefs.length) && !!node && !filing && !uploading);
+  let briefWaits = $state(false); // a recording in the details is not transcribed yet
+  const canFile = $derived(!!(title.trim() || brief.trim() || readyRefs.length) && !!node && !filing && !uploading && !briefWaits);
   // Why File it is disabled right now, the same conditions as canFile.
   const fileWhy = $derived(/** @type {[unknown, string][]} */ ([
     [filing, 'Wait: filing'],
     [uploading, 'Wait: the files are still uploading'],
+    [briefWaits, WAIT_VOICE],
     [!node, 'Pick where it goes first'],
     [!(title.trim() || brief.trim() || readyRefs.length), 'Write what it is first'],
   ]));
@@ -484,7 +487,7 @@
     <form class="add" bind:this={formEl} tabindex="-1" onsubmit={file} onkeydown={formKeys} {onpaste} {ondrop} ondragover={(e) => e.preventDefault()}>
       <!-- Focused once the recipient is picked (focusDetails), even when
            something else has focus, which the autofocus attribute skips. -->
-      <textarea id="task-details" class="input" rows="4" placeholder="What needs doing: what you saw, what done looks like" bind:value={brief} aria-label="Details"></textarea>
+      <VoiceArea id="task-details" class="input" rows="4" placeholder="What needs doing: what you saw, what done looks like" bind:value={brief} bind:pending={briefWaits} aria-label="Details" />
       <input id="task-title" class="input" placeholder="Title (optional: the agent names it from the details)" bind:value={title} aria-label="Task title" />
       <div class="types" role="radiogroup" aria-label="Type">
         {#each types as t (t)}

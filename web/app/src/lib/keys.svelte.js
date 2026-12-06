@@ -255,7 +255,7 @@ const visible = (el) => el.getClientRects().length > 0 && getComputedStyle(el).v
 export function cmdEl(name) {
   const all = [...document.querySelectorAll(`[data-cmd="${name}"]`)].filter(visible);
   const inPane = paneEl();
-  // A card tagged data-scope (an out-of-quota agent) holding focus: its own button first.
+  // A card tagged data-scope (an out-of-quota agent, a text box with voice) holding focus: its own button first.
   const scope = document.activeElement?.closest?.('[data-scope]');
   return /** @type {HTMLElement | undefined} */ (all.find((el) => scope?.contains(el)) ?? all.find((el) => inPane?.contains(el)) ?? all[0]);
 }

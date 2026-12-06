@@ -32,7 +32,7 @@
   import DropWhy from './DropWhy.svelte';
   import ReplyingTo from './ReplyingTo.svelte';
   import { focusBoxIn, replyRef } from '../lib/replyto.js';
-  import { off } from '../lib/why.js';
+  import { off, WAIT_VOICE } from '../lib/why.js';
   import { failed } from '../lib/errors.svelte.js';
 
   // loading: {id, title} of the item being opened while item is null, so
@@ -54,6 +54,7 @@
   const sess = $derived(e ? sessionOf(e) : '');
   let choiceLines = $state('');
   let choiceCount = $state(0);
+  let choiceWaits = $state(false); // a note above still waits on a recording
   /** @type {{ sendNow: () => unknown } | undefined} */
   let answerBox = $state();
   // An answer, message or response is shown inside its conversation, marked;
@@ -714,7 +715,7 @@
     {:else if isQuestion && !item.answered && !answerQueued}
       {#if e.meta?.choices}
         <section class="act">
-          <Choices choices={e.meta.choices} draft={'choices:' + it.display_id} bind:lines={choiceLines} bind:count={choiceCount} onsubmit={() => answerBox?.sendNow()} />
+          <Choices choices={e.meta.choices} draft={'choices:' + it.display_id} voiceNode={e.path} bind:lines={choiceLines} bind:count={choiceCount} bind:waiting={choiceWaits} onsubmit={() => answerBox?.sendNow()} />
         </section>
       {/if}
       <section class="act msgbox" class:after-choices={!!e.meta?.choices} class:dock={dock === 'answer'} {...boxFocus('answer')}>
@@ -729,6 +730,7 @@
           placeholder={e.meta?.choices ? 'Anything that is not about one question…' : 'Type your answer…'}
           compose={e.meta?.choices ? (t) => choiceLines + (t.trim() ? '\n\n' + t.trim() : '') : null}
           ready={!!e.meta?.choices && choiceCount > 0}
+          wait={e.meta?.choices && choiceWaits ? WAIT_VOICE : ''}
           sendLabel="Answer"
           quick={e.meta?.choices ? [] : quick}
           hint={item.target ? viaText(item.target) : ''}

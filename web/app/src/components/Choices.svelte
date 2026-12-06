@@ -12,11 +12,18 @@
   import { tip } from '../lib/shortcuts.js';
   import { onDestroy } from 'svelte';
   import { loadDraft, onDraftChange, saveDraft, watchDraft } from '../lib/drafts.js';
+  import VoiceArea from './VoiceArea.svelte';
 
   // draft names the question ("choices:q-7f3a"): picks and notes are saved
   // until sent, and another question starts from its own.
-  // onsubmit sends the answer (the answer box's Answer).
-  let { choices, draft = '', lines = $bindable(''), count = $bindable(0), onsubmit = null } = $props();
+  // onsubmit sends the answer (the answer box's Answer). Each text field
+  // takes voice (VoiceArea), recorded for voiceNode; waiting (bindable)
+  // says one still waits on a transcript, so the answer must wait too.
+  let { choices, draft = '', voiceNode = '', lines = $bindable(''), count = $bindable(0), waiting = $bindable(false), onsubmit = null } = $props();
+  let waits = $state(/** @type {boolean[]} */ ([]));
+  $effect(() => {
+    waiting = waits.some(Boolean);
+  });
   /** @type {HTMLElement[]} */
   let boxes = $state([]);
   let last = -1; // the question picked in or typed in last
@@ -130,13 +137,16 @@
             </span>
           </label>
         {/each}
-        <textarea
+        <VoiceArea
+          inline
+          node={voiceNode}
           class="input"
           rows="1"
           bind:value={s.text}
+          bind:pending={waits[i]}
           onfocus={() => (last = i)}
           placeholder={s.picked.length ? 'A note on your pick (optional)' : 'Or your own answer, with nothing picked'}
-        ></textarea>
+        />
       </fieldset>
     {/if}
   {/each}
@@ -212,7 +222,7 @@
     margin-left: 6px;
     font-size: 11px;
   }
-  textarea {
+  .cq :global(textarea) {
     margin: 4px 0 0;
     min-height: 0;
     field-sizing: content;

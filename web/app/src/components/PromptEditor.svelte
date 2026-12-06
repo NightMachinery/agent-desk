@@ -7,12 +7,14 @@
   import { post } from '../lib/api.js';
   import { toast } from '../lib/toast.svelte.js';
   import { failed } from '../lib/errors.svelte.js';
-  import { off, BUSY } from '../lib/why.js';
+  import { off, BUSY, WAIT_VOICE } from '../lib/why.js';
+  import VoiceArea from './VoiceArea.svelte';
 
   let { prompt = $bindable() } = $props();
   let editing = $state(false);
   let draft = $state('');
   let busy = $state(false);
+  let waits = $state(false); // a recording in the draft is not transcribed yet
   const text = $derived(prompt.overridden ? prompt.override : prompt.builtin);
   const changed = $derived(draft !== text);
 
@@ -42,9 +44,9 @@
     <span class="faint where" title={prompt.path}>{prompt.overridden ? `your copy: ${prompt.path}` : `built-in; a copy at ${prompt.path} replaces it`}</span>
   </div>
   {#if editing}
-    <textarea class="input mono" rows={Math.min(18, Math.max(6, draft.split('\n').length + 1))} bind:value={draft} aria-label="Template {prompt.name}" spellcheck="false"></textarea>
+    <VoiceArea class="input mono" rows={Math.min(18, Math.max(6, draft.split('\n').length + 1))} bind:value={draft} bind:pending={waits} aria-label="Template {prompt.name}" spellcheck="false" />
     <div class="acts">
-      <button data-keys="none" class="btn small primary" {...off(undefined, [busy, BUSY], [!changed, 'Nothing changed'])} onclick={save}>Save my copy</button>
+      <button data-keys="none" class="btn small primary" {...off(undefined, [busy, BUSY], [waits, WAIT_VOICE], [!changed, 'Nothing changed'])} onclick={save}>Save my copy</button>
       <button data-keys="none" class="btn small ghost" onclick={() => (editing = false)}>Cancel</button>
     </div>
   {:else}
@@ -89,7 +91,7 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
-  textarea {
+  .prompt :global(textarea) {
     width: 100%;
     box-sizing: border-box;
     font-size: 12px;

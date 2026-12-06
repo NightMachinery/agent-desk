@@ -1,0 +1,1 @@
+function e(e,...t){for(let[n,r]of t)if(n)return{disabled:!0,title:r,"data-tip-what":e};return{disabled:!1,title:e,"data-tip-what":void 0}}var t=`Wait: a recording is still being transcribed`,n=`Wait: the last request is still running`;export{t as n,e as r,n as t};
