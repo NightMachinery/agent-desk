@@ -160,7 +160,7 @@ func TestAgentNotes(t *testing.T) {
 		t.Fatalf("show lacks the notes line:\n%s", out)
 	}
 	_, hd := testServer(t, h)
-	_, body, _ := do(t, hd, "GET", "/api/view?path=example-proj", "", nil)
+	_, body, _ := do(t, hd, "GET", "/api/view?path=example-proj/r1/coord", "", nil)
 	if strings.Contains(body, `"unread":1`) || !strings.Contains(body, `"notes":[`) {
 		t.Fatalf("view: %s", body)
 	}

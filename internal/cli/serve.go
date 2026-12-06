@@ -1023,7 +1023,7 @@ func (s *server) apiView(w http.ResponseWriter, r *http.Request) {
 	if f.Prefix != "" {
 		all := f
 		all.All = true
-		resp.Node = desk.Find(d.Tree(all), f.Prefix)
+		resp.Node = panelNode(desk.Find(d.Tree(all), f.Prefix))
 		// A project or a run speaks through the coordinator working under it.
 		if t, err := targetOf(d, f.Prefix); err == nil {
 			resp.Target = &t
@@ -1171,6 +1171,23 @@ func sidebarTree(nodes []*desk.Node) []*desk.Node {
 		out[i] = &c
 	}
 	return out
+}
+
+// panelNode is the node as its panel reads it: all of its own slots, notes
+// and tasks, and of its children only what the Inside list shows. With every
+// descendant's tasks and notes it was most of a run's view.
+func panelNode(n *desk.Node) *desk.Node {
+	if n == nil {
+		return nil
+	}
+	c := *n
+	c.Children = make([]*desk.Node, len(n.Children))
+	for i, k := range n.Children {
+		kc := *k
+		kc.Tasks, kc.Notes, kc.Slots, kc.Children = nil, nil, nil, nil
+		c.Children[i] = &kc
+	}
+	return &c
 }
 
 // sessionInfo describes the session behind a session filter, from the

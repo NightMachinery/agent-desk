@@ -97,16 +97,27 @@ func TestTasks(t *testing.T) {
 
 	// The dashboard: deferred tasks in the view, and actions.
 	_, hd := testServer(t, h)
-	_, body, _ := do(t, hd, "GET", "/api/view?path=example-proj", "", nil)
+	_, body, _ := do(t, hd, "GET", "/api/view?path=example-proj/r1/coord", "", nil)
 	if !strings.Contains(body, `"deferred":[{`) || !strings.Contains(body, `"launch":{"ready":true,"max":2}`) ||
 		!strings.Contains(body, `"tasks":[`) {
 		t.Fatalf("view: %s", body)
 	}
 	// The tasks go with the node panel's node, not with every node of the
-	// sidebar's tree, which keeps only the status slot.
+	// sidebar's tree, which keeps only the status slot; the panel's node
+	// has of its children only what its Inside list shows.
 	h.ok(a, "", "set", "status", "Rerunning")
 	h.ok(a, "", "set", "table", "a | b")
-	_, body, _ = do(t, hd, "GET", "/api/view?path=example-proj", "", nil)
+	_, body, _ = do(t, hd, "GET", "/api/view?path=example-proj/r1", "", nil)
+	var rv struct {
+		Node *desk.Node `json:"node"`
+	}
+	if err := json.Unmarshal([]byte(body), &rv); err != nil {
+		t.Fatal(err)
+	}
+	if k := desk.Find([]*desk.Node{rv.Node}, "example-proj/r1/coord"); k == nil || k.State == "" || len(k.Tasks)+len(k.Slots) != 0 {
+		t.Fatalf("panel child: %+v", k)
+	}
+	_, body, _ = do(t, hd, "GET", "/api/view?path=example-proj/r1/coord", "", nil)
 	var vr struct {
 		View struct{ Runs []*desk.Node } `json:"view"`
 		Node *desk.Node                  `json:"node"`
