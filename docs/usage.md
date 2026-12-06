@@ -842,12 +842,17 @@ the bottom of the item's page, above Previous and Next, so it stays in
 view as you scroll up to reread: it docks while it has focus, holds a
 draft (text, files or a recording) or replies to an entry, and an empty
 box you leave goes back to the end of the page. `r` and `i` dock it without
-scrolling the page. On a phone (Chrome or Firefox on Android) the keyboard
+scrolling the page. On a phone, **Message** between Previous and Next does the
+same with one tap, and the docked box stays short: no heading (its
+placeholder names the agent), no "Sent through" line, the notification
+choice as a bell icon so Send keeps the icon row, and a text box that starts
+at two lines and grows as you write. A draft you leave docked shows its first
+two lines. On a phone (Chrome or Firefox on Android) the keyboard
 shrinks the page rather than covering it, so while you type, the toolbar
 (Pin, Defer, Mark read) stays at the top and the docked box with Send, and
 Previous and Next, sit just above the keyboard. Safari on an iPhone ignores
 this (as of 2026) and still covers the bottom of the page. Typing never
-changes the box's height: Discard keeps its
+moves the box's buttons (on a phone the text box itself grows): Discard keeps its
 place in the row while hidden, a narrow box shows Attach, Record voice and
 Recordings as icons, and the delivery hint beside Send shrinks first (its
 tooltip has the whole text). The Send button

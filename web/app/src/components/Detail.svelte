@@ -790,7 +790,7 @@
           draft={'reply:' + it.display_id}
           voiceNode={['set', 'clear', 'link'].includes(e.kind) ? e.path.slice(0, e.path.lastIndexOf('/')) : e.path}
           label={replyingTo ? `Reply to ${replyingTo.display}` : `Message ${agentName(item.target.agent)}`}
-          placeholder={replyingTo ? `Your reply about ${replyingTo.display}…` : isQuestion && !item.answered ? 'Or say something else to the agent…' : 'Say something to the agent that wrote this…'}
+          placeholder={replyingTo ? `Your reply about ${replyingTo.display}…` : isQuestion && !item.answered ? 'Or say something else to the agent…' : `Message ${agentName(item.target.agent)}…`}
           hint={replyingTo || (isQuestion && !item.answered) ? '' : viaText(item.target)}
           target={item.target}
           send={reply}
@@ -816,7 +816,12 @@
 
     <nav class="stepper" aria-label="Previous and next" bind:offsetHeight={stepperH} use:toastFloor>
       <button data-cmd="prev" class="btn small" {...off(tip('Previous: back along the items you visited', 'prev'), [!hasPrev, 'This is the first item in the list'])} onclick={() => runCommand('prev-open')}><Icon name="prev" size={14} /> Previous</button>
-      <span class="faint pos">{pos.at ? `${pos.at} of ${pos.of}` : ''}</span>
+      {#if item.target && !retired && !dock}
+        <!-- A phone: the message box sits at the end of a long item, so
+             this opens it (docked, focused) from anywhere on the page. -->
+        <button data-cmd="message" class="btn small msg-open" title={tip(`Message ${agentName(item.target.agent)}`, 'message')} onclick={() => runCommand('message')}><Icon name="message" size={14} /> Message</button>
+      {/if}
+      <span class="faint pos" class:with-msg={item.target && !retired && !dock}>{pos.at ? `${pos.at} of ${pos.of}` : ''}</span>
       <button data-cmd="next" class="btn small" {...off(tip('Next open item', 'next'), [!hasNext, 'Nothing else is open'])} onclick={() => runCommand('next-open')}>Next <Icon name="next" size={14} /></button>
     </nav>
   </article>
@@ -1105,6 +1110,41 @@
   .msgbox.dock :global(textarea),
   .msgbox:focus-within :global(textarea) {
     max-height: 30vh;
+  }
+  /* A phone keeps the docked box short: no heading (the placeholder names
+     the agent), no "Sent through" line, and a text box that starts at two
+     lines and grows with what you write. */
+  @media (max-width: 900px) {
+    .msgbox.dock :global(.composer > .label),
+    .msgbox:focus-within :global(.composer > .label),
+    .msgbox.dock :global(.hint),
+    .msgbox:focus-within :global(.hint) {
+      display: none;
+    }
+    .msgbox.dock,
+    .msgbox:focus-within {
+      padding-top: 8px;
+    }
+    .msgbox.dock :global(textarea),
+    .msgbox:focus-within :global(textarea) {
+      field-sizing: content;
+      min-height: calc(2lh + 18px);
+    }
+    /* A draft left docked shows its first two lines until you come back. */
+    .msgbox.dock:not(:focus-within) :global(textarea) {
+      max-height: calc(2lh + 18px);
+    }
+  }
+  .stepper .msg-open {
+    display: none;
+  }
+  @media (max-width: 900px) {
+    .stepper .msg-open {
+      display: inline-flex;
+    }
+    .pos.with-msg {
+      display: none;
+    }
   }
   .foot {
     display: flex;

@@ -318,9 +318,10 @@
       <button data-cmd="quick" class="btn small" onclick={() => submit(q.text)} {...off(tip(q.text, 'quick'), [busy, SENDING])}>{q.label}</button>
     {/each}
     {#if resolved}
-      <button data-cmd="notify-menu" class="btn ghost small notify" class:set={overridden} onclick={() => (notifySheet = true)} title={tip('Where the response to this notifies you', 'notify-menu')}>
+      {@const notifyText = (remoteNow === 'off' ? 'Desktop only' : remoteNow === 'always' ? `${remoteName} too` : `${remoteName} when away`) + (overridden ? ' · changed' : '')}
+      <button data-cmd="notify-menu" class="btn ghost small notify" class:set={overridden} onclick={() => (notifySheet = true)} title={tip(`Where the response to this notifies you: ${notifyText}`, 'notify-menu')} aria-label={`Notify: ${notifyText}`}>
         <span class="bell" aria-hidden="true">◔</span>
-        <span class="notify-text">{remoteNow === 'off' ? 'Desktop only' : remoteNow === 'always' ? `${remoteName} too` : `${remoteName} when away`}{overridden ? ' · changed' : ''}</span>
+        <span class="notify-text">{notifyText}</span>
       </button>
     {/if}
     <span class="hint faint" title={hint || undefined}>{hint}</span>
@@ -410,6 +411,11 @@
      tooltips name them), so Send keeps the row. */
   @container (max-width: 640px) {
     .lbl {
+      display: none;
+    }
+    /* A phone: the bell alone (its tooltip says where), so Send keeps the
+       row instead of wrapping to a second one. */
+    .notify-text {
       display: none;
     }
     .attach {
