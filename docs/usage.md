@@ -2125,6 +2125,21 @@ desk sends**, below it, does the same for the rest (`task-changes.md`,
 `velocity-report.md` and others). Templates are files on the machine
 running the desk, so each machine has its own.
 
+## Tap diagnostics
+
+The dashboard records presses, to find one that seems lost on a phone:
+every pointer down, up and click, with the control it hit, the control
+under the finger at release, the focused element and the visible height,
+and each send attempt with what came of it (sent, busy, waiting on a
+transcript, nothing to send, an answer queued or dropped). It posts them in
+batches every minute and when the page is hidden, and the desk appends them
+to `diag/taps.jsonl` in its home (kept under 20 MB, the older half in
+`taps.1.jsonl`). No typed text is recorded, only what was pressed.
+
+A click that lands on a different element than the press (`under` differs
+from `el`, or the click's `el` is a wrapper) means the layout moved under the
+finger between the touch and the click.
+
 ## Several machines
 
 Every machine keeps its own desk and writes there first, so an agent never
