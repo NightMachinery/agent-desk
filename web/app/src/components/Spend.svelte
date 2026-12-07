@@ -218,7 +218,10 @@
                   </span>
                 {/if}
               {:else if st || !credsNote}
-                <button class="btn small fits" class:ghost={seat.login} data-cmd={c.cmd} onclick={() => (connecting = { name, mode: 'connect' })}>{seat.login && name === 'alibaba-accesskey' ? 'Team Edition? Connect an AccessKey' : `Connect ${c.short}`}</button>
+                {@const teamOnly = name === 'alibaba-accesskey' && (seat.login || seat.quota)}
+                <!-- Once the CLI reads the plan (or can), a key adds only a
+                     Team Edition seat's exact Credits. -->
+                <button class="btn small fits" class:ghost={teamOnly} data-cmd={c.cmd} onclick={() => (connecting = { name, mode: 'connect' })}>{teamOnly ? 'Team Edition? Connect an AccessKey' : `Connect ${c.short}`}</button>
               {:else}
                 <span class="faint small">{credsNote}</span>
               {/if}
