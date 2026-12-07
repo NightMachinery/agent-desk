@@ -1,7 +1,7 @@
 // npm test (node --test)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spendModel, money, tokens } from './spend.js';
+import { spendModel, money, moneyTenth, tokens } from './spend.js';
 
 const row = (date, provider, model, cost, input) => ({ date, provider, model, calls: 1, cost, input_tokens: input, output_tokens: 10 });
 
@@ -31,6 +31,7 @@ test('a ninth series folds into Other in the eighth slot', () => {
 
 test('money and tokens', () => {
   assert.equal(money(12.345), '$12.35');
+  assert.deepEqual([26.552, 16.7, 0, 0.02, 1.25].map(moneyTenth), ['$26.6', '$16.7', '$0', '<$0.1', '$1.3']);
   assert.equal(money(0.001), '<$0.01');
   assert.equal(money(0), '$0.00');
   assert.equal(money(5, true), '$5');

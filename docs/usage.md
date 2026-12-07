@@ -1916,7 +1916,10 @@ agents' OpenCode calls cost, from the agent-quotas daemon on this machine
   used") once an AccessKey is connected (Team Edition seats only, see below),
   or else whether the seat is usable,
   and the tokens used, since such a plan has no per-call price;
-- the total cost, tokens and calls through OpenCode in the range;
+- the total cost, tokens and calls through OpenCode in the range.
+
+  The tiles round dollars to a tenth ($26.6); the charts and the table keep
+  cents, where a model's few cents would otherwise read $0;
 - **Cost per day** and **Tokens per day**, stacked bars per model, in this
   machine's local days. Hover or tap a day for its breakdown. A model keeps
   its colour when you change the range; past seven models the smallest fold

@@ -17,6 +17,16 @@ export function money(v, axis = false) {
   return `$${v.toFixed(2)}`;
 }
 
+/** A tile's amount, to a tenth (half up): "$26.6", "$0", "<$0.1"; the
+ * table and the chart keep cents. */
+export function moneyTenth(v) {
+  if (v == null || Number.isNaN(v)) return '';
+  if (v >= 10000) return `$${(v / 1000).toFixed(1)}k`;
+  const t = Math.round(v * 10);
+  if (t === 0) return v > 0 ? '<$0.1' : '$0';
+  return `$${(t / 10).toFixed(1)}`;
+}
+
 /** A token count: "1.2M", "340k", "12". */
 export function tokens(v) {
   if (v == null || Number.isNaN(v)) return '';

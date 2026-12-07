@@ -7,7 +7,7 @@
   // with a hover or tap layer per day, a legend, and a table view.
   import { get } from '../lib/api.js';
   import { go } from '../lib/route.svelte.js';
-  import { spendModel, money, tokens, RANGES } from '../lib/spend.js';
+  import { spendModel, money, moneyTenth, tokens, RANGES } from '../lib/spend.js';
   import { CONNECTORS } from '../lib/connect.js';
   import ConnectDialog from './ConnectDialog.svelte';
   import LoginDialog from './LoginDialog.svelte';
@@ -173,13 +173,13 @@
           {#if seat.credit}
             <!-- The credit left and the spend only: the total ever bought says
                  nothing about what is left, so no "of $N" and no meter. -->
-            <div class="hero" class:blocked={seat.credit.remaining <= 0}>{money(seat.credit.remaining)}</div>
+            <div class="hero" class:blocked={seat.credit.remaining <= 0}>{moneyTenth(seat.credit.remaining)}</div>
             <div class="faint small">credit left</div>
             {#if seat.credit.spent_today != null}
               <div class="spent">
-                <span><b>{money(seat.credit.spent_today)}</b> today</span>
-                <span><b>{money(seat.credit.spent_week)}</b> this week</span>
-                <span><b>{money(seat.credit.spent_month)}</b> this month</span>
+                <span><b>{moneyTenth(seat.credit.spent_today)}</b> today</span>
+                <span><b>{moneyTenth(seat.credit.spent_week)}</b> this week</span>
+                <span><b>{moneyTenth(seat.credit.spent_month)}</b> this month</span>
               </div>
               <div class="faint small">Account-wide, UTC days.</div>
             {/if}
@@ -231,7 +231,7 @@
       {/each}
       <div class="tile">
         <div class="tile-label">Through OpenCode, {days} days</div>
-        <div class="hero">{money(total)}</div>
+        <div class="hero">{moneyTenth(total)}</div>
         <div class="faint small">{tokens(m.days.reduce((s, d) => s + d.tokens, 0))} tokens in {m.days.reduce((s, d) => s + d.calls, 0)} calls</div>
       </div>
     </div>
