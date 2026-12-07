@@ -9,6 +9,7 @@
   // sheet with its own Cancel (tag that data-cmd="sheet-close", so q and C-g
   // still close it). width: the card's width on a wide screen, in pixels.
   import { keyUiOpen, typing } from '../lib/keys.svelte.js';
+  import { closeOnBack } from '../lib/backclose.js';
 
   let { open = $bindable(false), title, done = 'Done', width = 420, children } = $props();
   let box = $state();
@@ -34,7 +35,10 @@
       }
     };
     window.addEventListener('keydown', onkey, true);
+    // The phone's Back closes it, rather than moving the page behind.
+    const released = closeOnBack(() => (open = false));
     return () => {
+      released();
       window.removeEventListener('keydown', onkey, true);
       if (prev instanceof HTMLElement) prev.focus();
     };

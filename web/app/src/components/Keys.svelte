@@ -1,4 +1,5 @@
 <script>
+  import { untrack } from 'svelte';
   import { cheatsheetNow } from '../lib/shortcuts.js';
   import PaneControls from './PaneControls.svelte';
   // What the keyboard layer draws: the mode line, the which-key popup, the
@@ -6,6 +7,7 @@
   import { keys, keymap, pane, token, continuations, activeBindings, matches, closePalette, paletteHistory, labelOf, description, describeCommand } from '../lib/keys.svelte.js';
   import { PANES, CONTEXTS } from '../lib/keyfile.js';
   import { route } from '../lib/route.svelte.js';
+  import { closeOnBack } from '../lib/backclose.js';
   import { position } from '../lib/nav.svelte.js';
   import { sel } from '../lib/select.svelte.js';
 
@@ -28,6 +30,13 @@
   const sheet = $derived(keys.help === 'sheet' ? cheatsheetNow() : []);
 
   // The palette.
+  // The phone's Back closes the palette (a picker such as a new task's
+  // destination), rather than moving the page behind it.
+  $effect(() => {
+    const p = keys.palette;
+    if (!p) return;
+    return untrack(() => closeOnBack(() => keys.palette === p && closePalette()));
+  });
   const shown = $derived(keys.palette ? matches(keys.palette).slice(0, 200) : []);
   let input = $state();
   let listEl = $state();
