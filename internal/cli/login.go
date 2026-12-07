@@ -21,6 +21,7 @@ package cli
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -247,9 +248,35 @@ func (l *loginSessions) finish(id, code string) (string, error) {
 		return "", fmt.Errorf("%s is still not logged in: %s", loginName(s.Provider), loginOutput(s))
 	}
 	if s.Provider == alibabaCLI {
-		return "Alibaba's CLI is signed in. The Token Plan tile shows the plan's own usage from its next read.", nil
+		return "Alibaba's CLI is signed in. The Token Plan tile now shows the plan's own usage.", nil
 	}
 	return fmt.Sprintf("%s is logged in again. Resume its agents.", s.Provider), nil
+}
+
+// providerOf is the provider of an open login, "" if none.
+func (l *loginSessions) providerOf(id string) string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if s := l.open[id]; s != nil {
+		return s.Provider
+	}
+	return ""
+}
+
+// refreshPlan has agent-quotas read the OpenCode seats again at once, so the
+// Token Plan tile shows the plan's usage as soon as Alibaba's CLI is signed
+// in, not at the next poll. It returns what to add to the login's note: ""
+// when the read worked, else why the tile still shows the old reading.
+func (s *server) refreshPlan() string {
+	app, _, _ := s.userApp()
+	client, err := app.keeperClient()
+	if err == nil {
+		err = client.Refresh(context.Background(), "opencode")
+	}
+	if err != nil {
+		return " Reading the plan's usage failed for now (" + clipLine(err.Error(), 200) + "); the tile updates at agent-quotas' next read."
+	}
+	return ""
 }
 
 // cancel stops an open login.
@@ -312,7 +339,12 @@ func (s *server) runLogin(act stoppedAct) (string, error) {
 		return string(b), nil
 	case "login-finish":
 		defer s.expireQuota()
-		return s.logins.finish(act.Login, act.Code)
+		provider := s.logins.providerOf(act.Login)
+		note, err := s.logins.finish(act.Login, act.Code)
+		if err == nil && provider == alibabaCLI {
+			note += s.refreshPlan()
+		}
+		return note, err
 	case "login-cancel":
 		s.logins.cancel(act.Login)
 		return "", nil

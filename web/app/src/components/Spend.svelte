@@ -218,7 +218,7 @@
                   </span>
                 {/if}
               {:else if st || !credsNote}
-                <button class="btn small" class:ghost={seat.login} data-cmd={c.cmd} onclick={() => (connecting = { name, mode: 'connect' })}>{seat.login && name === 'alibaba-accesskey' ? 'Team Edition? Connect an AccessKey' : `Connect ${c.short}`}</button>
+                <button class="btn small fits" class:ghost={seat.login} data-cmd={c.cmd} onclick={() => (connecting = { name, mode: 'connect' })}>{seat.login && name === 'alibaba-accesskey' ? 'Team Edition? Connect an AccessKey' : `Connect ${c.short}`}</button>
               {:else}
                 <span class="faint small">{credsNote}</span>
               {/if}
@@ -370,6 +370,8 @@
   .meter span.low { background: var(--blocked); }
   .connect { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
   .connect-acts { display: flex; gap: 4px; margin-left: auto; }
+  /* A long label wraps inside a narrow tile instead of running out of it. */
+  .connect .fits { height: auto; min-height: 32px; max-width: 100%; padding-block: 6px; white-space: normal; text-align: left; line-height: 1.3; }
   .mono { font-family: var(--mono); }
   .spent { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; color: var(--muted); }
   .spent b { color: var(--text); font-variant-numeric: tabular-nums; }

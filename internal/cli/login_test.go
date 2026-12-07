@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"encoding/json"
+	"net/http"
 	"os/exec"
 	"strings"
 	"testing"
@@ -145,5 +147,37 @@ func TestLoginAlibabaCLI(t *testing.T) {
 	}
 	if _, err := l.finish(st.ID, "not a url"); err == nil || !strings.Contains(err.Error(), "Invalid OAuth callback") {
 		t.Fatalf("a wrong address: %v", err)
+	}
+}
+
+// Signing in Alibaba's CLI reads the plan again at once, so the tile shows
+// its usage without waiting for the next poll.
+func TestLoginAlibabaRefreshesPlan(t *testing.T) {
+	h := newHarness(t)
+	var refreshed []string
+	fakeKeeper(t, h, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == "POST" && r.URL.Path == "/v1/refresh" {
+			var body struct{ IDs []string }
+			json.NewDecoder(r.Body).Decode(&body)
+			refreshed = append(refreshed, body.IDs...)
+			w.Write([]byte(`{"schema_version":1,"accounts":[]}`))
+			return
+		}
+		http.NotFound(w, r)
+	})
+	s, _ := testServer(t, h)
+	s.logins.command = fakeLogins(fakeBl).command
+	note, err := s.runLogin(stoppedAct{Action: "login-start", Profile: alibabaCLI})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var st loginStarted
+	must(t, json.Unmarshal([]byte(note), &st))
+	note, err = s.runLogin(stoppedAct{Action: "login-finish", Login: st.ID, Code: "http://127.0.0.1:12345/oauth/callback?code=c"})
+	if err != nil || !strings.Contains(note, "now shows the plan's own usage") || strings.Contains(note, "failed") {
+		t.Fatalf("finish: %q, %v", note, err)
+	}
+	if strings.Join(refreshed, ",") != "opencode" {
+		t.Fatalf("refreshed %v", refreshed)
 	}
 }

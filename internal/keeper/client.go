@@ -94,6 +94,13 @@ func (c Client) Spend(ctx context.Context, days int) (json.RawMessage, error) {
 	return raw, err
 }
 
+// Refresh reads these accounts afresh (POST /v1/refresh; an id or a
+// provider such as "opencode"), so the next read serves the new state.
+func (c Client) Refresh(ctx context.Context, ids ...string) error {
+	var doc json.RawMessage
+	return c.request(ctx, readTimeout, http.MethodPost, "/v1/refresh", nil, map[string]any{"ids": ids}, &doc)
+}
+
 // credentialTimeout covers a credential write: the provider's check call,
 // then the Keychain.
 const credentialTimeout = 60 * time.Second

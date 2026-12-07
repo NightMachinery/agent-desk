@@ -1964,9 +1964,10 @@ has a **Sign in** button (`, s`); the AccessKey button steps back to
 agent-quotas reads the plan (the hub, when there is one). The dialog gives
 the sign-in link; after you allow it, Alibaba sends the browser to a
 `http://127.0.0.1` address that fails to load anywhere but that Mac. Copy
-that whole address from the address bar and paste it into the dialog. bl
-renews the session by itself afterwards. In a terminal on that Mac the same
-command does it.
+that whole address from the address bar and paste it into the dialog. Once
+it is signed in, the desk has agent-quotas read the plan again at once, so
+the tile shows the plan's usage right away. bl renews the session by itself
+afterwards. In a terminal on that Mac the same command does it.
 
 A key saved before the seat check existed stays connected; the tile then
 says why it reads no Credits.
