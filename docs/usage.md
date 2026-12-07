@@ -1564,6 +1564,12 @@ the account is logged in again). From a terminal, `agent-desk quota list`
 lists these agents too ("stopped by an error: ..."), and `agent-desk quota
 resume <paseo-id> [--dry-run]` resumes one.
 
+When agent-quotas resumes the agent from a temporary error by itself (its
+auto-continue, for an overloaded or failing API), the card says when the
+next try comes and how many it has made: "retrying in 4m (1 of 5 tried)".
+Once it gives up, the card says "automatic retries stopped": Resume is then
+yours.
+
 A **logged out** card also has **Log in…** (`l` in the section). It runs
 Paseo's own login (`paseo provider login <provider>`) on the agent's
 machine, for the agent's provider, so it logs that provider in for every
