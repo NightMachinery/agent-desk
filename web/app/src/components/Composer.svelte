@@ -16,6 +16,7 @@
   import VoiceButtons from './VoiceButtons.svelte';
   import VoiceNotes from './VoiceNotes.svelte';
   import { off } from '../lib/why.js';
+  import { diag } from '../lib/tapdiag.js';
   import { openImage } from '../lib/viewer.svelte.js';
 
   // compose turns the typed text into what is sent (a question's picks plus
@@ -202,6 +203,8 @@
 
   async function submit(value = text, behavior = '', allowMissing = false, via = send) {
     // Never silent: a press that sends nothing says why.
+    const note = (outcome) => diag('send', { box: id, label: sendLabel, outcome });
+    note(busy ? 'busy' : uploading ? 'uploading' : wait ? 'wait' : 'try');
     if (busy) return void toast('Still sending the last one…', 'info', 2500, null, 'composer-why');
     if (uploading) return void toast(UPLOADING, 'info', 3000, null, 'composer-why');
     if (wait) return void toast(wait, 'info', 3000, null, 'composer-why');
@@ -212,7 +215,7 @@
       return;
     }
     if (compose) value = compose(value);
-    if (!value.trim() && !readyFiles.length) return void toast('Nothing to send yet: write a message, pick an option or attach a file', 'info', 3000, null, 'composer-why');
+    if (!value.trim() && !readyFiles.length) return void (note('empty'), toast('Nothing to send yet: write a message, pick an option or attach a file', 'info', 3000, null, 'composer-why'));
     const key = draftOf;
     busy = true;
     try {
@@ -221,7 +224,9 @@
       if (overridden) opts.notify = Object.fromEntries(Object.entries(notify).filter(([, v]) => v));
       if (readyFiles.length) opts.media = readyFiles.map((f) => f.ref);
       if (used.length) opts.voice_recordings = used.map(({ id }) => id);
-      if (await via(value, opts)) {
+      const sent = await via(value, opts);
+      note(sent ? 'sent' : 'not sent');
+      if (sent) {
         if (draftOf === key) void voice.capture?.stop();
         clearDraft(key);
         clearDraft('voice:' + key);
@@ -245,10 +250,14 @@
     if (await voice.restore(choices.removed)) await submit(text, choices.behavior, true, choices.via);
   }
 
+  // A press on one of its buttons never moves the focus. Focus entering the
+  // box docks it (Detail's .msgbox:focus-within: on a phone its heading
+  // hides), which moves the button between the touch and the click that
+  // follows, so the click lands beside it and nothing is sent. The focus
+  // moves at the mousedown a touch emulates; preventing that keeps the
+  // layout still. (Keyboard focus is untouched.)
   function keepFocus(e) {
-    const a = document.activeElement;
-    const typing = a instanceof HTMLTextAreaElement && e.currentTarget.contains(a);
-    if (typing && e.target instanceof Element && e.target.closest('button')) e.preventDefault();
+    if (e.target instanceof Element && e.target.closest('button')) e.preventDefault();
   }
 
   /** Sends what is in the box, as ⌘/Ctrl+Enter there does (for the

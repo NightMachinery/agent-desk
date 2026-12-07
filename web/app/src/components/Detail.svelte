@@ -4,6 +4,7 @@
   import CopyIds from './CopyIds.svelte';
   import Choices from './Choices.svelte';
   import { splitChoices, markersAsText } from '../lib/choicemarks.js';
+  import { diag } from '../lib/tapdiag.js';
   import SecretGive from './SecretGive.svelte';
   import { tip } from '../lib/shortcuts.js';
   import { route, href, go } from '../lib/route.svelte.js';
@@ -408,10 +409,11 @@
     const { id } = e;
     const page = route.item;
     const choice = await chooseSendCache('answer', id);
-    if (choice === 'cancel' || route.item !== page) return false;
+    if (choice === 'cancel' || route.item !== page) return (diag('answer', { item: page, outcome: choice === 'cancel' ? 'cache cancel' : 'page moved' }), false);
     // The question looks answered at once: out of Needs you, no Draft.
     const shownAnswered = change([it.display_id], { answered: true, draft: false, unread: false }, ['needs']);
     const queued = queueMessage('answer', { id, text, ...opts, ...(choice === 'compact' && { after_compaction: true }) }, id, { quiet: true, change: shownAnswered, box: 'answer:' + it.display_id });
+    diag('answer', { item: page, outcome: queued ? 'queued' : 'refused', choice });
     if (!queued) shownAnswered.failed();
     if (queued) {
       clearDraft('choices:' + it.display_id);

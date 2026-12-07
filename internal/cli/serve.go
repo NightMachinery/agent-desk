@@ -210,6 +210,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/reply", s.action(s.apiReply))
 	mux.HandleFunc("POST /api/read", s.write(s.apiRead))
 	mux.HandleFunc("POST /api/seen", s.action(s.apiSeen))
+	mux.HandleFunc("POST /api/diag", s.apiDiag)
 	mux.HandleFunc("POST /api/deliver", s.action(s.apiDeliver))
 	mux.HandleFunc("POST /api/telegram", s.action(s.apiTelegram))
 	mux.HandleFunc("POST /api/pin", s.write(s.apiPin))
