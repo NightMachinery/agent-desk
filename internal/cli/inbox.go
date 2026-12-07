@@ -345,7 +345,7 @@ func (a *App) preview(d *desk.Desk, st inboxState, key string) string {
 				lvl = dim("SUPERSEDED")
 			}
 			fmt.Fprintf(&b, "%s  %s  %s%s\n%s\n\n%s\n\n", head, lvl, age, hostTag(d, e.Host), dim(where), bold(e.Title))
-			w.Text(e.Body)
+			w.Text(desk.BodyText(e))
 			if c, ok := desk.ChoicesOf(e); ok {
 				fmt.Fprintln(&b)
 				w.Text(c.Text())
@@ -679,7 +679,7 @@ func runEditor(path string) error {
 
 func (a *App) answerPrompt(d *desk.Desk, q store.Event) error {
 	comment := fmt.Sprintf("Answer to %s %q.", d.Display(q.ID), q.Title)
-	context := q.Body
+	context := desk.BodyText(q)
 	if c, ok := desk.ChoicesOf(q); ok {
 		context += "\n\n" + c.Text() + "\n\nAnswer each by number and key, such as \"1. B  2. Other: ...\", with a note after any pick."
 	}

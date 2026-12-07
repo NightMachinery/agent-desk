@@ -13,13 +13,18 @@
   import { onDestroy } from 'svelte';
   import { loadDraft, onDraftChange, saveDraft, watchDraft } from '../lib/drafts.js';
   import VoiceArea from './VoiceArea.svelte';
+  import { splitChoices } from '../lib/choicemarks.js';
 
   // draft names the question ("choices:q-7f3a"): picks and notes are saved
   // until sent, and another question starts from its own.
   // onsubmit sends the answer (the answer box's Answer). Each text field
   // takes voice (VoiceArea), recorded for voiceNode; waiting (bindable)
   // says one still waits on a transcript, so the answer must wait too.
-  let { choices, draft = '', voiceNode = '', lines = $bindable(''), count = $bindable(0), waiting = $bindable(false), onsubmit = null } = $props();
+  // body, when given, is the question's message: a line [[choice N]] in it
+  // places question N there (lib/choicemarks.js), and the others follow it.
+  // inView (bindable) says whether any question shows on screen, for the
+  // answer box's "Back to the options".
+  let { choices, body = null, draft = '', voiceNode = '', lines = $bindable(''), count = $bindable(0), waiting = $bindable(false), inView = $bindable(true), onsubmit = null } = $props();
   let waits = $state(/** @type {boolean[]} */ ([]));
   $effect(() => {
     waiting = waits.some(Boolean);
@@ -113,43 +118,69 @@
     qs.forEach((q, i) => q.recommended && (ans[i].picked = [q.recommended]));
   }
   const anyRec = $derived(qs.some((q) => q.recommended));
+  const split = $derived(body == null ? null : splitChoices(body, qs.length));
+  const rest = $derived(qs.map((_, i) => i).filter((i) => !split?.placed.has(i)));
+
+  /** Back to the options: the first question still open, else the first. */
+  export function showOpen() {
+    const j = qs.findIndex((_, i) => !answered(i));
+    openQuestion(j < 0 ? 0 : j);
+  }
+  $effect(() => {
+    if (typeof IntersectionObserver !== 'function') return;
+    const shown = new Set();
+    const io = new IntersectionObserver((list) => {
+      for (const x of list) x.isIntersecting ? shown.add(x.target) : shown.delete(x.target);
+      inView = shown.size > 0;
+    });
+    for (const b of boxes) if (b) io.observe(b);
+    return () => io.disconnect();
+  });
 </script>
 
-<div class="choices">
-  {#each qs as q, i (i)}
-    {@const s = ans[i]}
-    {#if s}
-      <fieldset class="cq" class:done={answered(i)} bind:this={boxes[i]}>
-        <legend><span class="num">{i + 1}</span><Markdown text={q.text} /></legend>
-        {#each q.options as o (o.key)}
-          <label class="opt" class:on={s.picked.includes(o.key)}>
-            <input
-              type={q.multi ? 'checkbox' : 'radio'}
-              name={'cq' + i}
-              checked={s.picked.includes(o.key)}
-              onclick={() => pick(i, o.key)}
-            />
-            <span class="key">{o.key}</span>
-            <span class="lbl">
-              <Markdown text={o.label} literalText />
-              {#if o.key === q.recommended}<span class="chip ok rec">recommended</span>{/if}
-              {#if o.detail}<Markdown text={o.detail} literalText class="detail" />{/if}
-            </span>
-          </label>
-        {/each}
-        <VoiceArea
-          inline
-          node={voiceNode}
-          class="input"
-          rows="1"
-          bind:value={s.text}
-          bind:pending={waits[i]}
-          onfocus={() => (last = i)}
-          placeholder={s.picked.length ? 'A note on your pick (optional)' : 'Or your own answer, with nothing picked'}
-        />
-      </fieldset>
-    {/if}
-  {/each}
+{#snippet question(i)}
+  {@const q = qs[i]}
+  {@const s = ans[i]}
+  {#if s}
+    <fieldset class="cq" class:done={answered(i)} bind:this={boxes[i]}>
+      <legend><span class="num">{i + 1}</span><Markdown text={q.text} /></legend>
+      {#each q.options as o (o.key)}
+        <label class="opt" class:on={s.picked.includes(o.key)}>
+          <input
+            type={q.multi ? 'checkbox' : 'radio'}
+            name={'cq' + i}
+            checked={s.picked.includes(o.key)}
+            onclick={() => pick(i, o.key)}
+          />
+          <span class="key">{o.key}</span>
+          <span class="lbl">
+            <Markdown text={o.label} literalText />
+            {#if o.key === q.recommended}<span class="chip ok rec">recommended</span>{/if}
+            {#if o.detail}<Markdown text={o.detail} literalText class="detail" />{/if}
+          </span>
+        </label>
+      {/each}
+      <VoiceArea
+        inline
+        node={voiceNode}
+        class="input"
+        rows="1"
+        bind:value={s.text}
+        bind:pending={waits[i]}
+        onfocus={() => (last = i)}
+        placeholder={s.picked.length ? 'A note on your pick (optional)' : 'Or your own answer, with nothing picked'}
+      />
+    </fieldset>
+  {/if}
+{/snippet}
+
+<div class="choices" class:inline={!!split}>
+  {#if split}
+    {#each split.parts as part, k (k)}
+      {#if 'q' in part}{@render question(part.q)}{:else}<Markdown class="body" text={part.text} />{/if}
+    {/each}
+  {/if}
+  {#each rest as i (i)}{@render question(i)}{/each}
   <div class="bar">
     {#if anyRec}<button class="btn small" data-cmd="quick" title={tip('Pick every recommendation; you can still change them', 'quick')} onclick={takeAll}>Pick the recommendations</button>{/if}
     <span class="faint">{count} of {qs.length} answered; unanswered ones are sent as "(no answer)"<span class="kbd-hint">. ⌘/Ctrl+Enter goes to the next open question, then answers.</span></span>

@@ -653,6 +653,7 @@ C('reply-to-cancel', 'Message: stop replying to a thread entry (send about the o
 C('compose', 'Write in the first message box', focusComposer);
 C('insert', 'Back into the selected field (the one Esc left), else the first message box', insert);
 C('kill-word-backward', 'In a text box: delete the blanks, the line break, or the word or punctuation before the cursor (as in Doom)', () => void killBackward(document.activeElement), { palette: false });
+C('choices-back', 'Back to the options of the open question: the first one still unanswered', () => click('choices-back', 'No options off screen'), tagged('choices-back', 'an open question whose options are off screen'));
 C('take', 'Take the recommendation or the default', () => click('quick', 'Not an open question'), tagged('quick', 'an open question with a recommendation or default'));
 C('read', 'Mark read (a question: dismiss it) and move on, as after answering', after(markRead));
 C('unread', 'Mark unread (a question: back to Needs you)', after(markUnread));

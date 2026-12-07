@@ -3,6 +3,7 @@
   import StaleMark from './StaleMark.svelte';
   import CopyIds from './CopyIds.svelte';
   import Choices from './Choices.svelte';
+  import { splitChoices, markersAsText } from '../lib/choicemarks.js';
   import SecretGive from './SecretGive.svelte';
   import { tip } from '../lib/shortcuts.js';
   import { route, href, go } from '../lib/route.svelte.js';
@@ -57,6 +58,16 @@
   let choiceLines = $state('');
   let choiceCount = $state(0);
   let choiceWaits = $state(false); // a note above still waits on a recording
+  // Where the options show while the question is open: at their markers in
+  // the body ([[choice N]]), under the question's own message in a thread,
+  // else below the message. The answer box stays at the bottom, with Back
+  // to the options while none shows.
+  let choicesBox = $state(/** @type {any} */ (null));
+  let choicesInView = $state(true);
+  const choicesOpen = $derived(!!e?.meta?.choices && isQuestion && !retired && !item?.answered && !answerQueued);
+  const marked = $derived(!!e?.meta?.choices && splitChoices(e.body ?? '', e.meta.choices.questions.length).placed.size > 0);
+  /** A question's body as text: its markers name their questions. */
+  const bodyText = (ev) => (ev?.meta?.choices ? markersAsText(ev.body ?? '', ev.meta.choices.questions) : (ev?.body ?? ''));
   /** @type {{ sendNow: () => unknown } | undefined} */
   let answerBox = $state();
   // An answer, message or response is shown inside its conversation, marked;
@@ -724,7 +735,8 @@
       </div>
     {/if}
     {#if !inThread}
-      {#if e.body}<Markdown class="body" text={e.body} />{/if}
+      {#if choicesOpen && marked}{@render choicesHere(true)}
+      {:else if e.body}<Markdown class="body" text={bodyText(e)} />{/if}
       <Attachments media={shownMedia} />
     {/if}
     </div>
@@ -781,7 +793,7 @@
         {:else}
           <div class="section-title">Conversation</div>
         {/if}
-        <Thread entries={item.thread} {pending} current={item.thread_of ? it.display_id : ''} remoteLabel={item.target?.remote_label} replyingTo={replyingTo?.display ?? ''} onreply={item.target ? replyToEntry : null} onread={readEntry} />
+        <Thread entries={item.thread} {pending} current={item.thread_of ? it.display_id : ''} currentBody={choicesOpen && inThread ? threadQuestion : null} remoteLabel={item.target?.remote_label} replyingTo={replyingTo?.display ?? ''} onreply={item.target ? replyToEntry : null} onread={readEntry} />
       </div>
     {/if}
 
@@ -796,12 +808,15 @@
           <SecretGive id={it.display_id} name={e.meta.secret.name} host={e.meta.secret.host} ongiven={secretGiven} />
         </section>
       {/if}
-      {#if e.meta?.choices}
-        <section class="act">
-          <Choices choices={e.meta.choices} draft={'choices:' + it.display_id} voiceNode={e.path} bind:lines={choiceLines} bind:count={choiceCount} bind:waiting={choiceWaits} onsubmit={() => answerBox?.sendNow()} />
-        </section>
+      {#if e.meta?.choices && !inThread && !marked}
+        <section class="act">{@render choicesHere(false)}</section>
       {/if}
       <section class="act msgbox" class:after-choices={!!e.meta?.choices} class:dock={dock === 'answer'} {...boxFocus('answer')} use:toastFloor>
+        {#if e.meta?.choices && !choicesInView}
+          <!-- No focus on press: focusing it docks the box, which moves the
+               button from under the finger before the click lands. -->
+          <button data-cmd="choices-back" class="btn ghost small back-to-options" onmousedown={(ev) => ev.preventDefault()} onclick={() => choicesBox?.showOpen()}>↑ Back to the options</button>
+        {/if}
         <Composer
           bind:this={answerBox}
           bind:active={answerActive}
@@ -872,6 +887,14 @@
     </nav>
   </article>
 {/if}
+
+{#snippet choicesHere(withBody)}
+  <Choices bind:this={choicesBox} choices={e.meta.choices} body={withBody ? (e.body ?? '') : null} draft={'choices:' + it.display_id} voiceNode={e.path}
+    bind:lines={choiceLines} bind:count={choiceCount} bind:waiting={choiceWaits} bind:inView={choicesInView} onsubmit={() => answerBox?.sendNow()} />
+{/snippet}
+{#snippet threadQuestion()}
+  {#if marked}{@render choicesHere(true)}{:else}{#if e.body}<Markdown text={e.body} />{/if}{@render choicesHere(false)}{/if}
+{/snippet}
 
 <style>
   /* Only listens for opens (readOpened); lays out as if absent. */
@@ -1062,6 +1085,10 @@
   }
   .remote {
     color: var(--notice);
+  }
+  .back-to-options {
+    align-self: flex-start;
+    margin-bottom: 6px;
   }
   article :global(.md.body) {
     margin-top: 18px;

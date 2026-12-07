@@ -3,6 +3,8 @@ package desk
 import (
 	"encoding/json"
 	"fmt"
+	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/NightMachinery/agent-desk/internal/store"
@@ -115,6 +117,54 @@ func ChoicesOf(e store.Event) (Choices, bool) {
 		return Choices{}, false
 	}
 	return *m.Choices, true
+}
+
+// A line "[[choice N]]" in a question's body places question N there on the
+// dashboard, beside its context (web/app/src/lib/choicemarks.js reads them
+// the same way). Inside a code fence, naming no question or one already
+// placed, it is text.
+var (
+	choiceMark  = regexp.MustCompile(`(?i)^[ \t]*\[\[choice[ \t]+(\d+)\]\][ \t]*$`)
+	choiceFence = regexp.MustCompile("^[ \t]*(```|~~~)")
+)
+
+// Inline is body with each marker as a line naming its question, for a
+// terminal or an org file, where the options are listed after the body.
+func (c Choices) Inline(body string) string {
+	lines := strings.Split(body, "\n")
+	placed := map[int]bool{}
+	fence := ""
+	for i, line := range lines {
+		if f := choiceFence.FindStringSubmatch(line); f != nil {
+			switch {
+			case fence == "":
+				fence = f[1]
+			case fence == f[1]:
+				fence = ""
+			}
+			continue
+		}
+		m := choiceMark.FindStringSubmatch(line)
+		if fence != "" || m == nil {
+			continue
+		}
+		n, _ := strconv.Atoi(m[1])
+		if n < 1 || n > len(c.Questions) || placed[n] {
+			continue
+		}
+		placed[n] = true
+		lines[i] = fmt.Sprintf("→ Question %d: %s", n, strings.SplitN(c.Questions[n-1].Text, "\n", 2)[0])
+	}
+	return strings.Join(lines, "\n")
+}
+
+// BodyText is an event's body as a terminal or an org file shows it: a
+// question's choice markers name their questions.
+func BodyText(e store.Event) string {
+	if c, ok := ChoicesOf(e); ok {
+		return c.Inline(e.Body)
+	}
+	return e.Body
 }
 
 // Text lists the set for a terminal or an org file.

@@ -78,6 +78,7 @@
   "g t"     :thread-root
   "g n"     :open-replacement
   "g i"     :focus-item
+  "g q"     :choices-back
 
   ; SPC b: the open item (or the selection). Short keys first.
   "a"       :answer

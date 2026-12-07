@@ -84,6 +84,7 @@ import{t as e}from"./rolldown-runtime-4tVxZq34.js";import{$ as t,B as n,L as r,P
   "g t"     :thread-root
   "g n"     :open-replacement
   "g i"     :focus-item
+  "g q"     :choices-back
 
   ; SPC b: the open item (or the selection). Short keys first.
   "a"       :answer

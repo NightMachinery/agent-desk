@@ -203,7 +203,7 @@ func (w *Writer) Question(level int, it Item) {
 	w.h(level, fmt.Sprintf("%s%s %s  (%s · %s · %s%s)", kwd(w.Org, k), it.ID, it.Event.Title,
 		label, lvl, it.Age, w.hostTag(it.Event.Host)))
 	w.props("DESK_ID", it.ID, "DESK_PATH", it.Event.Path, "DESK_TS", it.Event.TS, "DESK_HOST", it.Event.Host)
-	w.Text(it.Event.Body)
+	w.Text(BodyText(it.Event))
 	if c, ok := ChoicesOf(it.Event); ok {
 		w.Text("Choices:\n" + c.Text())
 	}

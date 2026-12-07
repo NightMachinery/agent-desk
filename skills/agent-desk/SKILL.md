@@ -149,6 +149,11 @@ still open:
 
     And rerun the sync tonight.
 
+Put each question's options beside its context: a line `[[choice N]]` in
+the body places question N there, so the user picks while reading instead
+of recalling the context afterwards. Keep the body's other text for the
+overall picture; unmarked questions follow the body.
+
 ## Notices and files
 
 A notice is for what the user should know but need not answer: a result, a

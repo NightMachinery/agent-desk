@@ -8,6 +8,7 @@
   import { href } from '../lib/route.svelte.js';
   import { dispositionText, deliveryTitle, desktopText, remoteText, deliverableURL, openTarget, copy as copyText } from '../lib/format.js';
   import Markdown from './Markdown.svelte';
+  import { markersAsText } from '../lib/choicemarks.js';
   import Attachments from './Attachments.svelte';
   import Icon from './Icon.svelte';
   import { tip } from '../lib/shortcuts.js';
@@ -19,7 +20,10 @@
 
   // onread(display) marks an entry read: a deliverable in the conversation
   // is read when its Open is used or it is dismissed, as on its own page.
-  let { entries = [], pending = [], current = '', remoteLabel = '', replyingTo = '', onreply = null, onread = null } = $props();
+  // currentBody, when given, draws the current entry's body instead (an open
+  // question's options, under its own message). A question's markers
+  // ([[choice N]]) otherwise read as the question they place.
+  let { entries = [], pending = [], current = '', currentBody = null, remoteLabel = '', replyingTo = '', onreply = null, onread = null } = $props();
   /** A plain click on an entry's id copies it; a modified or middle click still opens its page. */
   async function copyId(/** @type {MouseEvent} */ ev, id) {
     if (ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
@@ -223,7 +227,8 @@
       {:else if t.re}
         <div class="note">Response to <a class="mono" href={'#e-' + t.re} onclick={(e) => { e.preventDefault(); document.getElementById('e-' + t.re)?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }}>{t.re}</a></div>
       {/if}
-      {#if t.event.body}<Markdown text={t.event.body} />{/if}
+      {#if currentBody && t.display_id === current}{@render currentBody()}
+      {:else if t.event.body}<Markdown text={t.event.meta?.choices ? markersAsText(t.event.body, t.event.meta.choices.questions) : t.event.body} />{/if}
       <Attachments media={t.media} />
     </li>
     {/if}

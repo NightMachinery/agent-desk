@@ -150,6 +150,23 @@ anything that is not about a single question, and sends it with the picks. The a
 
     And rerun the sync tonight.
 
+**Options beside their context.** A line `[[choice N]]` on its own in the
+body places question N there, so the user reads one question's context and
+picks right after it:
+
+    The cached split predates the leakage fix.
+    [[choice 1]]
+    Seeds 4 and 5 drew the bad shard.
+    [[choice 2]]
+
+Questions without a marker follow the message as before. A marker inside a
+code fence, naming no question, or naming one already placed stays text.
+When the question sits in a conversation, its options show under its own
+message, not after later ones; the answer box stays at the bottom, with
+**Back to the options** (`g q`) while none is on screen. Where the options
+are not shown beside it (the org files, `agent-desk show`, an answered
+question), a marker reads "→ Question N: its text".
+
 **A script that acts on the answer itself.** `--on-answer CMD` stores a
 command with the question. The question is still filed from an agent
 session (a script the agent runs, as daily-sync does), but the answer need
