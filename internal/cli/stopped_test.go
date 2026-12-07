@@ -1,7 +1,10 @@
 package cli
 
 import (
+	"net/http"
+
 	"encoding/json"
+	"github.com/NightMachinery/agent-desk/internal/keeper"
 	"os"
 	"path/filepath"
 	"strings"
@@ -172,5 +175,40 @@ func TestLoginError(t *testing.T) {
 		if LoginError.MatchString(s) {
 			t.Errorf("a login error: %s", s)
 		}
+	}
+}
+
+// An agent agent-quotas is resuming from a temporary error carries its
+// retries, for the card to say when the next comes.
+func TestStoppedErrorRetry(t *testing.T) {
+	h := newHarness(t)
+	const worker = "66666666-0000-4000-8000-000000000003"
+	const other = "66666666-0000-4000-8000-000000000004"
+	writePaseoRecord(t, h.paseo, worker, sessB, "", "Worker")
+	writePaseoRecord(t, h.paseo, other, sessC, "", "Other")
+	setPaseoFailure(t, h.paseo, worker, "API Error: 529 overloaded", "2026-03-04T08:58:00Z", h.now)
+	setPaseoFailure(t, h.paseo, other, "API Error: 500", "2026-03-04T08:58:00Z", h.now)
+	fakeKeeper(t, h, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/continue" {
+			writeJSON(w, map[string]any{})
+			return
+		}
+		writeJSON(w, map[string]any{"paseo": []map[string]any{
+			{"agent_id": worker, "enabled": true, "transient": map[string]any{"message": "overloaded", "resumes": 1, "cap": 5, "next_at": 1795050000}},
+			{"agent_id": other, "enabled": false, "transient": map[string]any{"resumes": 5, "cap": 5, "stopped": true}},
+		}})
+	})
+	h.respond = func(name string, args []string) (string, error) { return "{}", nil }
+	var qs []QuotaAgent
+	must(t, json.Unmarshal([]byte(h.ok(map[string]string{"PASEO_HOME": h.paseo}, "", "quota", "list", "--format", "json")), &qs))
+	got := map[string]*keeper.Transient{}
+	for _, q := range qs {
+		got[q.Paseo] = q.Retry
+	}
+	if r := got[worker]; r == nil || r.Resumes != 1 || r.Cap != 5 || r.NextAt != 1795050000 {
+		t.Fatalf("worker's retry: %+v", r)
+	}
+	if got[other] != nil {
+		t.Fatalf("a disabled registration's retry shown: %+v", got[other])
 	}
 }

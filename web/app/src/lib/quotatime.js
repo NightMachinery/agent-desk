@@ -23,6 +23,22 @@ export function availableText(seat, now = Date.now()) {
   return `quota back in ${span}, at ${day}${clock}`;
 }
 
+/**
+ * What agent-quotas is doing about a temporary error (a stopped card's
+ * retry: resumes so far of cap, next_at in Unix seconds, stopped once no
+ * more will be sent): "retrying in 4m (2 of 5)", or that retries ran out.
+ */
+export function retryText(retry, now = Date.now()) {
+  if (!retry) return '';
+  const tries = retry.cap ? ` (${retry.resumes} of ${retry.cap} tried)` : '';
+  if (retry.stopped) return `automatic retries stopped${tries}`;
+  if (!retry.next_at) return '';
+  const mins = Math.ceil((retry.next_at * 1000 - now) / 60000);
+  if (mins <= 0) return `retrying now${tries}`;
+  const h = Math.floor(mins / 60), m = mins % 60;
+  return `retrying in ${h ? `${h}h ${m}m` : `${m}m`}${tries}`;
+}
+
 const KINDS = { claude: 'Claude', codex: 'Codex', agy: 'Antigravity', gemini: 'Gemini' };
 // Kinds whose accounts are named by their label alone: an OpenCode seat is
 // a provider ("OpenRouter", "Alibaba Cloud Token Plan"), not OpenCode's.

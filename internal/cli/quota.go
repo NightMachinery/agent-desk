@@ -16,6 +16,7 @@ import (
 	"github.com/NightMachinery/agent-desk/internal/config"
 	"github.com/NightMachinery/agent-desk/internal/desk"
 	"github.com/NightMachinery/agent-desk/internal/ident"
+	"github.com/NightMachinery/agent-desk/internal/keeper"
 	"github.com/NightMachinery/agent-desk/internal/prompts"
 	"github.com/NightMachinery/agent-desk/internal/store"
 )
@@ -68,6 +69,9 @@ type QuotaAgent struct {
 	// Care: the care-taker covering it until its quota returns
 	// (caretaker.go); absent when it has none.
 	Care *CareRef `json:"care,omitempty"`
+	// Retry: agent-quotas resuming it from a temporary error (its
+	// auto-continue); absent when it is not.
+	Retry *keeper.Transient `json:"retry,omitempty"`
 }
 
 // QuotaSeat is a stopped agent's account: Verdict usable, blocked or
@@ -160,6 +164,7 @@ func (a *App) quotaAgents(ctx context.Context, d *desk.Desk, c config.Config) ([
 	}
 	hidden := a.quotaDismissed()
 	cared := a.careRefs()
+	retries := a.transientRetries(ctx, why)
 	ref := func(id string) AgentRef { return AgentRef{Paseo: id, Title: byID[id].Title, Stopped: stopped[id]} }
 	nodes := a.paseoHeld(d, byID)
 	for id, w := range why {
@@ -169,6 +174,7 @@ func (a *App) quotaAgents(ctx context.Context, d *desk.Desk, c config.Config) ([
 		if w == StoppedError {
 			q.Error = strings.TrimSpace(r.LastError)
 			q.Login = LoginError.MatchString(q.Error)
+			q.Retry = retries[id]
 		}
 		if at, ok := hidden[id]; ok && at == r.LastActive {
 			q.Dismissed = true
@@ -429,6 +435,34 @@ func (a *App) autoContinueList(ctx context.Context, c config.Config) (map[string
 		}
 	}
 	return auto, nil
+}
+
+// transientRetries is, per agent stopped by an error, agent-quotas'
+// resuming of it (keeper.Transient), when it is resuming one. Best effort:
+// without the keeper the cards just say nothing of retries.
+func (a *App) transientRetries(ctx context.Context, why map[string]string) map[string]*keeper.Transient {
+	out := map[string]*keeper.Transient{}
+	errored := false
+	for _, w := range why {
+		errored = errored || w == StoppedError
+	}
+	if !errored {
+		return out
+	}
+	client, err := a.keeperClient()
+	if err != nil {
+		return out
+	}
+	regs, err := client.Continue(ctx)
+	if err != nil {
+		return out
+	}
+	for _, r := range regs {
+		if r.Transient != nil && r.Enabled && why[r.AgentID] == StoppedError {
+			out[r.AgentID] = r.Transient
+		}
+	}
+	return out
 }
 
 // The dismissed list: <desk>/quota-dismissed.json maps an agent's id to

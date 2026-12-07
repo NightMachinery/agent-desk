@@ -15,7 +15,7 @@
   // over the desk sync; what each machine can do is data.machines[host].
   // Out of quota only: a care-taker (CaretakerDialog) can cover the picked
   // agents, or one, until their quota returns; a card under care names it.
-  import { accountName, availableText } from '../lib/quotatime.js';
+  import { accountName, availableText, retryText } from '../lib/quotatime.js';
   import { SvelteSet } from 'svelte/reactivity';
   import CopyIds from './CopyIds.svelte';
   import CacheControl from './CacheControl.svelte';
@@ -247,6 +247,7 @@
         <span title={`Paseo provider ${a.provider}${a.seat?.account ? `, account ${a.seat.account}` : ''}`}>{accountName(a)}</span>
         {#if a.last_active}<span>stopped {ago(a.last_active)}</span>{/if}
         {#if !failedHere && availableText(a.seat, now)}<span class="seat" class:ok={a.seat.verdict === 'usable'} title={'Account ' + a.seat.account}>{availableText(a.seat, now)}</span>{/if}
+        {#if retryText(a.retry, now)}<span class="seat" class:ok={!a.retry.stopped} title={`agent-quotas resumes it from this error by itself${a.retry.message ? `: ${a.retry.message}` : ''}`}>{retryText(a.retry, now)}</span>{/if}
         {#if a.parent}<span>parent {a.parent.title || short(a.parent.paseo)}{#if a.parent.stopped}&nbsp;(out of quota too){/if}</span>{/if}
         {#if a.children.length}<span>{a.children.length} subagent{a.children.length > 1 ? 's' : ''}{#if a.children.some((c) => c.stopped)}, {a.children.filter((c) => c.stopped).length} out of quota{/if}</span>{/if}
         {#if !failedHere && a.care?.state === 'covering'}<span class="care" title={`Its care-taker has covered it since ${localTime(a.care.since)}: it does this agent's urgent and routine work until its quota returns`}>covered by {caretakerName(a.care)}</span>

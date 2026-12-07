@@ -1,7 +1,7 @@
 // npm test (node --test)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { accountName, availableText } from './quotatime.js';
+import { accountName, availableText, retryText } from './quotatime.js';
 
 const now = new Date(2026, 10, 19, 19, 16, 0).getTime();
 const at = (d) => d.getTime() / 1000;
@@ -40,4 +40,13 @@ test('accountName: kind and keeper label, else the provider id', () => {
   assert.equal(accountName({ provider: 'claude' }), 'claude');
   assert.equal(accountName({ provider: 'opencode', seat: { account: 'opencode:openrouter', label: 'OpenRouter' } }), 'OpenRouter');
   assert.equal(accountName({ provider: 'opencode', seat: { account: 'opencode:alibaba-model-studio' } }), 'alibaba-model-studio');
+});
+
+test('retryText says when agent-quotas retries a temporary error', () => {
+  const now = 1_000_000_000_000;
+  assert.equal(retryText(null, now), '');
+  assert.equal(retryText({ resumes: 1, cap: 5, next_at: now / 1000 + 240 }, now), 'retrying in 4m (1 of 5 tried)');
+  assert.equal(retryText({ resumes: 2, cap: 5, next_at: now / 1000 + 3900 }, now), 'retrying in 1h 5m (2 of 5 tried)');
+  assert.equal(retryText({ resumes: 5, cap: 5, stopped: true }, now), 'automatic retries stopped (5 of 5 tried)');
+  assert.equal(retryText({ resumes: 0, cap: 5 }, now), '');
 });

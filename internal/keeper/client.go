@@ -169,6 +169,34 @@ func (c Client) Agents(ctx context.Context, all bool) (List, error) {
 	return result, err
 }
 
+// Registration is an auto-continue registration (GET /v1/continue), with
+// its current transient failure, if any.
+type Registration struct {
+	AgentID   string     `json:"agent_id"`
+	Enabled   bool       `json:"enabled"`
+	Transient *Transient `json:"transient,omitempty"`
+}
+
+// Transient is a temporary failure the keeper resumes the agent from:
+// Resumes sent so far of Cap; NextAt (Unix seconds) when the next is due,
+// 0 for none; Stopped once no more will be sent.
+type Transient struct {
+	Message string  `json:"message"`
+	Resumes int     `json:"resumes"`
+	Cap     int     `json:"cap"`
+	NextAt  float64 `json:"next_at,omitempty"`
+	Stopped bool    `json:"stopped,omitempty"`
+}
+
+// Continue lists the Paseo auto-continue registrations.
+func (c Client) Continue(ctx context.Context) ([]Registration, error) {
+	var result struct {
+		Paseo []Registration `json:"paseo"`
+	}
+	err := c.request(ctx, listTimeout, http.MethodGet, "/v1/continue", nil, nil, &result)
+	return result.Paseo, err
+}
+
 func (c Client) Agent(ctx context.Context, id string) (Agent, error) {
 	return c.agent(ctx, readTimeout, http.MethodGet, agentPath(id), nil, nil)
 }
