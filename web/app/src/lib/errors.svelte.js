@@ -10,6 +10,7 @@
 // opts.actions [{label, run}]; opts.retry, a function redoing the whole
 // action, instead of sending the request again.
 import { apiLog } from './api.js';
+import { stackTop } from './pageerror.js';
 import { build } from './build.svelte.js';
 
 export const errors = $state({ list: /** @type {any[]} */ ([]) });
@@ -58,6 +59,9 @@ export function failed(err, what = '', { actions = [], retry = null } = {}) {
     message: e.message,
     status: /** @type {any} */ (e).status ?? null,
     request: req,
+    // The page's own bug (no request failed): where it was thrown, for the
+    // report; the bundle is in git, named by the build.
+    stack: req ? '' : stackTop(e),
     at: Date.now(),
     retry: retry ?? /** @type {any} */ (e).retry ?? null,
     actions,
@@ -83,6 +87,7 @@ export function explain(x) {
 
 const iso = (ms) => new Date(ms).toISOString();
 
+
 /** The text Copy log puts on the clipboard: the failure, the page, and the
  * last requests (arguments cut short), to paste to an agent or an issue. */
 export function errorReport(x) {
@@ -92,6 +97,7 @@ export function errorReport(x) {
     `when: ${iso(x.at)}`,
   ];
   if (x.request) lines.push(`request: ${x.request.method} api/${x.request.name} ${x.request.what}`);
+  if (x.stack) lines.push('where:', ...x.stack.split('\n').map((l) => `  ${l}`));
   lines.push(`page: ${location.pathname}${location.hash}`, `build: ${build.mine || 'unknown'}${build.stale ? ` (desk serves ${build.served})` : ''}`, `browser: ${navigator.userAgent}`, '', 'recent requests, oldest first:');
   for (const r of apiLog.slice(-25)) {
     lines.push(`${iso(r.at)} ${r.method} api/${r.name} ${r.status || 'no answer'} ${r.ms}ms ${r.what}${r.error ? ` -> ${r.error}` : ''}`);

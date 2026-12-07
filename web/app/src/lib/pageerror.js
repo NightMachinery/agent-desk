@@ -12,3 +12,13 @@ export function pageError(err, file = '') {
   if (/** @type {any} */ (e).request) return null; // an API failure, reported where it happened
   return e;
 }
+
+/** The first frames of an error's stack, without the message line. */
+export function stackTop(e, n = 4) {
+  return String(e?.stack ?? '')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l.startsWith('at ') || l.includes('@'))
+    .slice(0, n)
+    .join('\n');
+}

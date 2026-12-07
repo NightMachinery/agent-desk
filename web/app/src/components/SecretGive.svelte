@@ -20,10 +20,11 @@
     ev.preventDefault();
     if (!value || busy) return;
     busy = true;
+    const asked = id; // the page may show another item by the answer
     try {
-      const res = await post('secret', { action: 'give', id, value, ttl: life, each });
+      const res = await post('secret', { action: 'give', id: asked, value, ttl: life, each });
       value = '';
-      ongiven?.(res);
+      ongiven?.(res, asked);
     } catch (err) {
       failed(err);
     } finally {

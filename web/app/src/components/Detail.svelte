@@ -267,16 +267,23 @@
   // What a screen decision did, for its toast: an approval while another
   // agent holds the screen queues the request rather than taking it over.
   const hm = (iso) => (iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '');
-  function screenToast(res, how) {
-    const host = e.meta.screen.host;
+  function screenToast(res, how, host) {
     if (res.decision === 'queue') return `${how} approved it: ${agentName(res.after) || 'another agent'} holds the screen on ${host}${res.at ? ' until ' + hm(res.at) : ''}, so this agent goes next, when that hold ends.`;
     if (res.decision === 'deny') return 'Denied.';
     return `${how} approved it: the agent has the screen on ${host}${res.until ? ' until ' + hm(res.until) : ''}.`;
   }
+  // A decision can take seconds to come back: what it is about is read
+  // before, and the page moves on only if it still shows that item (the
+  // user may have opened another meanwhile).
+  function decided(page, text) {
+    if (route.item === page) moveOn(text);
+    else toast(text, 'ok', 6000);
+  }
   async function screenAct(action) {
+    const page = route.item, host = e.meta.screen.host;
     try {
       const res = await post('screen', { action, id: it.display_id });
-      moveOn(screenToast(res, 'You'));
+      decided(page, screenToast(res, 'You', host));
       onchange();
     } catch (err) {
       failed(err);
@@ -287,17 +294,18 @@
   // it from then on, or runs this one command when each use needs
   // approval. A secret given (SecretGive) moves on too.
   async function secretAct(action) {
+    const page = route.item;
     try {
       const res = await post('secret', { action, id: it.display_id });
-      moveOn(action === 'deny' ? 'Denied.' : res.decision === 'grant' ? 'Approved: that agent may use it from now on.' : 'Approved for this one command.');
+      decided(page, action === 'deny' ? 'Denied.' : res.decision === 'grant' ? 'Approved: that agent may use it from now on.' : 'Approved for this one command.');
       onchange();
     } catch (err) {
       failed(err);
     }
   }
-  function secretGiven(res) {
+  function secretGiven(res, page) {
     const until = res.expires ? ` until ${new Date(res.expires).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : ' until you revoke it';
-    moveOn(`Given: kept in the Keychain on ${res.host}${until}.`);
+    decided(page, `Given: kept in the Keychain on ${res.host}${until}.`);
     onchange();
   }
 
@@ -373,9 +381,10 @@
   // A screen request answered in words: any answer approves it, and the
   // desk says what that did (granted until when, or queued), so the toast can.
   async function screenAnswer(text) {
+    const page = route.item, host = e.meta.screen.host;
     try {
       const res = await post('screen', { action: 'answer', id: it.display_id, text });
-      moveOn(screenToast(res, 'Your answer'));
+      decided(page, screenToast(res, 'Your answer', host));
       onchange();
       return true;
     } catch (err) {
