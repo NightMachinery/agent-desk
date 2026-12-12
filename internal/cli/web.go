@@ -288,6 +288,7 @@ func prefsView(d *desk.Desk, r *settings.Resolver, path, class string) PrefsView
 		"notify.push":             {"off", "away", "always"},
 		"auto-continue.main":      {"on", "off"},
 		"auto-continue.subagents": {"on", "off"},
+		"codex.rotation":          {"on", "off"},
 	}
 	for _, k := range settings.Keys {
 		c := class

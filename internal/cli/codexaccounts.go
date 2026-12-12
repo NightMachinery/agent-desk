@@ -6,7 +6,8 @@ package cli
 // and Use makes another one active. The dashboard's Codex accounts dialog
 // lists every machine's accounts, signs them in with Codex's device code
 // (login.go, provider codex-account:<alias>) and switches the active one;
-// `agent-desk codex` does the same from a terminal.
+// `agent-desk codex` does the same from a terminal. Rotation
+// (codexrotate.go) switches by itself when the active account runs out.
 //
 // A running Codex process keeps the account it started with, so a switch
 // reaches only processes started afterwards: a Paseo agent after `paseo
@@ -48,14 +49,15 @@ type CodexMachine struct {
 	// Stray names a live login no stored account holds (one made with
 	// `codex login`): signing an account in with it adopts it.
 	Stray string `json:"stray,omitempty"`
-	Error string `json:"error,omitempty"`
+	// Rotation is what rotation did and waits for here (codexrotate.go).
+	Rotation *CodexRotation `json:"rotation,omitempty"`
+	Error    string         `json:"error,omitempty"`
 }
 
 func (a *App) codexHome() string { return codexacct.Home(a.Env.Getenv, a.Env.Home) }
 
 // codexQuotas reads agent-quotas' Codex accounts of the default Codex home
-// by alias; nil where it does not answer. The live login reads as "auth"
-// while it differs from every snapshot.
+// by alias; nil where it does not answer.
 func (a *App) codexQuotas(ctx context.Context) map[string]CodexQuota {
 	client, err := a.keeperClient()
 	if err != nil {
@@ -84,9 +86,10 @@ func codexQuotasOf(accounts []keeper.Account) map[string]CodexQuota {
 	return out
 }
 
-// codexMachineOf joins the stored accounts with their quota. The active
-// account's quota is the live login's ("auth") when agent-quotas read that
-// more recently than the snapshot.
+// codexMachineOf joins the stored accounts with their quota. agent-quotas
+// also reads the live login by itself (as "auth") while its bytes differ
+// from every snapshot; that reading is not used: it is not tied to an
+// account, so after a switch it would still be the previous account's.
 func codexMachineOf(home string, quotas map[string]CodexQuota) CodexMachine {
 	m := CodexMachine{Accounts: []CodexAccount{}}
 	accounts, err := codexacct.List(home)
@@ -100,9 +103,6 @@ func codexMachineOf(home string, quotas map[string]CodexQuota) CodexMachine {
 		if q, ok := quotas[acc.Alias]; ok {
 			row.Quota = &q
 		}
-		if live, ok := quotas["auth"]; ok && acc.Active && (row.Quota == nil || newerReading(live, *row.Quota)) {
-			row.Quota = &live
-		}
 		active = active || acc.Active
 		m.Accounts = append(m.Accounts, row)
 	}
@@ -112,13 +112,19 @@ func codexMachineOf(home string, quotas map[string]CodexQuota) CodexMachine {
 	return m
 }
 
-func newerReading(a, b CodexQuota) bool {
-	return a.CheckedAt != nil && (b.CheckedAt == nil || *a.CheckedAt > *b.CheckedAt)
-}
-
 // codexMachine is this machine's accounts, read now.
 func (a *App) codexMachine(ctx context.Context) CodexMachine {
-	return codexMachineOf(a.codexHome(), a.codexQuotas(ctx))
+	return a.codexMachineWith(a.codexQuotas(ctx))
+}
+
+// codexMachineWith is this machine's accounts with these quota readings,
+// and what rotation remembers.
+func (a *App) codexMachineWith(quotas map[string]CodexQuota) CodexMachine {
+	m := codexMachineOf(a.codexHome(), quotas)
+	if st, err := a.loadRotation(); err == nil {
+		m.Rotation = st.view(a.Now())
+	}
+	return m
 }
 
 // codexUse makes alias the active account and tells agent-quotas to read
@@ -127,6 +133,9 @@ func (a *App) codexUse(ctx context.Context, alias string) (string, error) {
 	home := a.codexHome()
 	was, err := codexacct.Use(home, alias)
 	if err != nil {
+		return "", err
+	}
+	if err := a.rotationSwapped(alias, a.Now(), rotationByHand); err != nil {
 		return "", err
 	}
 	a.refreshCodexQuota(ctx)
@@ -189,7 +198,8 @@ func (s *server) codexLoginSettled(_ string, err error) {
 const codexEvery = time.Minute
 
 // codexLoop keeps the active account's snapshot up to date with the live
-// login, which Codex rewrites when it renews the tokens.
+// login, which Codex rewrites when it renews the tokens, and rotates the
+// accounts where the setting is on (codexrotate.go).
 func (s *server) codexLoop(ctx context.Context) {
 	tick := time.NewTicker(codexEvery)
 	defer tick.Stop()
@@ -203,7 +213,8 @@ func (s *server) codexLoop(ctx context.Context) {
 	}
 }
 
-func (s *server) codexTick(_ context.Context) {
+func (s *server) codexTick(ctx context.Context) {
+	defer s.rotateCodex(ctx)
 	if alias, err := codexacct.SyncBack(s.a.codexHome()); err != nil {
 		fmt.Fprintf(s.logger, "agent-desk: Codex accounts: saving the live login: %v\n", err)
 	} else if alias != "" {
@@ -212,9 +223,9 @@ func (s *server) codexTick(_ context.Context) {
 }
 
 // cmdCodex is `agent-desk codex accounts | login <alias> | use <alias> |
-// forget <alias>`.
+// forget <alias> | rotate [--dry-run]`.
 func (a *App) cmdCodex(args []string) error {
-	usage := "codex accounts [--format json] | login <alias> | use <alias> | forget <alias>"
+	usage := "codex accounts [--format json] | login <alias> | use <alias> | forget <alias> | rotate [--dry-run]"
 	if len(args) == 0 {
 		return usagef("%s", usage)
 	}
@@ -246,6 +257,9 @@ func (a *App) cmdCodex(args []string) error {
 		if m.Stray != "" {
 			fmt.Fprintf(a.Stdout, "Codex is signed in as %s, which no stored account holds.\n", m.Stray)
 		}
+		if r := m.Rotation; r != nil && r.Note != "" {
+			fmt.Fprintln(a.Stdout, r.Note)
+		}
 		return nil
 	case "login":
 		o, err := parse(args[1:], nil, nil, 1, 1)
@@ -264,6 +278,8 @@ func (a *App) cmdCodex(args []string) error {
 		}
 		fmt.Fprintln(a.Stdout, note)
 		return nil
+	case "rotate":
+		return a.cmdCodexRotate(args[1:])
 	case "forget":
 		o, err := parse(args[1:], nil, nil, 1, 1)
 		if err != nil {

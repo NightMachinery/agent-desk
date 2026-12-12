@@ -1169,6 +1169,9 @@ The settings:
   value) or `off`, whether a main agent or a subagent stopped at a usage
   limit resumes when its quota returns. An agent reads them at its node; see
   Auto-continue defaults under Agents out of quota.
+- `codex.rotation`: `on` or `off` (the built-in value), whether a machine
+  switches Codex to another signed-in account when the active one runs out.
+  It is read globally only; see Rotation under Codex accounts.
 
 For one event, the first match wins:
 
@@ -1892,6 +1895,7 @@ it, whatever starts it (a Paseo agent, a schedule, a terminal).
     agent-desk codex login <alias>              # sign one in: prints a link and a one-time code
     agent-desk codex use <alias>                # make it the active account
     agent-desk codex forget <alias>             # drop its stored login
+    agent-desk codex rotate [--dry-run]         # one pass of rotation now (below)
 
 An alias is a short name you choose (`a`, `plus-2`): lower-case letters,
 digits and hyphens.
@@ -1922,6 +1926,51 @@ Each machine has its own accounts: sign every account in on every machine
 that should use it. The desk never copies a login between machines, and no
 token leaves the machine or reaches the dashboard, only the account's email,
 plan and quota.
+
+### Rotation
+
+With the setting `codex.rotation` on (`agent-desk pref set codex.rotation
+on`, or Settings), a machine with at least two accounts signed in switches
+by itself when the active account runs out, so the Codex agents stopped at
+the limit carry on with another account's quota instead of waiting for the
+reset. The setting travels with the desk sync, so one switch covers every
+machine; each machine's desk server rotates its own Codex home, once a
+minute. It needs agent-quotas (which says which account a stopped agent is
+on) and `[quota] stopped_command`.
+
+One pass does this:
+
+1. **Restart the stale agents.** A stopped Codex agent whose process started
+   before the active account was activated is still on an older account.
+   Its process is restarted (`paseo agent reload`: same agent, same Codex
+   thread), and its stop says nothing about the active account.
+2. **Decide whether the active account is spent.** It is when agent-quotas
+   reads it as blocked, or when an agent whose process started on it then
+   stopped at a usage limit (a counted stop, whatever the reading says). An
+   agent stopped by a login error counts too, and marks the account "sign in
+   again" for a day.
+3. **Switch** to the next account: signed in, not spent, not read as out; one
+   read as having quota before one nobody has read, then the next alias in
+   name order. Every stopped agent is then restarted.
+4. **Resume.** A restarted agent with auto-continue on whose turn stopped in
+   the last 15 minutes is told to carry on at once (the Resume prompt). One
+   stopped longer ago is left to agent-quotas' auto-continue, which has a
+   subagent ask its parent first. An agent with auto-continue off stays
+   stopped, now on an account with quota: press Resume.
+
+When every account is out, nothing is switched: `agent-desk codex accounts`
+and the dashboard say which account is back first, and the pass that sees it
+back switches to it. A spent account with no known reset time is left alone
+for 30 minutes. After six switches within an hour rotation pauses and says
+so; a switch by hand (`codex use`) does not count. The state is kept in
+`<desk>/codex-rotation.json`, and every switch and restart is in the
+server's log.
+
+What rotation does not reach: an interactive `codex` in a terminal and the
+Codex desktop app keep their account until restarted, and so does a Codex
+agent on a Paseo provider with another `CODEX_HOME`. `agent-desk codex
+rotate --dry-run` prints what a pass would do now, and without `--dry-run`
+it runs one whatever the setting says.
 
 ## Paseo prompt cache
 

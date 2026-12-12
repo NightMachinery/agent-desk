@@ -169,7 +169,7 @@ func (s *server) ownStopped(ctx context.Context, d *desk.Desk, maxAge time.Durat
 	if profiles == nil {
 		profiles = []string{}
 	}
-	codex := codexMachineOf(s.a.codexHome(), s.codexQuotaSnapshot())
+	codex := s.a.codexMachineWith(s.codexQuotaSnapshot())
 	l := stoppedList{Host: s.a.Host, Agents: qs, AutoContinue: c.Quota.AutoContinueCommand != "",
 		LaunchReady: c.Tasks.LaunchCommand != "", Profiles: profiles, Codex: &codex}
 	s.quotaOwn, s.quotaAt = &l, time.Now()

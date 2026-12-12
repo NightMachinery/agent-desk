@@ -189,6 +189,7 @@ type paseoRecord struct {
 	Provider   string            `json:"provider"`
 	Cwd        string            `json:"cwd"`
 	LastStatus string            `json:"lastStatus"`
+	CreatedAt  string            `json:"createdAt"`
 	LastActive string            `json:"lastActivityAt"`
 	// LastError is why its last turn failed; Paseo clears it when the next
 	// turn starts, so set it means the agent stopped there.

@@ -212,14 +212,15 @@ func TestCodexQuotaAndMachine(t *testing.T) {
 	storeCodexAccount(t, home, "b", "bob")
 	until, read, later := 2000.0, 1000.0, 1500.0
 	m := codexMachineOf(home, map[string]CodexQuota{
-		"a":    {Verdict: "usable", CheckedAt: &read},
-		"auth": {Verdict: "blocked", AvailableAt: &until, CheckedAt: &later},
+		"a":    {Verdict: "blocked", AvailableAt: &until, CheckedAt: &read},
+		"auth": {Verdict: "usable", CheckedAt: &later},
 		"b":    {Verdict: "usable", CheckedAt: &read},
 	})
 	if len(m.Accounts) != 2 || m.Stray != "" || m.Error != "" {
 		t.Fatalf("machine: %+v", m)
 	}
-	// The live login's newer reading is the active account's.
+	// The reading of the live login by itself is no account's: after a
+	// switch it would be the previous account's.
 	if a := m.Accounts[0]; !a.Active || a.Quota == nil || a.Quota.Verdict != "blocked" || *a.Quota.AvailableAt != until {
 		t.Fatalf("a: %+v %+v", a, a.Quota)
 	}

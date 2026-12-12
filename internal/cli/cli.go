@@ -277,6 +277,10 @@ User side:
   agent-desk codex login <alias>      sign one in with Codex's device code (link and code)
   agent-desk codex use <alias>        make it the account new Codex processes use
   agent-desk codex forget <alias>     drop its stored login
+  agent-desk codex rotate [--dry-run] [--format json]
+                                      one pass of rotation now: switch when the active account ran
+                                      out, restart the stopped agents (the server does this every
+                                      minute while the setting codex.rotation is on)
   agent-desk cache                     show this Paseo agent's cache state
   agent-desk cache warm|compact|off [--warm-hours N] [<paseo-id>]
   agent-desk standby [<paseo-id>]       end warming and switch to compact
