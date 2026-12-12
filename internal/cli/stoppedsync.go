@@ -58,6 +58,8 @@ type stoppedList struct {
 	AutoContinue bool         `json:"auto_continue"`
 	LaunchReady  bool         `json:"launch_ready"`
 	Profiles     []string     `json:"profiles"`
+	// Codex is the machine's Codex accounts (codexaccounts.go).
+	Codex *CodexMachine `json:"codex,omitempty"`
 	// Age: seconds since the answering desk received it (0 for its own).
 	Age float64 `json:"age,omitempty"`
 }
@@ -65,13 +67,14 @@ type stoppedList struct {
 // stoppedMachine is what the dashboard needs per machine (api/quota
 // "machines").
 type stoppedMachine struct {
-	AutoContinue bool     `json:"auto_continue"`
-	LaunchReady  bool     `json:"launch_ready"`
-	Profiles     []string `json:"profiles"`
+	AutoContinue bool          `json:"auto_continue"`
+	LaunchReady  bool          `json:"launch_ready"`
+	Profiles     []string      `json:"profiles"`
+	Codex        *CodexMachine `json:"codex,omitempty"`
 }
 
 func (l stoppedList) machine() stoppedMachine {
-	return stoppedMachine{AutoContinue: l.AutoContinue, LaunchReady: l.LaunchReady, Profiles: l.Profiles}
+	return stoppedMachine{AutoContinue: l.AutoContinue, LaunchReady: l.LaunchReady, Profiles: l.Profiles, Codex: l.Codex}
 }
 
 // stoppedAct is an action on a stopped agent of another machine.
@@ -84,8 +87,9 @@ type stoppedAct struct {
 	// caretaker: the agents it covers, and the user's instructions for it.
 	Targets []string `json:"targets,omitempty"`
 	Note    string   `json:"note,omitempty"`
-	// login-finish and login-cancel: the login (login.go), and the code
-	// its sign-in page gave. login-start logs Profile in.
+	// login-finish, login-status and login-cancel: the login (login.go),
+	// and the code its sign-in page gave. login-start logs Profile in.
+	// codex-use and codex-forget: Profile is the Codex account.
 	Login string `json:"login,omitempty"`
 	Code  string `json:"code,omitempty"`
 }
@@ -128,7 +132,8 @@ var remoteActions = map[string]bool{
 	"auto-continue-on": true, "auto-continue-off": true, "auto-continue-default": true,
 	"ask-parent": true, "replace": true, "resume": true, "archive": true,
 	"caretaker": true, "caretaker-release": true,
-	"login-start": true, "login-finish": true, "login-cancel": true,
+	"login-start": true, "login-finish": true, "login-cancel": true, "login-status": true,
+	"codex-accounts": true, "codex-use": true, "codex-forget": true,
 }
 
 // ownStopped is this machine's list, made again when it is older than
@@ -164,8 +169,9 @@ func (s *server) ownStopped(ctx context.Context, d *desk.Desk, maxAge time.Durat
 	if profiles == nil {
 		profiles = []string{}
 	}
+	codex := codexMachineOf(s.a.codexHome(), s.codexQuotaSnapshot())
 	l := stoppedList{Host: s.a.Host, Agents: qs, AutoContinue: c.Quota.AutoContinueCommand != "",
-		LaunchReady: c.Tasks.LaunchCommand != "", Profiles: profiles}
+		LaunchReady: c.Tasks.LaunchCommand != "", Profiles: profiles, Codex: &codex}
 	s.quotaOwn, s.quotaAt = &l, time.Now()
 	return l, nil
 }
@@ -292,8 +298,10 @@ func (s *server) runAct(app *App, act stoppedAct) (string, error) {
 		defer cancel()
 		// The dashboard's user ends it, whatever session the server runs in.
 		return app.caretakerRelease(ctx, "", []string{act.Paseo}, ident.From{})
-	case "login-start", "login-finish", "login-cancel":
+	case "login-start", "login-finish", "login-cancel", "login-status":
 		return s.runLogin(act)
+	case "codex-accounts", "codex-use", "codex-forget":
+		return s.runCodexAct(app, act)
 	case "archive":
 		note, err := app.archiveAgent(act.Paseo)
 		// Read Paseo's records again: the page reloads after this, and its

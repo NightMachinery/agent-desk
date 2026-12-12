@@ -383,8 +383,10 @@ func syncBack(home string) (string, error) {
 // auth, which Codex rewrites when it renews the tokens. It returns the
 // alias it updated, "" when both already agreed or no account is active.
 func SyncBack(home string) (string, error) {
-	if _, err := os.Stat(home); err != nil {
-		return "", nil
+	// Nothing is touched, not even the lock file, in a home with no stored
+	// account.
+	if accounts, err := List(home); err != nil || len(accounts) == 0 {
+		return "", err
 	}
 	unlock, err := lock(home)
 	if err != nil {

@@ -273,6 +273,10 @@ User side:
                                       show only a set's items, and notify only for them;
                                       no argument prints the focus
   agent-desk quota list [--format json]   Paseo agents stopped at a usage limit ([quota])
+  agent-desk codex accounts [--format json]   the Codex accounts signed in on this machine
+  agent-desk codex login <alias>      sign one in with Codex's device code (link and code)
+  agent-desk codex use <alias>        make it the account new Codex processes use
+  agent-desk codex forget <alias>     drop its stored login
   agent-desk cache                     show this Paseo agent's cache state
   agent-desk cache warm|compact|off [--warm-hours N] [<paseo-id>]
   agent-desk standby [<paseo-id>]       end warming and switch to compact
@@ -446,6 +450,8 @@ func (a *App) run(args []string) error {
 		return a.cmdCache(cmd, rest)
 	case "quota":
 		return a.cmdQuota(rest)
+	case "codex":
+		return a.cmdCodex(rest)
 	case "caretaker":
 		return a.cmdCaretaker(rest)
 	case "get":

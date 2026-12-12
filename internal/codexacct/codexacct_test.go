@@ -216,6 +216,15 @@ func TestSyncBack(t *testing.T) {
 	if alias, err := SyncBack(filepath.Join(home, "none")); alias != "" || err != nil {
 		t.Fatalf("no home: %q, %v", alias, err)
 	}
+	// A home with no stored account is left untouched.
+	plain := t.TempDir()
+	write(t, filepath.Join(plain, "auth.json"), fakeAuth(t, "zed", t0, "1"))
+	if alias, err := SyncBack(plain); alias != "" || err != nil {
+		t.Fatalf("plain home: %q, %v", alias, err)
+	}
+	if entries, _ := os.ReadDir(plain); len(entries) != 1 {
+		t.Fatalf("a plain home was written to: %v", entries)
+	}
 }
 
 // Use saves the renewed live login into its snapshot, then swaps.

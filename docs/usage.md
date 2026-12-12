@@ -1878,6 +1878,51 @@ cron:
 
     * * * * * "$HOME/go/bin/agent-desk" caretaker tick >>"$HOME/.local/state/agent-desk-caretaker.log" 2>&1
 
+## Codex accounts
+
+Codex reads one login, `auth.json` in its home (`~/.codex`, or
+`$CODEX_HOME`). The desk can keep several ChatGPT accounts signed in beside
+it and switch between them: each account's login is kept as a snapshot,
+`auth_<alias>.json` in the same directory, the naming agent-quotas already
+reads as account `codex:<alias>`. The **active account** is the one whose
+login is the live `auth.json`; every Codex process started from then on uses
+it, whatever starts it (a Paseo agent, a schedule, a terminal).
+
+    agent-desk codex accounts [--format json]   # the accounts here; * marks the active one
+    agent-desk codex login <alias>              # sign one in: prints a link and a one-time code
+    agent-desk codex use <alias>                # make it the active account
+    agent-desk codex forget <alias>             # drop its stored login
+
+An alias is a short name you choose (`a`, `plus-2`): lower-case letters,
+digits and hyphens.
+
+- **Signing in** runs Codex's own device-code login (`codex login
+  --device-auth`) in a private, empty Codex home, so the live login is
+  untouched while you sign in. Open the link in a browser that is signed in to
+  the ChatGPT account you mean, and enter the code (good for 15 minutes). The
+  login ends by itself; the desk then stores it as that alias. The first
+  account you sign in becomes the active one, and signing the active account
+  in again renews the live login, which is how an expired login is repaired.
+- **The browser's ChatGPT account decides which account a code signs in.** So
+  the desk checks whose login came back: a login of an account another alias
+  already holds is refused ("that sign-in is ann@…, the account stored as a"),
+  and so is a different account for an alias that already has one (forget it
+  first to replace it). Nothing is stored in either case.
+- **Switching** saves the live login back into its snapshot first (Codex
+  renews tokens only in the live file, and a refresh token works once), then
+  writes the other account's snapshot over it. The server also saves it back
+  once a minute. A login made outside the desk that no alias holds is kept
+  aside as `.auth.json.before-agent-desk` when a switch replaces it.
+- **A Codex process that is already running keeps its account** until it is
+  restarted: Codex never adopts another account from disk. A Paseo agent
+  picks up the active account after `paseo agent reload <id>`, a terminal
+  session after quitting and `codex resume`.
+
+Each machine has its own accounts: sign every account in on every machine
+that should use it. The desk never copies a login between machines, and no
+token leaves the machine or reaches the dashboard, only the account's email,
+plan and quota.
+
 ## Paseo prompt cache
 
 When agent-quotas is available, each local Paseo agent has a cache policy

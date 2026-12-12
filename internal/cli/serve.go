@@ -62,6 +62,7 @@ type server struct {
 	seatMu          sync.Mutex
 	seatAt          time.Time
 	seats           map[string]QuotaSeat
+	codexQuota      map[string]CodexQuota // by Codex account, read with the seats
 	seatRefreshing  bool
 	compacting      map[string]bool // one keeper request in flight per agent
 	sendWake        chan struct{}
@@ -151,6 +152,7 @@ var agentVars = map[string]bool{
 
 func newServer(a *App, ui fs.FS) (*server, error) {
 	s := &server{a: a, ui: ui, poll: time.Second, logger: a.Stderr, sendWake: make(chan struct{}, 1), closing: make(chan struct{}), acNudge: make(chan struct{}, 1)}
+	s.logins.codexHome, s.logins.onSettled = a.codexHome(), s.codexLoginSettled
 	index, err := fs.ReadFile(ui, "index.html")
 	if err != nil {
 		return nil, fmt.Errorf("the dashboard is not built: %w", err)
@@ -1441,14 +1443,27 @@ func (s *server) seatSnapshot() map[string]QuotaSeat {
 	return s.seats
 }
 
+// codexQuotaSnapshot is each Codex account's quota from the last refresh of
+// the seats (see seatSnapshot, which also starts the refreshes).
+func (s *server) codexQuotaSnapshot() map[string]CodexQuota {
+	s.seatSnapshot()
+	s.seatMu.Lock()
+	defer s.seatMu.Unlock()
+	return s.codexQuota
+}
+
 func (s *server) refreshSeats() {
 	ctx, cancel := context.WithTimeout(context.Background(), cacheRefreshTimeout)
 	defer cancel()
 	app, _, _ := s.userApp()
 	seats, _ := app.seats(ctx) // nil where the keeper does not answer: the last ones stay
+	codex := app.codexQuotas(ctx)
 	s.seatMu.Lock()
 	if seats != nil {
 		s.seats = seats
+	}
+	if codex != nil {
+		s.codexQuota = codex
 	}
 	s.seatAt, s.seatRefreshing = time.Now(), false
 	s.seatMu.Unlock()
@@ -1518,6 +1533,29 @@ func (s *server) apiQuotaAct(app *App, body request) (any, error) {
 	case "login-finish", "login-cancel":
 		note, err := s.actOn(app, stoppedAct{Host: body.Host, Action: body.Action, Login: body.ID, Code: body.Text})
 		return map[string]string{"note": note}, err
+	case "login-status":
+		note, err := s.actOn(app, stoppedAct{Host: body.Host, Action: body.Action, Login: body.ID})
+		if err != nil {
+			return nil, err
+		}
+		var st loginStatus
+		if err := json.Unmarshal([]byte(note), &st); err != nil {
+			return nil, fmt.Errorf("%s answered the login's status with something else: %v", body.Host, err)
+		}
+		return st, nil
+	case "codex-accounts":
+		note, err := s.actOn(app, stoppedAct{Host: body.Host, Action: body.Action})
+		if err != nil {
+			return nil, err
+		}
+		var m CodexMachine
+		if err := json.Unmarshal([]byte(note), &m); err != nil {
+			return nil, fmt.Errorf("%s answered with something else than its Codex accounts: %v", body.Host, err)
+		}
+		return m, nil
+	case "codex-use", "codex-forget":
+		note, err := s.actOn(app, stoppedAct{Host: body.Host, Action: body.Action, Profile: body.Profile})
+		return map[string]string{"note": note}, err
 	case "dismiss", "undismiss":
 		// Another machine's agents have no record here: their last
 		// activity is the one its list gave.
@@ -1529,7 +1567,7 @@ func (s *server) apiQuotaAct(app *App, body request) (any, error) {
 		}
 		return map[string]string{}, app.quotaSetDismissed(body.list(body.ID), body.Action == "dismiss", nil, body.QuotaActivity, elsewhere)
 	}
-	return nil, usagef("quota action is auto-continue-on, auto-continue-off, auto-continue-default, dismiss, undismiss, ask-parent, resume, replace, caretaker caretaker-release, login-start, login-finish or login-cancel")
+	return nil, usagef("quota action is auto-continue-on, auto-continue-off, auto-continue-default, dismiss, undismiss, ask-parent, resume, replace, caretaker caretaker-release, login-start, login-status, login-finish, login-cancel, codex-accounts, codex-use or codex-forget")
 }
 
 func (s *server) expireQuota() {
@@ -1936,6 +1974,7 @@ func (a *App) cmdServe(args []string) error {
 	go s.renderLoop(ctx)
 	go s.taskChangeLoop(ctx)
 	go s.autoContinueLoop(ctx)
+	go s.codexLoop(ctx)
 	go s.stoppedNoticeLoop(ctx)
 	go s.caretakerLoop(ctx)
 	if release := a.claimDesk(shown); release != nil {
