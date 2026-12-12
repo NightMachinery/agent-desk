@@ -1580,7 +1580,10 @@ at a usage limit stay under Out of quota. A card has the same Archive,
 Replace, Ask parent and Dismiss as there, and **Resume** (`c` in the
 section), which tells the agent to carry on with the turn that failed
 (prompt `internal/prompts/resume-agent.md`; for a login error, press it once
-the account is logged in again). From a terminal, `agent-desk quota list`
+the account is logged in again). Resume restarts a Codex agent's process
+first, because Codex keeps the tokens it started with; one with
+auto-continue on needs no Resume at all once its login is back (see "After
+a sign-in" under Codex accounts). From a terminal, `agent-desk quota list`
 lists these agents too ("stopped by an error: ..."), and `agent-desk quota
 resume <paseo-id> [--dry-run]` resumes one.
 
@@ -1953,6 +1956,18 @@ signed in to an account no alias holds.
 
 ### Rotation
 
+**After a sign-in.** A Codex agent stopped by a login error ("refresh token
+was already used", "sign in again") stays stopped even once the login works
+again: its process still holds the dead tokens, and agent-quotas'
+auto-continue resumes only agents stopped at a usage limit. So each
+machine's desk server, once a minute and whatever `codex.rotation` says,
+restarts every such agent whose failed turn began before the live login was
+last renewed (a sign-in in the dialog or in a terminal, or a renewal by
+another Codex process), and tells it to carry on. Only agents with
+auto-continue on are touched, and none you dismissed; one that fails again
+stopped after the renewal and is left alone, so a login that is still
+broken never loops.
+
 With the setting `codex.rotation` on (`agent-desk pref set codex.rotation
 on`, the switch in the Codex accounts dialog, or global Settings), a machine with at least two accounts signed in switches
 by itself when the active account runs out, so the Codex agents stopped at
@@ -1980,7 +1995,8 @@ One pass does this:
    the last 15 minutes is told to carry on at once (the Resume prompt). One
    stopped longer ago is left to agent-quotas' auto-continue, which has a
    subagent ask its parent first. An agent with auto-continue off stays
-   stopped, now on an account with quota: press Resume.
+   stopped, now on an account with quota: press Resume. A dismissed agent
+   is never restarted.
 
 When every account is out, nothing is switched: `agent-desk codex accounts`
 and the dashboard say which account is back first, and the pass that sees it

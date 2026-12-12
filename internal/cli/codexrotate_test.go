@@ -322,12 +322,12 @@ func TestCodexRotationSetting(t *testing.T) {
 	f := newRotationFixture(t)
 	h := f.h
 	s, _ := testServer(t, h)
+	s.refreshSeats() // the server reads the seats in the background
 	s.rotateCodex(t.Context())
 	if active, _ := codexacct.Active(f.home); active != "a" || f.calls("paseo agent reload") != 0 {
 		t.Fatal("it rotated with the setting off")
 	}
 	h.ok(nil, "", "pref", "set", "codex.rotation", "on")
-	s.refreshSeats() // the server reads the seats in the background
 	s.rotateCodex(t.Context())
 	if active, _ := codexacct.Active(f.home); active != "b" || f.calls("paseo agent reload "+f.agent) != 1 {
 		t.Fatalf("it did not rotate with the setting on: %v", *h.calls)
@@ -342,5 +342,85 @@ func TestCodexRotateOneAccount(t *testing.T) {
 	out := f.h.ok(nil, "", "codex", "rotate")
 	if f.calls("paseo agent reload") != 0 || !strings.Contains(out, "needs at least two Codex accounts signed in here; there is one") {
 		t.Fatalf("rotate: %s", out)
+	}
+}
+
+// loginStop rewrites the fixture's agent as stopped by a login error, its
+// failed turn at turn, and drops it from the usage-limit list.
+func (f *rotationFixture) loginStop(turn time.Time) {
+	f.h.t.Helper()
+	rec := map[string]any{
+		"id": f.agent, "title": "Codex worker", "provider": "codex", "labels": map[string]string{},
+		"createdAt": turn.Add(-48 * time.Hour).UTC().Format(time.RFC3339Nano), "lastUserMessageAt": turn.UTC().Format(time.RFC3339Nano),
+		"lastActivityAt": turn.UTC().Format(time.RFC3339Nano),
+		"lastError":      "Your access token could not be refreshed because your refresh token was already used. Please log out and sign in again.",
+	}
+	b, _ := json.Marshal(rec)
+	must(f.h.t, os.WriteFile(filepath.Join(f.h.paseo, "agents", "Users-example-code", f.agent+".json"), b, 0o644))
+	respond := f.h.respond
+	f.h.respond = func(name string, args []string) (string, error) {
+		if name == "sh" && args[1] == "printf STOPPED" {
+			return "", nil
+		}
+		return respond(name, args)
+	}
+}
+
+// An agent stopped by a login error before the live login was renewed is
+// restarted and resumed, with rotation off; one that stopped after it is
+// left alone, so a login that is still broken never loops.
+func TestCodexLoginBack(t *testing.T) {
+	f := newRotationFixture(t)
+	h := f.h
+	f.quota["a"] = `{"id":"codex:a","verdict":"usable","fetched_at":4000000000}`
+	// The live login (a) was renewed 2026-12-01; the turn failed before.
+	f.loginStop(time.Date(2026, 11, 30, 9, 0, 0, 0, time.UTC))
+
+	out := h.ok(nil, "", "codex", "rotate", "--dry-run")
+	if !strings.Contains(out, "Would restart and resume 1 agents stopped by a login error before the last sign-in: "+f.agent) || f.calls("paseo agent reload") != 0 {
+		t.Fatalf("dry run: %s\n%v", out, *h.calls)
+	}
+	out = h.ok(nil, "", "codex", "rotate")
+	if !strings.Contains(out, "Restarted 1 agents stopped by a login error, resumed 1.") {
+		t.Fatalf("pass: %s", out)
+	}
+	if f.calls("paseo agent reload "+f.agent) != 1 ||
+		f.calls("paseo send --no-wait --json "+f.agent+" Continue: your last turn stopped with an error") != 1 ||
+		f.calls("Auto-continue is on for you") != 1 {
+		t.Fatalf("calls: %v", *h.calls)
+	}
+	// Rotation did not restart it a second time.
+	if strings.Contains(out, "Restarted 1 agents, resumed") {
+		t.Fatalf("rotation acted on it too: %s", out)
+	}
+
+	// It failed again after the renewal: that is rotation's business (the
+	// login of a is broken), not a login that came back.
+	f.loginStop(time.Date(2026, 12, 2, 9, 0, 0, 0, time.UTC))
+	out = h.ok(nil, "", "codex", "rotate")
+	if strings.Contains(out, "stopped by a login error") || f.calls("and the user has logged in again") != 1 {
+		t.Fatalf("it looped: %s\n%v", out, *h.calls)
+	}
+}
+
+// The user's Resume of a Codex agent stopped by a login error restarts its
+// process first, so it reads the new login.
+func TestQuotaResumeReloadsCodexLoginStop(t *testing.T) {
+	f := newRotationFixture(t)
+	f.loginStop(time.Date(2026, 11, 30, 9, 0, 0, 0, time.UTC))
+	out := f.h.ok(nil, "", "quota", "resume", f.agent)
+	if !strings.Contains(out, "to carry on") || f.calls("paseo agent reload "+f.agent) != 1 || f.calls("The user asked you to resume") != 1 {
+		t.Fatalf("%s\n%v", out, *f.h.calls)
+	}
+}
+
+// A dismissed agent stays put, whatever the login or the account does.
+func TestCodexLoginBackSkipsDismissed(t *testing.T) {
+	f := newRotationFixture(t)
+	f.loginStop(time.Date(2026, 11, 30, 9, 0, 0, 0, time.UTC))
+	f.h.ok(nil, "", "quota", "dismiss", f.agent)
+	f.h.ok(nil, "", "codex", "rotate")
+	if f.calls("paseo agent reload") != 0 {
+		t.Fatalf("calls: %v", *f.h.calls)
 	}
 }

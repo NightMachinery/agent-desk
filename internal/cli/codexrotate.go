@@ -28,6 +28,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -373,7 +374,8 @@ func codexSeat(seat *QuotaSeat) bool {
 }
 
 // rotationAgents picks this machine's stopped Codex agents out of its
-// stopped list: those at a usage limit, and those stopped by a login error.
+// stopped list: those at a usage limit, and those stopped by a login error,
+// but none the user dismissed.
 func (a *App) rotationAgents(stopped []QuotaAgent) ([]rotAgent, map[string]QuotaAgent) {
 	recs := map[string]ident.PaseoAgent{}
 	for _, r := range ident.PaseoRecords(a.paseoHome()) {
@@ -388,6 +390,9 @@ func (a *App) rotationAgents(stopped []QuotaAgent) ([]rotAgent, map[string]Quota
 	for _, q := range stopped {
 		if !codexSeat(q.Seat) || !(q.Why == StoppedQuota || (q.Why == StoppedError && q.Login)) {
 			continue
+		}
+		if q.Dismissed {
+			continue // the user put it away: restarting it would bring it back
 		}
 		r, ok := recs[q.Paseo]
 		if !ok {
@@ -512,6 +517,71 @@ func (a *App) codexRotate(ctx context.Context, stopped []QuotaAgent, dryRun bool
 		}
 		data := promptData(byID[ag.ID])
 		data.Login = false // nobody logged in: the account changed
+		data.Auto = true
+		text, err := prompts.Render(a.promptsDir(), "resume-agent.md", data)
+		if err == nil {
+			err = a.paseoSend(ctx, ag.ID, text)
+		}
+		if err != nil {
+			rep.Errors = append(rep.Errors, fmt.Sprintf("resuming %s: %v", ag.ID, err))
+			continue
+		}
+		rep.Resumed = append(rep.Resumed, ag.ID)
+	}
+	return rep, nil
+}
+
+// loginBack picks, from this machine's stopped Codex agents, those that
+// stopped with a login error before the live login was last renewed: a
+// sign-in made since (on the desk or in a terminal), or a renewal that shows
+// the login works again. A restart fixes them, because Codex keeps the
+// tokens it started with. One that fails again stopped after the renewal and
+// is left alone, so a login that is still broken never loops.
+func loginBack(live codexacct.Identity, agents []rotAgent) []rotAgent {
+	var out []rotAgent
+	if live.LastRefresh.IsZero() {
+		return nil
+	}
+	for _, ag := range agents {
+		if ag.Login && !ag.Turn.IsZero() && live.LastRefresh.After(ag.Turn) {
+			out = append(out, ag)
+		}
+	}
+	return out
+}
+
+// codexLoginBack restarts the agents loginBack picks among those with
+// auto-continue on, and tells them to carry on. It runs whatever
+// codex.rotation says: agent-quotas' auto-continue resumes only agents
+// stopped at a usage limit, so nothing else picks up a login error once the
+// user has signed in again. Agents with auto-continue off wait for the
+// user's Resume, which restarts them first (quotaAct).
+func (a *App) codexLoginBack(ctx context.Context, stopped []QuotaAgent, dryRun bool) (rotReport, error) {
+	home := a.codexHome()
+	if _, err := codexacct.SyncBack(home); err != nil {
+		return rotReport{}, fmt.Errorf("saving the live login: %v", err)
+	}
+	live, ok := codexacct.Live(home)
+	if !ok {
+		return rotReport{}, nil
+	}
+	agents, byID := a.rotationAgents(stopped)
+	rep := rotReport{}
+	for _, ag := range loginBack(live, agents) {
+		if !ag.AutoContinue {
+			continue
+		}
+		rep.Plan.Reload = append(rep.Plan.Reload, ag.ID)
+		if dryRun {
+			continue
+		}
+		if err := a.paseoReload(ctx, ag.ID); err != nil {
+			rep.Errors = append(rep.Errors, "restarting "+ag.ID+": "+err.Error())
+			continue
+		}
+		rep.Reloaded = append(rep.Reloaded, ag.ID)
+		data := promptData(byID[ag.ID])
+		data.Auto = true
 		text, err := prompts.Render(a.promptsDir(), "resume-agent.md", data)
 		if err == nil {
 			err = a.paseoSend(ctx, ag.ID, text)
@@ -539,19 +609,42 @@ func (a *App) rotationOn() bool {
 	return v == "on"
 }
 
-// rotateCodex is the server's pass: only with the setting on, and only
+// rotateCodex is the server's pass: first the agents a new login fixes
+// (codexLoginBack), then rotation, only with the setting on. Both act only
 // where agent-quotas says which account each stopped agent is on.
 func (s *server) rotateCodex(ctx context.Context) {
 	app, _, _ := s.userApp()
-	// The cheap check first: most machines store no second account.
-	if accounts, err := codexacct.List(app.codexHome()); err != nil || len(accounts) < 2 || !app.rotationOn() {
+	// The cheap check first: most machines store no Codex account.
+	accounts, err := codexacct.List(app.codexHome())
+	if err != nil || len(accounts) == 0 {
 		return
 	}
 	list, err := s.ownStopped(ctx, nil, 30*time.Second)
 	if err != nil {
 		return // no stopped list (no stopped_command, or it failed): nothing to go by
 	}
-	rep, err := app.codexRotate(ctx, list.Agents, false)
+	back, err := app.codexLoginBack(ctx, list.Agents, false)
+	if err != nil {
+		fmt.Fprintf(s.logger, "agent-desk: Codex login back: %v\n", err)
+	}
+	if len(back.Reloaded) > 0 {
+		fmt.Fprintf(s.logger, "agent-desk: Codex login back: restarted %d agents stopped by a login error, resumed %d.\n", len(back.Reloaded), len(back.Resumed))
+		s.expireQuota()
+	}
+	for _, e := range back.Errors {
+		fmt.Fprintf(s.logger, "agent-desk: Codex login back: %s\n", e)
+	}
+	if len(accounts) < 2 || !app.rotationOn() {
+		return
+	}
+	// Rotation must not restart again an agent just resumed.
+	rest := list.Agents[:0:0]
+	for _, q := range list.Agents {
+		if !slices.Contains(back.Reloaded, q.Paseo) {
+			rest = append(rest, q)
+		}
+	}
+	rep, err := app.codexRotate(ctx, rest, false)
 	if err != nil {
 		fmt.Fprintf(s.logger, "agent-desk: Codex rotation: %v\n", err)
 		return
@@ -593,12 +686,31 @@ func (a *App) cmdCodexRotate(args []string) error {
 			stopped[i].Seat = &seat
 		}
 	}
-	rep, err := a.codexRotate(ctx, stopped, o.bools["dry-run"])
+	back, err := a.codexLoginBack(ctx, stopped, o.bools["dry-run"])
+	if err != nil {
+		return err
+	}
+	rest := stopped[:0:0]
+	for _, q := range stopped {
+		if !slices.Contains(back.Plan.Reload, q.Paseo) {
+			rest = append(rest, q)
+		}
+	}
+	rep, err := a.codexRotate(ctx, rest, o.bools["dry-run"])
 	if err != nil {
 		return err
 	}
 	if o.vals["format"] == "json" {
-		return json.NewEncoder(a.Stdout).Encode(rep)
+		return json.NewEncoder(a.Stdout).Encode(map[string]rotReport{"login_back": back, "rotation": rep})
+	}
+	if n := len(back.Plan.Reload); n > 0 && o.bools["dry-run"] {
+		fmt.Fprintf(a.Stdout, "Would restart and resume %d agents stopped by a login error before the last sign-in: %s\n", n, strings.Join(back.Plan.Reload, " "))
+	}
+	if len(back.Reloaded) > 0 {
+		fmt.Fprintf(a.Stdout, "Restarted %d agents stopped by a login error, resumed %d.\n", len(back.Reloaded), len(back.Resumed))
+	}
+	for _, e := range back.Errors {
+		fmt.Fprintln(a.Stderr, e)
 	}
 	plan := rep.Plan
 	would := func(done, planned string) string {

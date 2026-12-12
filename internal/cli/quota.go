@@ -158,10 +158,9 @@ func (a *App) quotaAgents(ctx context.Context, d *desk.Desk, c config.Config) ([
 	if len(why) == 0 {
 		return out, nil
 	}
-	auto := map[string]bool{}
-	if len(stopped) > 0 {
-		auto, _ = a.autoContinueList(ctx, c)
-	}
+	// Agents stopped by an error need it too: a login error is resumed on
+	// its own once the login is back (codexLoginBack).
+	auto, _ := a.autoContinueList(ctx, c)
 	hidden := a.quotaDismissed()
 	cared := a.careRefs()
 	retries := a.transientRetries(ctx, why)
@@ -249,6 +248,9 @@ type quotaPromptData struct {
 	// rather than at a usage limit; Login, that the error is a login one.
 	Error string
 	Login bool
+	// Auto: the desk resumes it on its own (auto-continue), not because
+	// the user pressed Resume.
+	Auto bool
 }
 
 // promptNode is a desk node in a prompt: its path, and the join arguments
@@ -578,7 +580,7 @@ func (a *App) quotaAct(action, id, profile string, dryRun bool) (string, error) 
 		return "", fmt.Errorf("%s is not a stopped agent (agent-desk quota list)", id)
 	}
 	data := promptData(*q)
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute) // a reload can take most of a minute
 	defer cancel()
 	switch action {
 	case "ask-parent":
@@ -603,6 +605,13 @@ func (a *App) quotaAct(action, id, profile string, dryRun bool) (string, error) 
 		text, err := prompts.Render(a.promptsDir(), "resume-agent.md", data)
 		if err != nil || dryRun {
 			return text, err
+		}
+		if q.Login && strings.Contains(q.Provider, "codex") {
+			// Codex keeps the tokens it started with: only a restarted
+			// process reads the new login.
+			if err := a.paseoReload(ctx, id); err != nil {
+				return "", err
+			}
 		}
 		if err := a.paseoSend(ctx, id, text); err != nil {
 			return "", err
@@ -629,6 +638,18 @@ func (a *App) quotaAct(action, id, profile string, dryRun bool) (string, error) 
 		return "Started " + lastLine(out) + " to take over from " + id + ".", nil
 	}
 	return "", usagef("quota action is ask-parent, replace or resume")
+}
+
+// paseoReload restarts the Paseo agent id's process: same agent, same
+// thread.
+func (a *App) paseoReload(ctx context.Context, id string) error {
+	rctx, cancel := context.WithTimeout(ctx, rotationReloadWait)
+	defer cancel()
+	out, err := a.runExt(rctx, nil, "paseo", "agent", "reload", id)
+	if err != nil {
+		return fmt.Errorf("paseo agent reload %s: %v: %s", id, err, clipLine(out, 200))
+	}
+	return nil
 }
 
 // paseoSend sends text to the Paseo agent id as a new turn.
