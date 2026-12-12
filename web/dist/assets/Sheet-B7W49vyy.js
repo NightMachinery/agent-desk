@@ -155,6 +155,7 @@ import{t as e}from"./rolldown-runtime-4tVxZq34.js";import{$ as t,B as n,L as r,P
   "SPC o T" :tasks-all
   "SPC o m" :sync
   "SPC o u" :spend
+  "SPC o c" :codex-accounts
   "SPC o k" :secrets
   "SPC o r" :recordings
   "SPC o o" :section-order
@@ -402,6 +403,7 @@ import{t as e}from"./rolldown-runtime-4tVxZq34.js";import{$ as t,B as n,L as r,P
            :compose                                 ; i does it, and returns to the box Esc left
            :deferred-launch :deferred-launch-top     ; they start agents: by name only
            :login-open                              ; Tab and Enter reach it in its dialog
+           :codex-login-all :codex-login-open :codex-rotation-toggle ; the same, in the Codex accounts dialog
            :deliverable-telegram                    ; by name only, beside the download
            :secret-revoke]}                         ; cannot be undone: by name only, and it confirms
 `,j=h({mode:`normal`,pane:`list`,pending:[],count:``,which:!1,help:!1,palette:null,capture:!1,describe:null,hints:null,anchor:``,used:!1,message:``,tick:0}),Ze=()=>!!(j.hints||j.palette||j.help||j.capture||j.pending.length),M={refresh(){},item:()=>null,view:()=>null,runs:()=>[],context:()=>``},N=new Map;function Qe(e,t,n,r={}){if(N.has(e))throw Error(`command ${e} is defined twice`);N.set(e,{name:e,desc:t,run:n,...r})}var P=h({version:0,path:``,applied:!1,error:``,dismissed:``}),F=null,I=[],$e=new Map,L=new Map;function et(e=null,t=``,n=``){let r=ze(Xe),i=null,a=n;if(e!=null&&!a)try{i=He(r,ze(e),N)}catch(t){if(!(t instanceof w))throw t;a=t.entry?`${t.entry}${tt(e,t.entry)}: ${t.reason}`:t.message}F=i??He(r,null,N),I=Ke(F),$e=new Map,L=new Map,X(),Object.assign(P,{version:F.version,path:t,applied:!!i,error:a})}function tt(e,t){let n=/"(?:[^"\\]|\\.)*"$/.exec(t??``)?.[0],r=/^:[a-z-]+/.exec(t??``)?.[0],i=n??r;if(!i)return``;let a=e.split(`
