@@ -1938,10 +1938,10 @@ too.
 
 **Sign in everything missing** walks the accounts one at a time, because the
 browser's ChatGPT account decides which account a code signs in. For one
-account it starts the login on every machine that lacks it and shows the
-sign-in link once, with one code per machine: be signed in to ChatGPT as
-that account, open the link, enter the first code, open the link again for
-the next. Each code turns into "signed in" by itself, and the dialog moves
+account it starts the login on every machine that lacks it and shows only
+what you need: **Open** and **Copy link** for the sign-in page (the desk
+never opens it for you) and one code per machine. How you sign in there is
+up to you. Each code turns into "signed in" by itself, and the dialog moves
 on to the next account. With three accounts and two machines that is six
 codes in three rounds. **Add account** names a new one first. Closing the
 dialog cancels the logins still open.

@@ -223,41 +223,32 @@
     {#if step}
       <!-- One account at a time: the browser's ChatGPT account decides which account a code signs in. -->
       <section class="signin">
-        <h4>Sign in account <span class="mono">{step.alias}</span>{steps.length > 1 ? ` (${stepAt + 1} of ${steps.length})` : ''}</h4>
-        <ol>
-          <li>
-            In your browser, be signed in to ChatGPT as {#if step.email}<b>{step.email}</b>{:else}<b>the account you want as “{step.alias}”</b>{/if}, then open the sign-in page:
-            <div class="link">
-              {#if signInUrl}
-                <a class="btn primary" href={signInUrl} target="_blank" rel="noopener noreferrer" data-cmd="codex-login-open">Open the sign-in page</a>
-                <button type="button" class="btn" data-keys="none" onclick={() => { copy(signInUrl); toast('Copied the sign-in link.', 'ok', 2500); }}>Copy link</button>
+        <h4>Sign in <span class="mono">{step.alias}</span>{#if step.email} <span class="faint">({step.email})</span>{/if}{steps.length > 1 ? ` · ${stepAt + 1} of ${steps.length}` : ''}</h4>
+        <div class="link">
+          {#if signInUrl}
+            <a class="btn primary" href={signInUrl} target="_blank" rel="noopener noreferrer" data-cmd="codex-login-open">Open the sign-in page</a>
+            <button type="button" class="btn" data-keys="none" onclick={() => { copy(signInUrl); toast('Copied the sign-in link.', 'ok', 2500); }}>Copy link</button>
+          {:else}
+            <span class="faint">Starting the login…</span>
+          {/if}
+        </div>
+        <ul class="codes">
+          {#each logins as l, i (l.host)}
+            <li class={l.state}>
+              <span class="host">{here(l.host)}</span>
+              {#if l.state === 'starting'}
+                <span class="faint">starting…</span>
+              {:else if l.state === 'waiting'}
+                <button type="button" class="code mono" title="Copy the code" data-keys="none" onclick={() => copyCode(l.code)}>{l.code}</button>
+              {:else if l.state === 'done'}
+                <span class="ok">{l.note || 'signed in'}</span>
               {:else}
-                <span class="faint">Starting the login…</span>
+                <span class="bad">{l.error || 'the login failed'}</span>
+                <button type="button" class="btn small" data-keys="none" onclick={() => startLogin(step.alias, i)}>Try again</button>
               {/if}
-            </div>
-          </li>
-          <li>
-            Enter {logins.length > 1 ? 'each code there, one after the other (open the page again for the next)' : 'this code there'}. A code is good for 15 minutes.
-            <ul class="codes">
-              {#each logins as l, i (l.host)}
-                <li class={l.state}>
-                  <span class="host">{here(l.host)}</span>
-                  {#if l.state === 'starting'}
-                    <span class="faint">starting…</span>
-                  {:else if l.state === 'waiting'}
-                    <button type="button" class="code mono" title="Copy the code" data-keys="none" onclick={() => copyCode(l.code)}>{l.code}</button>
-                    <span class="faint">waiting for the sign-in…</span>
-                  {:else if l.state === 'done'}
-                    <span class="ok">{l.note || 'signed in'}</span>
-                  {:else}
-                    <span class="bad">{l.error || 'the login failed'}</span>
-                    <button type="button" class="btn small" data-keys="none" onclick={() => startLogin(step.alias, i)}>Try again</button>
-                  {/if}
-                </li>
-              {/each}
-            </ul>
-          </li>
-        </ol>
+            </li>
+          {/each}
+        </ul>
         <div class="row">
           <button type="button" class="btn small" data-keys="none" onclick={stopSignIn}>Stop signing in</button>
           {#if steps.length > 1 || !waiting}
@@ -369,13 +360,6 @@
   h4 {
     margin: 0 0 8px;
     font-size: 14px;
-  }
-  ol {
-    margin: 0;
-    padding-left: 20px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
   }
   .link,
   .row {
