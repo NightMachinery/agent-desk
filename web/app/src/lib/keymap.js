@@ -22,6 +22,7 @@ import {
   commands, commandItems, keysOf, keyFor, applies, describeKey, describeCommand, setVisual, syncMode, selectedField, selectField,
 } from './keys.svelte.js';
 import { failed } from './errors.svelte.js';
+import { openCodexAccounts } from './codex.svelte.js';
 import { killBackward } from './killbackward.js';
 import { PLACES, load as loadRecent, use as useRecent, byRecent } from './recent.js';
 import { taskForm } from './taskform.js';
@@ -722,6 +723,10 @@ C('deliverable-works', 'Deliverable: send with "This worked." in front', () => c
 C('quota-archive', 'Out of quota: archive the first agent in Paseo', () => click('quota-archive'), tagged('quota-archive', 'an agent out of quota'));
 C('quota-resume', 'Stopped by an error: tell the agent to carry on (once its account is logged in again, for a login error)', () => click('quota-resume'), tagged('quota-resume', 'an agent stopped by an error'));
 C('quota-login', 'Stopped by an error: log the logged-out agent\'s provider in again (sign-in link, then paste the code)', () => click('quota-login'), tagged('quota-login', 'a logged-out agent'));
+C('codex-accounts', 'Codex accounts: sign several ChatGPT accounts in on every machine, switch the one in use, and turn rotation on or off', openCodexAccounts);
+C('codex-login-all', 'Codex accounts: sign in every account on every machine that lacks it, one account at a time', () => click('codex-login-all'), tagged('codex-login-all', 'the open Codex accounts dialog'));
+C('codex-login-open', "Codex accounts: open Codex's sign-in page, where the codes are entered", () => click('codex-login-open'), tagged('codex-login-open', 'a sign-in under way in the Codex accounts dialog'));
+C('codex-rotation-toggle', 'Codex accounts: turn rotation on or off (switch to another account when the one in use runs out)', () => click('codex-rotation-toggle'), tagged('codex-rotation-toggle', 'the open Codex accounts dialog'));
 C('login-open', 'Log in dialog: open the provider\'s sign-in page', () => click('login-open'), tagged('login-open', 'an open Log in dialog'));
 C('quota-replace', 'Out of quota: replace the first agent (pick its provider, model and effort)', () => click('quota-replace'), tagged('quota-replace', 'an agent out of quota that can be replaced'));
 C('quota-dismiss', 'Out of quota: dismiss the agent (hidden until it runs and stops again)', () => click('quota-dismiss'), tagged('quota-dismiss', 'an agent out of quota'));

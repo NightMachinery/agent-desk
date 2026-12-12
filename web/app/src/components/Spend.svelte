@@ -7,6 +7,7 @@
   // with a hover or tap layer per day, a legend, and a table view.
   import { get } from '../lib/api.js';
   import { go } from '../lib/route.svelte.js';
+  import { openCodexAccounts } from '../lib/codex.svelte.js';
   import { spendModel, money, moneyTenth, tokens, RANGES } from '../lib/spend.js';
   import { CONNECTORS } from '../lib/connect.js';
   import ConnectDialog from './ConnectDialog.svelte';
@@ -151,6 +152,7 @@
 <section class="spend-page">
   <div class="settings-bar">
     <button data-cmd="close" class="btn ghost small" onclick={() => go({ spend: false })}>← Back</button>
+    <button data-cmd="codex-accounts" class="btn ghost small" title="The ChatGPT accounts Codex is signed in to on each machine, and rotation between them" onclick={openCodexAccounts}>Codex accounts…</button>
   </div>
   <h1>Spend</h1>
   <p class="faint lede">What OpenCode's calls cost, per day and model, from OpenCode's own records on this machine, and each seat's credit.</p>

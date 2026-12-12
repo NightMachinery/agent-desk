@@ -1927,10 +1927,34 @@ that should use it. The desk never copies a login between machines, and no
 token leaves the machine or reaches the dashboard, only the account's email,
 plan and quota.
 
+### In the dashboard
+
+The **Codex accounts** dialog (`SPC o c`, the button on the Spend page, or
+"Codex accounts…" on a stopped Codex agent's card) shows one row per account
+and one column per machine, with what each machine holds: in use, its quota,
+or not signed in. Each cell has **Sign in**, **Use** and **Forget** for that
+account on that machine, so a login on the other Mac is started from here
+too.
+
+**Sign in everything missing** walks the accounts one at a time, because the
+browser's ChatGPT account decides which account a code signs in. For one
+account it starts the login on every machine that lacks it and shows the
+sign-in link once, with one code per machine: be signed in to ChatGPT as
+that account, open the link, enter the first code, open the link again for
+the next. Each code turns into "signed in" by itself, and the dialog moves
+on to the next account. With three accounts and two machines that is six
+codes in three rounds. **Add account** names a new one first. Closing the
+dialog cancels the logins still open.
+
+The **Rotation** switch at the top is the setting `codex.rotation` (below).
+The dialog also says when a machine left an account and why, when rotation
+is waiting for an account to come back, and when Codex on a machine is
+signed in to an account no alias holds.
+
 ### Rotation
 
 With the setting `codex.rotation` on (`agent-desk pref set codex.rotation
-on`, or Settings), a machine with at least two accounts signed in switches
+on`, the switch in the Codex accounts dialog, or global Settings), a machine with at least two accounts signed in switches
 by itself when the active account runs out, so the Codex agents stopped at
 the limit carry on with another account's quota instead of waiting for the
 reset. The setting travels with the desk sync, so one switch covers every

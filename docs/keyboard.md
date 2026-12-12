@@ -196,7 +196,9 @@ entry reuses the letter of its short key (`p` pins, so `SPC b p` pins).
   and the prompt templates (in Settings), `f` edit focus sets, `m` the Sync
   page (how this desk syncs with your other machines; clicking this
   machine's name at the top of the sidebar opens it too), `u` the Spend
-  page (what OpenCode's calls cost, and each seat's credit).
+  page (what OpenCode's calls cost, and each seat's credit), `c` the Codex
+  accounts dialog (the ChatGPT accounts signed in on each machine, and
+  rotation between them).
 - `SPC q`: the session: `r` reload the page (also `g R`), `s` take the screen
   back from an agent holding the lock.
 - `SPC s s` search, `SPC s c` clear the search; `/` searches too.

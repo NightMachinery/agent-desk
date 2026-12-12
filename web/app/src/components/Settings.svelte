@@ -135,6 +135,7 @@
     'notify.push': 'When to push (to every device with push turned on)',
     'auto-continue.main': 'Auto-continue for main agents',
     'auto-continue.subagents': 'Auto-continue for subagents',
+    'codex.rotation': 'Codex rotation (switch account when one runs out)',
   };
 
   async function load() {
@@ -199,7 +200,8 @@
   {#if error}
     <div class="empty">{error}</div>
   {:else if view}
-    {#each view.keys as k (k.key)}
+    <!-- codex.rotation is read at the global scope only (a machine's accounts are not a project's), so a project's page leaves it out. -->
+    {#each view.keys.filter((k) => k.key !== 'codex.rotation' || !path) as k (k.key)}
       <div class="key">
         <div class="key-head">
           <span class="key-name">{view.remote_label ? (keyNames[k.key] || k.key).replace('Phone', view.remote_label) : keyNames[k.key] || k.key}</span>
@@ -216,7 +218,7 @@
           </select>
         {/if}
         <div class="origin">
-          <span class="faint">{originText(k.origin, path)}{k.classless && cls !== '*' ? ' · the same for every kind' : ''}{k.key.startsWith('auto-continue.') ? ' · an agent with its own choice keeps it' : ''}</span>
+          <span class="faint">{originText(k.origin, path)}{k.classless && cls !== '*' ? ' · the same for every kind' : ''}{k.key.startsWith('auto-continue.') ? ' · an agent with its own choice keeps it' : ''}{k.key === 'codex.rotation' ? ' · the accounts are signed in under Codex accounts (SPC o c)' : ''}</span>
           {#if k.here}<button data-keys="none" class="btn ghost small" {...off(undefined, [busy, BUSY])} onclick={() => save(k, null)}>Reset to inherited</button>{/if}
         </div>
         {#if k.differs?.length}

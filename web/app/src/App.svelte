@@ -29,6 +29,7 @@
   import { watchCache } from './lib/cache.svelte.js';
   import Settings from './components/Settings.svelte';
   import SetEditor from './components/SetEditor.svelte';
+  import CodexAccounts from './components/CodexAccounts.svelte';
   import { setsUi } from './lib/sets.svelte.js';
   import { layout, screen, shows, columns, setHidden, setSide, setListWidth, saveLayout, HIDE_AT, SIDE_DEFAULT, SPLIT_DEFAULT } from './lib/layout.svelte.js';
   import { selecting } from './lib/select.svelte.js';
@@ -490,6 +491,7 @@
 <Tooltip />
 
 <SetEditor sets={globalView?.sets ?? []} paths={globalView?.paths ?? []} onchange={refresh} />
+<CodexAccounts />
 
 <div class="toasts" class:docked class:shown={toasts.length > 0} aria-live="polite" bind:this={toastsEl} bind:offsetHeight={toastsH} style:bottom={toastLift || null}>
   {#each toasts as t (t.id)}
