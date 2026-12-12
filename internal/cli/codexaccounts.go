@@ -135,7 +135,7 @@ func (a *App) codexUse(ctx context.Context, alias string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := a.rotationSwapped(alias, a.Now(), rotationByHand); err != nil {
+	if err := a.rotationSwapped(was, alias, a.Now(), rotationByHand); err != nil {
 		return "", err
 	}
 	a.refreshCodexQuota(ctx)

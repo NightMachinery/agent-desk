@@ -151,7 +151,7 @@ func (a *App) saveRotation(st rotationState) error {
 
 // rotationSwapped records that alias became the active account at now, by
 // hand or by rotation.
-func (a *App) rotationSwapped(alias string, now time.Time, why string) error {
+func (a *App) rotationSwapped(from, alias string, now time.Time, why string) error {
 	unlock, err := a.rotationLock()
 	if err != nil {
 		return err
@@ -161,13 +161,15 @@ func (a *App) rotationSwapped(alias string, now time.Time, why string) error {
 	if err != nil {
 		return err
 	}
-	st.swapped(alias, now, why)
+	st.swapped(from, alias, now, why)
 	return a.saveRotation(st)
 }
 
-func (st *rotationState) swapped(alias string, now time.Time, why string) {
-	if st.Active != alias {
-		st.Swaps = append(st.Swaps, rotationSwap{At: now, From: st.Active, To: alias, Why: why})
+// swapped records that the Codex home went from account from (what it held,
+// "" for none of the stored ones) to alias.
+func (st *rotationState) swapped(from, alias string, now time.Time, why string) {
+	if from != alias {
+		st.Swaps = append(st.Swaps, rotationSwap{At: now, From: from, To: alias, Why: why})
 		if n := len(st.Swaps); n > rotationKeepSwaps {
 			st.Swaps = st.Swaps[n-rotationKeepSwaps:]
 		}
@@ -457,10 +459,11 @@ func (a *App) codexRotate(ctx context.Context, stopped []QuotaAgent, dryRun bool
 	}
 	reload := plan.Reload
 	if plan.SwapTo != "" {
-		if _, err := codexacct.Use(home, plan.SwapTo); err != nil {
+		was, err := codexacct.Use(home, plan.SwapTo)
+		if err != nil {
 			return rep, fmt.Errorf("switching to %s: %v", plan.SwapTo, err)
 		}
-		st.swapped(plan.SwapTo, now, plan.Spent.Why)
+		st.swapped(was, plan.SwapTo, now, plan.Spent.Why)
 		rep.Swapped = true
 		reload = nil
 		for _, ag := range agents {

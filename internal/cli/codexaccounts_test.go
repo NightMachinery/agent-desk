@@ -292,6 +292,10 @@ func TestCodexUse(t *testing.T) {
 	if status != 200 || len(m.Accounts) != 2 || !m.Accounts[0].Active || m.Accounts[0].Quota == nil || m.Accounts[0].Quota.Verdict != "blocked" {
 		t.Fatalf("accounts: %d %s", status, body)
 	}
+	// A switch says which account it left, the first one too.
+	if m.Rotation == nil || m.Rotation.Last == nil || m.Rotation.Last.From != "b" || m.Rotation.Last.To != "a" || m.Rotation.Last.Why != rotationByHand {
+		t.Fatalf("the last switch: %s", body)
+	}
 	if strings.Contains(body, "refresh-") {
 		t.Fatal("a token left the server")
 	}
