@@ -1786,10 +1786,11 @@ Each machine's desk server checks once a minute:
   auto-continue off stays paused until you resume it.
 
 An account within 5 points of its line is read again every minute, so an
-agent overshoots it by little. agent-quotas' auto-continue does not know
-the reserve: it may resume an agent stopped at its limit on an account
-that is clear of the limit but past the reserve, and the next check pauses
-it again. `agent-desk quota reserve [--dry-run]` runs one check now.
+agent overshoots it by little. Each check also tells agent-quotas which
+accounts are past their reserve, so its auto-continue does not resume an
+agent stopped at its limit onto one; it waits for the reserve to clear like
+the held agents. Your own sessions outside Paseo are never held.
+`agent-desk quota reserve [--dry-run]` runs one check now.
 
 ### Auto-continue defaults
 

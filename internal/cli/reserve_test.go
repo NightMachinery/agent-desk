@@ -54,7 +54,8 @@ type reserveFixture struct {
 	onWork   string
 	onOther  string
 	statuses map[string]string
-	fetched  time.Time // when agent-quotas read the accounts
+	fetched  time.Time     // when agent-quotas read the accounts
+	holds    []keeper.Hold // the last holds sent
 	// reserved keeps a reserve; other does not.
 	reserved, other string
 }
@@ -76,6 +77,11 @@ func newReserveFixture(t *testing.T) *reserveFixture {
 			var body struct{ IDs []string }
 			_ = json.NewDecoder(r.Body).Decode(&body)
 			f.refresh = append(f.refresh, body.IDs...)
+			w.Write([]byte(`{}`))
+		case r.Method == "PUT" && r.URL.Path == "/v1/holds":
+			var body struct{ Holds []keeper.Hold }
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			f.holds = body.Holds
 			w.Write([]byte(`{}`))
 		case r.URL.Path == "/v1/accounts":
 			fmt.Fprintf(w, `{"accounts":[{"id":%q,"verdict":"usable","fetched_at":%v,"windows":[{"window":"5h","scope":"account","used_percent":%v,"resets_at":%v}]},`+
@@ -133,9 +139,17 @@ func TestReservePauseAndResume(t *testing.T) {
 	if f.calls("paseo agent stop") != 0 {
 		t.Fatal("a dry run interrupted an agent")
 	}
+	if f.holds != nil {
+		t.Fatalf("a dry run sent holds: %+v", f.holds)
+	}
 	out = h.ok(nil, "", "quota", "reserve")
 	if !strings.Contains(out, "Paused 1 agents: "+f.onWork) || f.calls("paseo agent stop "+f.onWork) != 1 || f.calls("paseo agent stop "+f.onOther) != 0 {
 		t.Fatalf("pass: %s\n%v", out, *h.calls)
+	}
+	// agent-quotas' auto-continue is told to leave the account alone until
+	// the window resets.
+	if len(f.holds) != 1 || f.holds[0].Account != "claude:work" || f.holds[0].Until == nil || !f.holds[0].Until.Equal(h.now.Add(2*time.Hour).Truncate(time.Second)) {
+		t.Fatalf("holds: %+v", f.holds)
 	}
 
 	// Interrupted, it is idle; the account is still past: it stays held.
@@ -149,6 +163,9 @@ func TestReservePauseAndResume(t *testing.T) {
 	f.used = 3
 	if out = h.ok(nil, "", "quota", "reserve"); !strings.Contains(out, "Resumed 1 agents: "+f.onWork) || strings.Contains(out, "Held:") {
 		t.Fatalf("clear: %s", out)
+	}
+	if f.holds == nil || len(f.holds) != 0 {
+		t.Fatalf("holds after the reset: %+v", f.holds)
 	}
 	if f.calls("paseo send --no-wait --json "+f.onWork+" Continue: your last turn stopped because the desk interrupted it") != 1 || f.calls("paseo agent reload") != 0 {
 		t.Fatalf("calls: %v", *h.calls)

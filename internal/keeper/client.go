@@ -117,6 +117,25 @@ func (c Client) Refresh(ctx context.Context, ids ...string) error {
 	return c.request(ctx, readTimeout, http.MethodPost, "/v1/refresh", nil, map[string]any{"ids": ids}, &doc)
 }
 
+// Hold asks agent-quotas' Paseo auto-continue to leave an account alone
+// until Until (nil: until the next SetHolds), though it reads as usable.
+type Hold struct {
+	Account string     `json:"account"`
+	Until   *time.Time `json:"until,omitempty"`
+	Why     string     `json:"why,omitempty"`
+}
+
+// SetHolds replaces agent-quotas' holds (PUT /v1/holds). The set lapses a
+// few minutes after the last call, so callers send it every pass. An
+// agent-quotas too old for holds answers 404 or 405 (an APIError).
+func (c Client) SetHolds(ctx context.Context, holds []Hold) error {
+	if holds == nil {
+		holds = []Hold{}
+	}
+	var doc json.RawMessage
+	return c.request(ctx, readTimeout, http.MethodPut, "/v1/holds", nil, map[string]any{"holds": holds}, &doc)
+}
+
 // credentialTimeout covers a credential write: the provider's check call,
 // then the Keychain.
 const credentialTimeout = 60 * time.Second

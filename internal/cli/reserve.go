@@ -10,6 +10,9 @@ package cli
 //   - Codex rotation takes the account for spent (codexQuotas), so with
 //     codex.rotation on the active login moves to an account below its
 //     reserve;
+//   - agent-quotas is told the accounts past their reserve (PUT /v1/holds),
+//     so its auto-continue does not resume onto one an agent stopped at
+//     its limit;
 //   - a held agent is resumed once the account it is on is clear again: its
 //     window reset, or (Codex) agent-quotas now seats it on another account,
 //     in which case its process is restarted first to load that login.
@@ -235,6 +238,11 @@ func (a *App) reservePass(ctx context.Context, dryRun bool) (reserveReport, erro
 	rep.Read = read
 	now := a.Now()
 	rep.Reached = reserveReached(specs, accounts, now)
+	if !dryRun {
+		if err := client.SetHolds(ctx, reserveHolds(rep.Reached)); err != nil && !holdsUnsupported(err) {
+			rep.Errors = append(rep.Errors, fmt.Sprintf("telling agent-quotas: %v", err))
+		}
+	}
 	list, err := client.Agents(ctx, true)
 	if err != nil {
 		return rep, err
@@ -324,6 +332,28 @@ func (a *App) reservePass(ctx context.Context, dryRun bool) (reserveReport, erro
 	}
 	st.Held = keep
 	return rep, a.saveReserve(st)
+}
+
+// reserveHolds is the accounts past their reserve as agent-quotas holds, so
+// its auto-continue does not resume a stopped agent onto one.
+func reserveHolds(reached map[string]reserveReach) []keeper.Hold {
+	holds := []keeper.Hold{}
+	for id, r := range reached {
+		h := keeper.Hold{Account: id, Why: "quota reserve: " + r.Why}
+		if !r.Until.IsZero() {
+			until := r.Until
+			h.Until = &until
+		}
+		holds = append(holds, h)
+	}
+	sort.Slice(holds, func(i, j int) bool { return holds[i].Account < holds[j].Account })
+	return holds
+}
+
+// holdsUnsupported: an agent-quotas from before holds.
+func holdsUnsupported(err error) bool {
+	var api keeper.APIError
+	return errors.As(err, &api) && (api.Status == http.StatusNotFound || api.Status == http.StatusMethodNotAllowed)
 }
 
 // heldPromptedSince reports whether an agent got a new turn after at.
