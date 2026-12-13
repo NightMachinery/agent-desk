@@ -256,6 +256,7 @@ func (s *server) routes() http.Handler {
 	s.voiceRoutes(mux)
 	mux.HandleFunc("GET /api/cache", s.apiCache)
 	mux.HandleFunc("GET /api/spend", s.apiSpend)
+	mux.HandleFunc("GET /api/reserve", s.apiReserve)
 	mux.HandleFunc("GET /api/credentials", s.apiCredentials)
 	mux.HandleFunc("POST /api/credentials", s.apiCredentialPut)
 	mux.HandleFunc("GET /api/sync/credentials", s.apiSyncCredentials)
@@ -1975,6 +1976,7 @@ func (a *App) cmdServe(args []string) error {
 	go s.taskChangeLoop(ctx)
 	go s.autoContinueLoop(ctx)
 	go s.codexLoop(ctx)
+	go s.reserveLoop(ctx)
 	go s.stoppedNoticeLoop(ctx)
 	go s.caretakerLoop(ctx)
 	if release := a.claimDesk(shown); release != nil {

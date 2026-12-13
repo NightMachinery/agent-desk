@@ -254,6 +254,9 @@ type quotaPromptData struct {
 	// Recheck: it stopped a while ago, and its parent (Parent) may have
 	// moved on; it asks the parent before going on.
 	Recheck bool
+	// Reserve: the desk paused it to keep an account's reserve
+	// (reserve.go); the account and why.
+	Reserve string
 }
 
 // promptNode is a desk node in a prompt: its path, and the join arguments
@@ -367,6 +370,8 @@ func (a *App) cmdQuota(args []string) error {
 		return usagef("quota auto-continue on|off|default <paseo-id>")
 	case "defaults":
 		return a.cmdQuotaDefaults(args[1:])
+	case "reserve":
+		return a.cmdQuotaReserve(args[1:])
 	case "dismiss", "undismiss":
 		o, err := parse(args[1:], nil, nil, 1, 1)
 		if err != nil {

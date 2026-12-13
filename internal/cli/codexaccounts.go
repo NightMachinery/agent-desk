@@ -41,6 +41,9 @@ type CodexQuota struct {
 	Verdict     string   `json:"verdict"`
 	AvailableAt *float64 `json:"available_at,omitempty"`
 	CheckedAt   *float64 `json:"checked_at,omitempty"`
+	// Reserve: the account has quota, but only the share kept for the
+	// user (quota.reserve); the verdict is then blocked for agents.
+	Reserve string `json:"reserve,omitempty"`
 }
 
 // CodexMachine is one machine's Codex accounts.
@@ -67,10 +70,13 @@ func (a *App) codexQuotas(ctx context.Context) map[string]CodexQuota {
 	if err != nil {
 		return nil
 	}
-	return codexQuotasOf(accounts)
+	specs, _ := a.reserveSpecs()
+	return codexQuotasOf(accounts, reserveReached(specs, accounts, a.Now()))
 }
 
-func codexQuotasOf(accounts []keeper.Account) map[string]CodexQuota {
+// codexQuotasOf is each account's quota; one past its reserve (reached)
+// is blocked until the window resets, so rotation leaves it.
+func codexQuotasOf(accounts []keeper.Account, reached map[string]reserveReach) map[string]CodexQuota {
 	out := map[string]CodexQuota{}
 	for _, acc := range accounts {
 		alias, ok := strings.CutPrefix(acc.ID, "codex:")
@@ -80,6 +86,12 @@ func codexQuotasOf(accounts []keeper.Account) map[string]CodexQuota {
 		q := CodexQuota{Verdict: acc.Verdict, CheckedAt: acc.FetchedAt}
 		if acc.Verdict == "blocked" {
 			q.AvailableAt = acc.BlockedUntil
+		} else if r, ok := reached[acc.ID]; ok {
+			q.Verdict, q.Reserve = "blocked", r.Why
+			if !r.Until.IsZero() {
+				until := float64(r.Until.Unix())
+				q.AvailableAt = &until
+			}
 		}
 		out[alias] = q
 	}
@@ -304,6 +316,10 @@ func codexQuotaText(acc CodexAccount, now time.Time) string {
 	switch {
 	case q == nil || q.Verdict == "" || q.Verdict == "unknown":
 		return "quota unknown"
+	case q.Reserve != "" && q.AvailableAt != nil:
+		return "reserve reached until " + unixTimeExact(*q.AvailableAt).In(now.Location()).Format("Mon 15:04")
+	case q.Reserve != "":
+		return "reserve reached"
 	case q.Verdict == "blocked" && q.AvailableAt != nil:
 		return "out of quota until " + unixTimeExact(*q.AvailableAt).In(now.Location()).Format("Mon 15:04")
 	case q.Verdict == "blocked":

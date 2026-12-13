@@ -259,11 +259,15 @@ func planRotation(now time.Time, accounts []CodexAccount, agents []rotAgent, st 
 			blocked = unixOf(active.Quota.CheckedAt).After(st.Since)
 		}
 	}
+	outWhy := "out of quota"
+	if blocked && active.Quota.Reserve != "" {
+		outWhy = "reserve reached"
+	}
 	switch {
 	case blocked && blockedUntil.After(now):
-		plan.Spent = &rotationSpent{Until: blockedUntil, Why: "out of quota"}
+		plan.Spent = &rotationSpent{Until: blockedUntil, Why: outWhy}
 	case blocked:
-		plan.Spent = &rotationSpent{Until: now.Add(rotationSpentFor), Why: "out of quota"}
+		plan.Spent = &rotationSpent{Until: now.Add(rotationSpentFor), Why: outWhy}
 	case len(plan.Counted) > 0 && loginOnly:
 		plan.Spent = &rotationSpent{Until: now.Add(rotationLoginFor), Why: "sign in again"}
 	case len(plan.Counted) > 0:

@@ -16,12 +16,13 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/NightMachinery/agent-desk/internal/reserve"
 	"github.com/NightMachinery/agent-desk/internal/store"
 )
 
 // Keys are the settings there are, in display order.
 var Keys = []string{"deliver.behavior", "notify.desktop", "notify.remote", "notify.remote.dest", "notify.push",
-	"auto-continue.main", "auto-continue.subagents", "codex.rotation"}
+	"auto-continue.main", "auto-continue.subagents", "codex.rotation", "quota.reserve"}
 
 // Classes are the kinds of event a setting can be set for, besides Any.
 var Classes = []string{"ask-blocked", "stopped", "ask-default", "response", "deliverable", "tell-notify", "tell", "done"}
@@ -31,9 +32,9 @@ const Any = "*"
 
 // Classless reports whether key ignores the class: deliver.behavior is about
 // messages, which have no class, auto-continue about agents, and
-// codex.rotation about a machine's Codex accounts.
+// codex.rotation and quota.reserve about accounts.
 func Classless(key string) bool {
-	return key == "deliver.behavior" || strings.HasPrefix(key, "auto-continue.") || key == "codex.rotation"
+	return key == "deliver.behavior" || strings.HasPrefix(key, "auto-continue.") || key == "codex.rotation" || key == "quota.reserve"
 }
 
 var hostName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
@@ -72,6 +73,9 @@ func Check(key, value string) error {
 			return nil
 		}
 		return fmt.Errorf("%s is on or off, not %q", key, value)
+	case "quota.reserve":
+		_, err := reserve.Parse(value)
+		return err
 	case "notify.remote.dest":
 		if strings.TrimSpace(value) == "" {
 			return fmt.Errorf("notify.remote.dest needs a value")
@@ -106,6 +110,9 @@ func BuiltIn(key, class string) string {
 		// An agent stopped at a usage limit resumes when its quota returns,
 		// unless someone said otherwise for it or its role.
 		return "on"
+	case "quota.reserve":
+		// No account keeps a share for the user until they name it.
+		return "off"
 	case "codex.rotation":
 		// Switching Codex to another account's quota is the user's to
 		// turn on. It is read globally: the accounts are a machine's.

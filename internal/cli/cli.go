@@ -293,6 +293,11 @@ User side:
                                       nobody decided for (the server does this every few minutes);
                                       --quiet prints only what changed, dated, for cron
   agent-desk quota dismiss|undismiss <paseo-id>   hide it from Out of quota until it runs again
+  agent-desk quota reserve [--dry-run] [--format json]
+                                      one pass now of the reserve kept for your own chats (the
+                                      setting quota.reserve, e.g. "codex:cis, claude:work=15"):
+                                      pause the agents on an account past it, resume those whose
+                                      account is clear (the server does this every minute)
   agent-desk quota ask-parent <paseo-id> [--dry-run]   ask its parent to hand its role on
   agent-desk quota replace <paseo-id> [--profile P] [--dry-run]   start an agent to take over
   agent-desk quota caretaker <paseo-id>... [--profile P] [--note TEXT|-] [--dry-run]

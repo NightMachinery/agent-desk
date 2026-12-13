@@ -32,6 +32,9 @@ type Client struct {
 
 type Agent struct {
 	ID             string   `json:"id"`
+	Title          string   `json:"title"`
+	Provider       string   `json:"provider"`
+	Status         string   `json:"status"` // Paseo's: running, idle, error, closed
 	Big            bool     `json:"big"`
 	CacheExpiresAt *float64 `json:"cache_expires_at"`
 	WarmUntil      *float64 `json:"warm_until"`
@@ -74,6 +77,19 @@ type Account struct {
 	BlockedUntil   *float64 `json:"blocked_until"`
 	BlockedReasons []string `json:"blocked_reasons"`
 	FetchedAt      *float64 `json:"fetched_at"`
+	Windows        []Window `json:"windows"`
+}
+
+// Window is one of an account's usage windows. Scope is "account" for a
+// window every request counts against, "model" for one model's.
+type Window struct {
+	Key           string   `json:"key"`
+	Window        string   `json:"window"` // 5h, weekly, monthly
+	Scope         string   `json:"scope"`
+	Label         string   `json:"label"`
+	UsedPercent   *float64 `json:"used_percent"`
+	ResetsAt      *float64 `json:"resets_at"`
+	WindowMinutes *float64 `json:"window_minutes"`
 }
 
 // Accounts reads every account's last snapshot (no refresh).

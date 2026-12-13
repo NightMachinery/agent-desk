@@ -1172,6 +1172,9 @@ The settings:
 - `codex.rotation`: `on` or `off` (the built-in value), whether a machine
   switches Codex to another signed-in account when the active one runs out.
   It is read globally only; see Rotation under Codex accounts.
+- `quota.reserve`: the accounts that keep a share of their quota for your
+  own chats, and how much (`off`, the built-in value). It is read globally
+  only; see Quota reserve under Agents out of quota.
 
 For one event, the first match wins:
 
@@ -1711,6 +1714,39 @@ each of them. For each:
 - **Care-taker…** starts one agent that covers its urgent and routine work
   until its quota returns, for it alone or for every agent you selected; see
   [Care-takers](#care-takers).
+
+### Quota reserve
+
+Your own chats (the Claude and Codex apps, claude.ai, a terminal) never run
+through Paseo. The setting `quota.reserve` keeps the last share of some
+accounts' quota for them: past it, the account counts as spent for every
+Paseo agent.
+
+    agent-desk pref set quota.reserve 'codex:cis, claude:work=15, codex:fm/weekly=20'
+
+Name accounts as agent-quotas does (`agent-quotas status`). A bare name
+keeps 10% of each window (5h and weekly); `=15` keeps 15%; `/weekly=20`
+sets one window apart. The global Settings page has a field for it, and
+says which accounts are past their reserve and which agents are paused.
+
+Each machine's desk server checks once a minute:
+
+- **Pause.** A running agent on an account past its reserve is interrupted
+  (`paseo agent stop`) and held. An interrupt records no error, so it is
+  not listed under Stopped by an error.
+- **Move (Codex).** With `codex.rotation` on, rotation takes the account
+  for spent ("reserve reached") and switches to one below its reserve;
+  the held agents are restarted on it and resumed.
+- **Resume.** Once the account is clear again (the window reset), a held
+  agent with auto-continue on is told to carry on, and why it stopped; a
+  subagent held over 15 minutes checks with its parent first. One with
+  auto-continue off stays paused until you resume it.
+
+An account within 5 points of its line is read again every minute, so an
+agent overshoots it by little. agent-quotas' auto-continue does not know
+the reserve: it may resume an agent stopped at its limit on an account
+that is clear of the limit but past the reserve, and the next check pauses
+it again. `agent-desk quota reserve [--dry-run]` runs one check now.
 
 ### Auto-continue defaults
 
