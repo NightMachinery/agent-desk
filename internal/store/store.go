@@ -36,7 +36,7 @@ type Event struct {
 }
 
 // Kinds lists every event kind the store accepts.
-var Kinds = []string{"join", "leave", "ask", "answer", "delivered", "undelivered", "delivery-state", "tell", "done", "deliverable", "set", "clear", "link", "read", "reply", "pin", "defer", "pref", "notified", "retracted", "instruction", "task", "taskstate", "screen", "projectset", "focus", "recording", "recording-used", "cache", "secret"}
+var Kinds = []string{"join", "leave", "ask", "answer", "delivered", "undelivered", "delivery-state", "tell", "done", "deliverable", "set", "clear", "link", "read", "reply", "pin", "defer", "pref", "notified", "retracted", "instruction", "task", "taskstate", "screen", "projectset", "focus", "recording", "recording-used", "cache", "secret", "bin"}
 
 func validKind(k string) bool {
 	for _, x := range Kinds {
@@ -79,8 +79,6 @@ WHERE kind IN ('set', 'clear', 'link');
 CREATE TRIGGER IF NOT EXISTS events_no_update BEFORE UPDATE ON events
 BEGIN SELECT RAISE(ABORT, 'events are append-only: UPDATE is not allowed'); END;
 
-CREATE TRIGGER IF NOT EXISTS events_no_delete BEFORE DELETE ON events
-BEGIN SELECT RAISE(ABORT, 'events are append-only: DELETE is not allowed'); END;
 
 -- The latest set, clear or link of each slot path.
 CREATE VIEW IF NOT EXISTS slot_current AS
@@ -175,9 +173,17 @@ func Open(home string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := db.Exec(schema + draftSchema + dashboardSchema + viewSchema + syncSchema); err != nil {
+	if _, err := db.Exec(schema + draftSchema + dashboardSchema + viewSchema + syncSchema + binSchema); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("creating schema in %s: %w", path, err)
+	}
+	var trigger string
+	_ = db.QueryRow("SELECT coalesce(sql, '') FROM sqlite_master WHERE type = 'trigger' AND name = 'events_no_delete'").Scan(&trigger)
+	if !strings.Contains(trigger, deleteTriggerMarker) {
+		if _, err := db.Exec("DROP TRIGGER IF EXISTS events_no_delete; " + deleteTrigger); err != nil {
+			db.Close()
+			return nil, fmt.Errorf("updating the delete trigger in %s: %w", path, err)
+		}
 	}
 	var view string
 	_ = db.QueryRow("SELECT coalesce(sql, '') FROM sqlite_master WHERE type = 'view' AND name = 'unread'").Scan(&view)
@@ -209,8 +215,12 @@ func null(s string) any {
 	return s
 }
 
-const insertSQL = `INSERT INTO events (id, ts, host, kind, path, ref, level, title, body, meta)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+// insertSQL takes a rowid above every one used before, seq_floor included
+// (see bin.go): sync cursors count on a rowid never coming back.
+const insertSQL = `INSERT INTO events (rowid, id, ts, host, kind, path, ref, level, title, body, meta)
+VALUES ((SELECT max(coalesce((SELECT max(rowid) FROM events), 0),
+                    coalesce((SELECT CAST(value AS INTEGER) FROM deskmeta WHERE key = 'seq_floor'), 0)) + 1),
+        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 
 // ErrUnknownKind marks an event of a kind this version does not know. Import
 // and merge skip such events, counting them in Skipped, so an older binary
@@ -246,16 +256,20 @@ func (s *Store) Append(events ...Event) error {
 }
 
 func appendEvents(tx *sql.Tx, events []Event) error {
+	ctx := context.Background()
+	before, err := maxRowid(ctx, tx)
+	if err != nil {
+		return err
+	}
 	for _, e := range events {
 		if err := Validate(e); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(insertSQL, e.ID, e.TS, e.Host, e.Kind, e.Path,
-			null(e.Ref), null(e.Level), null(e.Title), null(e.Body), string(e.Meta)); err != nil {
+		if err := insertEvent(ctx, tx, e, false); err != nil {
 			return err
 		}
 	}
-	return nil
+	return applyBin(ctx, tx, before)
 }
 
 // WebSend finds the event recorded for a browser request key on this host.
@@ -587,29 +601,34 @@ func (s *Store) Merge(file string) ([]Event, error) {
 			conn.ExecContext(ctx, "ROLLBACK")
 		}
 	}()
-	const plain = "id, ts, host, kind, path, ref, level, title, body, meta"
 	rows, err := conn.QueryContext(ctx, "SELECT "+strings.ReplaceAll(cols, "\n", " ")+
 		" FROM other.events WHERE id NOT IN (SELECT id FROM main.events) ORDER BY id")
 	if err != nil {
 		return nil, fmt.Errorf("reading %s: %w", abs, err)
 	}
-	added, err := scanEvents(rows)
+	found, err := scanEvents(rows)
 	if err != nil {
 		return nil, err
 	}
-	known := added[:0]
-	for _, e := range added {
+	before, err := maxRowid(ctx, conn)
+	if err != nil {
+		return nil, err
+	}
+	var added []Event
+	for _, e := range found {
 		if err := Validate(e); errors.Is(err, ErrUnknownKind) {
 			s.Skipped++
 			continue
 		} else if err != nil {
 			return nil, fmt.Errorf("%s: %w", abs, err)
 		}
-		known = append(known, e)
+		if ok, err := insertEventN(ctx, conn, e, true); err != nil {
+			return nil, err
+		} else if ok {
+			added = append(added, e)
+		}
 	}
-	added = known
-	if _, err := conn.ExecContext(ctx, "INSERT OR IGNORE INTO main.events ("+plain+") SELECT "+
-		plain+" FROM other.events WHERE kind IN ('"+strings.Join(Kinds, "', '")+"')"); err != nil {
+	if err := applyBin(ctx, conn, before); err != nil {
 		return nil, err
 	}
 	if _, err := conn.ExecContext(ctx, "COMMIT"); err != nil {

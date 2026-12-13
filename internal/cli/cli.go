@@ -261,11 +261,20 @@ User side:
                                       list items under their section's Deferred, folded and
                                       skipped by auto-navigation, until undeferred or updated
   agent-desk search <text> [--host H]
+  agent-desk delete <path> [--why TEXT] [--dry-run] [--force]
+                                      delete a project, a run or a role with the roles under it, on
+                                      every desk: it all goes to the recycle bin, which erases it
+                                      after the setting bin.days (7). A role an agent still holds
+                                      needs --force; that agent's next write starts it afresh. An
+                                      agent may delete only roles it holds
+  agent-desk bin [list] [--all] [--format json]   what the bin holds (--all: restored and erased too)
+  agent-desk bin restore <id|path>    bring a delete back
+  agent-desk bin purge <id|path>      erase it now, on every desk (the user only)
   agent-desk pref set <key> <value> [--scope PATH] [--class C]
   agent-desk pref unset <key> [--scope PATH] [--class C]
   agent-desk pref show [<path>] [--class C] [--format json]
                                       settings: deliver.behavior, notify.desktop,
-                                      notify.remote, notify.remote.dest, notify.push
+                                      notify.remote, notify.remote.dest, notify.push, bin.days
   agent-desk sets [--format json]     project sets; * marks the focused one
   agent-desk sets define NAME PREFIX...   create or replace a set of path prefixes
   agent-desk sets delete NAME
@@ -449,6 +458,10 @@ func (a *App) run(args []string) error {
 		return a.cmdSets(rest)
 	case "focus":
 		return a.cmdFocus(rest)
+	case "delete":
+		return a.cmdDelete(rest)
+	case "bin":
+		return a.cmdBin(rest)
 	case "whoami":
 		return a.cmdWhoami(rest)
 	case "leave":
@@ -1078,7 +1091,7 @@ func (a *App) cmdPin(args []string, unpin bool) error {
 			return err
 		}
 		switch e.Kind {
-		case "read", "delivered", "undelivered", "pin", "defer", "pref", "notified", "retracted", "join", "leave", "projectset", "focus":
+		case "read", "delivered", "undelivered", "pin", "defer", "pref", "notified", "retracted", "join", "leave", "projectset", "focus", "bin":
 			return fmt.Errorf("%s is a %s mark; pin the item itself", d.Display(e.ID), e.Kind)
 		}
 		k := d.PinKey(e)

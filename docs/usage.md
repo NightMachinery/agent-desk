@@ -1175,6 +1175,9 @@ The settings:
 - `quota.reserve`: the accounts that keep a share of their quota for your
   own chats, and how much (`off`, the built-in value). It is read globally
   only; see Quota reserve under Agents out of quota.
+- `bin.days`: how many days the recycle bin keeps what you delete before
+  erasing it, 1 to 365 (7, the built-in value). It is read globally only;
+  see Deleting from the desk.
 
 For one event, the first match wins:
 
@@ -1238,6 +1241,46 @@ latest wins. An agent session may define sets but may not change the focus,
 which is yours, as settings are. Deleting the focused set turns the focus
 off. A machine running an older agent-desk skips these events when it
 merges and takes them in once updated.
+
+## Deleting from the desk
+
+`delete` takes a path off the desk: a role with every role nested under it,
+a run (`project/run`) or a whole project. Everything there goes: items,
+slots, tasks, messages, settings scoped to it, and the marks that name
+them (read, pinned, answered). Content filed elsewhere that answers to it
+stays, such as a `tell --re` from another role.
+
+    agent-desk delete agent-desk/old-run --dry-run      # what it would take
+    agent-desk delete agent-desk/old-run --why 'a dead end'
+    agent-desk bin                                      # what the bin holds
+    agent-desk bin restore agent-desk/old-run           # or by its id
+    agent-desk bin purge agent-desk/old-run             # erase it now
+
+The dashboard does the same: **Delete** on the page of a project, run or
+role (`SPC d D`) shows what it would take and asks you to confirm, and the
+**Bin** page (`SPC o b` or `g b`) lists the deletes with Restore and Delete
+now.
+
+- **The recycle bin.** What you delete moves to the bin, where no view sees
+  it, and is erased `bin.days` days later (7 unless you set it, see
+  Settings); its attachments go then too. Until then a restore brings it
+  all back.
+- **Every machine.** A delete is an event, so it reaches every synced desk
+  and each one moves the same events to its own bin. A restore and a purge
+  travel the same way. Once erased, a copy that arrives later (from a desk
+  that had not synced, or a merged snapshot) is refused, and so is any copy
+  older than the delete while the bin still holds it.
+- **A role still held.** If an agent still holds a role under the path (it
+  joined, has not left and has not filed its done report), the delete warns
+  and needs `--force`. The agent can keep working: its next write there is
+  newer than the delete, so the role starts afresh with it.
+- **Who may delete.** You may delete anything. An agent may delete only a
+  role it holds, with the roles under it, and restore only what it deleted
+  itself; erasing early is yours alone.
+
+Deletes are `bin` events at `_desk/bin`. A machine running an older
+agent-desk skips them when it merges, and so keeps the deleted events until
+it is updated.
 
 ## Attachments are temporary
 

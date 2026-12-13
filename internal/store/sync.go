@@ -1,12 +1,12 @@
 package store
 
 import (
+	"context"
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"strings"
 )
 
 // Sync between desks reads events in the order this store inserted them:
@@ -106,17 +106,23 @@ func (s *Store) ImportEvents(in []Event) ([]Event, error) {
 		return nil, err
 	}
 	defer tx.Rollback()
+	ctx := context.Background()
+	before, err := maxRowid(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
 	var added []Event
 	for _, e := range known {
-		res, err := tx.Exec(strings.Replace(insertSQL, "INSERT", "INSERT OR IGNORE", 1),
-			e.ID, e.TS, e.Host, e.Kind, e.Path, null(e.Ref), null(e.Level), null(e.Title),
-			null(e.Body), string(e.Meta))
+		ok, err := insertEventN(ctx, tx, e, true)
 		if err != nil {
 			return nil, err
 		}
-		if n, _ := res.RowsAffected(); n > 0 {
+		if ok {
 			added = append(added, e)
 		}
+	}
+	if err := applyBin(ctx, tx, before); err != nil {
+		return nil, err
 	}
 	return added, tx.Commit()
 }

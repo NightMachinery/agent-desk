@@ -123,6 +123,16 @@ const orphanAge = 24 * time.Hour
 func (a *App) mediaPlan(d *desk.Desk, days int) (keep map[string]bool, drop map[string]string) {
 	keep, drop = map[string]bool{}, map[string]string{}
 	keepFor := time.Duration(days) * 24 * time.Hour
+	// What the recycle bin holds keeps its files until the bin erases it.
+	if st, err := a.store(); err == nil {
+		if held, err := st.BinEvents(""); err == nil {
+			for _, e := range held {
+				for _, r := range media.Of(e) {
+					keep[r.File()] = true
+				}
+			}
+		}
+	}
 	for _, e := range d.Events {
 		for _, r := range media.Of(e) {
 			f := r.File()
