@@ -455,7 +455,11 @@ func Remove(home, alias string) error {
 	defer unlock()
 	err = os.Remove(snapshotPath(home, alias))
 	if errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("no Codex account %q is signed in here", alias)
+		return errNoAccount(alias)
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	// Its own home goes too: its login, and the links (not what they point to).
+	return os.RemoveAll(HomeOf(home, alias))
 }

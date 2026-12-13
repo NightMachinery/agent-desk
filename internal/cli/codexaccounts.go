@@ -185,6 +185,7 @@ func (s *server) runCodexAct(app *App, act stoppedAct) (string, error) {
 		return app.codexUse(ctx, act.Profile)
 	case "codex-forget":
 		defer s.expireQuota()
+		defer func() { _ = app.writeCodexShell() }()
 		if err := codexacct.Remove(app.codexHome(), act.Profile); err != nil {
 			return "", err
 		}
@@ -203,6 +204,7 @@ func (s *server) codexLoginSettled(_ string, err error) {
 	}
 	app, _, _ := s.userApp()
 	app.refreshCodexQuota(context.Background())
+	_ = app.writeCodexShell()
 	s.expireQuota()
 }
 
@@ -227,6 +229,15 @@ func (s *server) codexLoop(ctx context.Context) {
 
 func (s *server) codexTick(ctx context.Context) {
 	defer s.rotateCodex(ctx)
+	app, _, _ := s.userApp()
+	if err := app.writeCodexShell(); err != nil {
+		fmt.Fprintf(s.logger, "agent-desk: Codex accounts: the shell functions: %v\n", err)
+	}
+	if saved, err := codexacct.ReconcileAll(app.codexHome()); err != nil {
+		fmt.Fprintf(s.logger, "agent-desk: Codex accounts: keeping account homes in step: %v\n", err)
+	} else if len(saved) > 0 {
+		fmt.Fprintf(s.logger, "agent-desk: Codex accounts: logins kept in step for %s\n", strings.Join(saved, ", "))
+	}
 	if alias, err := codexacct.SyncBack(s.a.codexHome()); err != nil {
 		fmt.Fprintf(s.logger, "agent-desk: Codex accounts: saving the live login: %v\n", err)
 	} else if alias != "" {
@@ -292,6 +303,8 @@ func (a *App) cmdCodex(args []string) error {
 		return nil
 	case "rotate":
 		return a.cmdCodexRotate(args[1:])
+	case "home":
+		return a.cmdCodexHome(args[1:])
 	case "forget":
 		o, err := parse(args[1:], nil, nil, 1, 1)
 		if err != nil {
@@ -300,6 +313,7 @@ func (a *App) cmdCodex(args []string) error {
 		if err := codexacct.Remove(a.codexHome(), o.pos[0]); err != nil {
 			return err
 		}
+		_ = a.writeCodexShell()
 		a.refreshCodexQuota(ctx)
 		fmt.Fprintf(a.Stdout, "Account %s is forgotten.\n", o.pos[0])
 		return nil
@@ -359,6 +373,7 @@ func (a *App) codexLoginHere(alias string) error {
 		case "done":
 			a.refreshCodexQuota(context.Background())
 			fmt.Fprintln(a.Stdout, status.Note)
+			_ = a.writeCodexShell()
 			return nil
 		case "failed":
 			return fmt.Errorf("account %s is not signed in: %s", alias, status.Error)

@@ -1990,6 +1990,31 @@ The dialog also says when a machine left an account and why, when rotation
 is waiting for an account to come back, and when Codex on a machine is
 signed in to an account no alias holds.
 
+### Running Codex on an account
+
+The desk keeps a zsh file, `~/.agents/desk/shell/codex-accounts.zsh`, with
+one function per account signed in on that machine: `codex-cis`,
+`codex-fm`, and so on, plus `codex-auto`, which picks the account whose
+fullest window has the most room (your reserve does not count: it is kept
+for exactly this). Each runs your `codex` on that account, so an
+interactive chat need not follow the account the agents use. Source the
+file from your zsh startup when it exists:
+
+    [[ -r ~/.agents/desk/shell/codex-accounts.zsh ]] && source ~/.agents/desk/shell/codex-accounts.zsh
+
+The file is rewritten on each sign-in and forget (and checked every
+minute); a new shell picks up a change. Loading it starts no process and
+prints nothing. A name another command already has is left to it and
+listed in `$agent_desk_codex_skipped`.
+
+The account in use runs in the main Codex home. Any other runs in its own
+home, `~/.codex/.agent-desk/homes/<alias>`, which holds its login and links
+everything else of the main home (config, instructions, sessions,
+history), so `codex resume` finds the session. A refresh token works once,
+so its login and the stored one are kept in step, the newest refresh
+winning, when the run starts and ends and every minute while it runs.
+`agent-desk codex home <alias>|auto` is the step the functions take.
+
 ### Rotation
 
 **After a sign-in.** A Codex agent stopped by a login error ("refresh token

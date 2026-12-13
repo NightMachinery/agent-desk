@@ -277,6 +277,12 @@ User side:
   agent-desk codex login <alias>      sign one in with Codex's device code (link and code)
   agent-desk codex use <alias>        make it the account new Codex processes use
   agent-desk codex forget <alias>     drop its stored login
+  agent-desk codex home <alias>|auto [--save]
+                                      ready the account's own Codex home and print the account and
+                                      the home, tab-separated (none for the account in use); auto
+                                      picks the account with the most quota left; --save keeps a
+                                      login refreshed there. The zsh functions codex-<alias> and
+                                      codex-auto (<desk>/shell/codex-accounts.zsh) run codex this way
   agent-desk codex rotate [--dry-run] [--format json]
                                       one pass now: restart and resume the agents stopped by a login
                                       error before the last sign-in (auto-continue on; the server
