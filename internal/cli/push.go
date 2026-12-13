@@ -313,13 +313,16 @@ func pushLogTail(path string, n int) []string {
 }
 
 type pushRequest struct {
-	Action       string   `json:"action"` // subscribe, unsubscribe, remove, test
+	Action       string   `json:"action"` // subscribe, unsubscribe, remove, test, missing
 	Subscription push.Sub `json:"subscription"`
 	Label        string   `json:"label"`
 	ID           string   `json:"id"`
 	// Replaces is the endpoint a re-subscription replaces (the service
 	// worker's pushsubscriptionchange): dropped, its label kept.
 	Replaces string `json:"replaces"`
+	// Detail is what a browser that shows the "Turn on" strip found
+	// (missing): its permission and why it holds no usable subscription.
+	Detail string `json:"detail"`
 }
 
 // apiPushAct subscribes this browser, unsubscribes it, removes another
@@ -387,6 +390,12 @@ func (s *server) apiPushAct(w http.ResponseWriter, r *http.Request) {
 		}
 		s.a.pushLog("subscribe", sub, detail)
 		writeJSON(w, map[string]string{"id": push.ID(sub.Endpoint)})
+	case "missing":
+		// The page found no usable subscription on a device that may have
+		// had one: logged, so a device that keeps losing its subscription
+		// shows why (permission revoked, or the subscription dropped).
+		s.a.pushLogLine("missing", "-", clipRunes(strings.TrimSpace(q.Label), 80), clipRunes(strings.TrimSpace(q.Detail), 200))
+		writeJSON(w, map[string]string{})
 	case "unsubscribe", "remove":
 		id := q.ID
 		if q.Action == "unsubscribe" {

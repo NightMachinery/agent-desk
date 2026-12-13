@@ -196,11 +196,18 @@ func TestPush(t *testing.T) {
 		t.Fatalf("after re-subscribe: %+v", subs)
 	}
 
-	// Every subscribe, removal and gone-drop is in push/log.
+	// A page that finds no usable subscription says why, for the log.
+	miss, _ := json.Marshal(map[string]any{"action": "missing", "label": "Chrome on Android", "detail": "permission default, no subscription"})
+	if code, body, _ := do(t, hd, "POST", "/api/push", string(miss), dashboard); code != 200 {
+		t.Fatalf("missing: %d %s", code, body)
+	}
+
+	// Every subscribe, removal, gone-drop and missing report is in push/log.
 	log, err := os.ReadFile(filepath.Join(h.desk, "push", "log"))
 	must(t, err)
 	for _, want := range []string{"subscribe " + id + " (Chrome on Android): new", "sent " + id + " (Chrome on Android): show agent-desk-test", "gone " + id, "remove " + id,
-		"subscribe " + push.ID(ts.URL+"/push/dev2") + " (Chrome on Android): replaces " + id} {
+		"subscribe " + push.ID(ts.URL+"/push/dev2") + " (Chrome on Android): replaces " + id,
+		"missing - (Chrome on Android): permission default, no subscription"} {
 		if !strings.Contains(string(log), want) {
 			t.Fatalf("push/log lacks %q:\n%s", want, log)
 		}

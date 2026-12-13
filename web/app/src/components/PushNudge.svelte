@@ -3,10 +3,11 @@
   // a strip above the list offers to turn them on. Allowing notifications in
   // the phone's settings is not enough: the page has to subscribe. "Not now"
   // hides it on this device for 30 days. A subscription the browser already
-  // holds is registered again silently instead (ensureRegistered).
+  // holds is registered again silently instead (ensureRegistered). Showing
+  // it logs why on the desk (reportMissing), since phones lose theirs.
   import { get } from '../lib/api.js';
   import { toast } from '../lib/toast.svelte.js';
-  import { brave, copyPushLogs, ensureRegistered, pushSupported, subscribeHere } from '../lib/push.js';
+  import { brave, copyPushLogs, ensureRegistered, pushSupported, reportMissing, subscribeHere } from '../lib/push.js';
   import { off, BUSY } from '../lib/why.js';
   import { failed } from '../lib/errors.svelte.js';
 
@@ -35,6 +36,7 @@
         // A subscription the browser holds but the desk lost is re-sent
         // quietly; the strip shows only when there is none to send.
         show = !(await ensureRegistered(i).catch(() => ''));
+        if (show) reportMissing();
       })
       .catch(() => {});
   });

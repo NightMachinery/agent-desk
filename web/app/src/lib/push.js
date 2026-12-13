@@ -115,9 +115,36 @@ export async function ensureRegistered(info) {
   const [, sub] = await current();
   if (!sub || !sameKey(sub.options.applicationServerKey, info.key)) return '';
   const id = await idOf(sub.endpoint);
+  keepStorage();
   if (info.devices.some((d) => d.id === id)) return id;
   await post('push', { action: 'subscribe', subscription: sub.toJSON(), label: deviceLabel() });
   return (await confirmListed(id)) ? id : '';
+}
+
+/**
+ * Why this browser holds no usable subscription, for the desk's push log:
+ * a device that keeps losing its subscription shows whether the browser
+ * revoked the permission or dropped the subscription itself. Sent once per
+ * page load at most; never fails.
+ */
+export async function reportMissing() {
+  try {
+    const [, sub] = await current();
+    const kept = navigator.storage?.persisted ? await navigator.storage.persisted() : 'unknown';
+    const detail = `permission ${Notification.permission}, ${sub ? 'a subscription for another key or unlisted' : 'no subscription'}, storage persisted ${kept}`;
+    await post('push', { action: 'missing', label: deviceLabel(), detail });
+  } catch {}
+}
+
+/**
+ * Asks the browser to keep this site's storage, which holds the service
+ * worker and so the push subscription, when the device runs short of space.
+ * Chrome grants it to an installed app with notifications allowed.
+ */
+export async function keepStorage() {
+  try {
+    if (navigator.storage?.persist && !(await navigator.storage.persisted())) await navigator.storage.persist();
+  } catch {}
 }
 
 /** Whether GET api/push lists device id. */
@@ -162,6 +189,8 @@ export async function subscribeHere(info) {
     if (!(await confirmListed(id)))
       throw new PushError(`The desk did not keep this device's subscription (${id}). Try again; Copy logs shows the desk's push log.`);
     step('done: the desk lists it');
+    await keepStorage();
+    step('storage persisted', String(await navigator.storage?.persisted?.().catch(() => 'unknown')));
     return id;
   } catch (e) {
     const err = e instanceof PushError ? e : explain(e);
