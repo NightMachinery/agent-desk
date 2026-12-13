@@ -17,9 +17,10 @@ package cli
 //     stopped at a usage limit (or with a login error). That is evidence the
 //     account is spent, whatever agent-quotas last read of it.
 //
-// A restarted agent with auto-continue on whose turn stopped recently is told
-// to carry on at once; one stopped longer ago is left to agent-quotas'
-// auto-continue, which has a subagent ask its parent first.
+// A restarted agent with auto-continue on is told to carry on at once: the
+// restart clears its failed turn, so agent-quotas' auto-continue would never
+// see it again. A subagent stopped for a while is told to check with its
+// parent first, as agent-quotas would have.
 
 import (
 	"context"
@@ -46,8 +47,8 @@ const (
 	rotationLoginFor = 24 * time.Hour
 	// rotationMaxPerHour stops a run of switches that helps nobody.
 	rotationMaxPerHour = 6
-	// rotationResumeWithin: rotation itself resumes a restarted agent
-	// whose turn stopped at most this long ago.
+	// rotationResumeWithin: a restarted subagent whose turn stopped longer
+	// ago than this checks with its parent before going on.
 	rotationResumeWithin = 15 * time.Minute
 	rotationKeepSwaps    = 20
 	// rotationByHand is the reason of a switch the user made.
@@ -512,12 +513,13 @@ func (a *App) codexRotate(ctx context.Context, stopped []QuotaAgent, dryRun bool
 		if !rep.Swapped && plan.Spent != nil {
 			break // the active account is spent and nothing took over: a resume would only fail
 		}
-		if !restarted[ag.ID] || !ag.AutoContinue || ag.Turn.IsZero() || now.Sub(ag.Turn) > rotationResumeWithin {
+		if !restarted[ag.ID] || !ag.AutoContinue {
 			continue
 		}
 		data := promptData(byID[ag.ID])
 		data.Login = false // nobody logged in: the account changed
 		data.Auto = true
+		data.Recheck = data.Parent != "" && (ag.Turn.IsZero() || now.Sub(ag.Turn) > rotationResumeWithin)
 		text, err := prompts.Render(a.promptsDir(), "resume-agent.md", data)
 		if err == nil {
 			err = a.paseoSend(ctx, ag.ID, text)

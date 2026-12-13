@@ -2000,10 +2000,11 @@ One pass does this:
 3. **Switch** to the next account: signed in, not spent, not read as out; one
    read as having quota before one nobody has read, then the next alias in
    name order. Every stopped agent is then restarted.
-4. **Resume.** A restarted agent with auto-continue on whose turn stopped in
-   the last 15 minutes is told to carry on at once (the Resume prompt). One
-   stopped longer ago is left to agent-quotas' auto-continue, which has a
-   subagent ask its parent first. An agent with auto-continue off stays
+4. **Resume.** A restarted agent with auto-continue on is told to carry on
+   at once (the Resume prompt): the restart clears its failed turn, so
+   agent-quotas' auto-continue would not see it again. A subagent whose turn
+   stopped more than 15 minutes ago is told to check with its parent first,
+   since the parent may have moved on. An agent with auto-continue off stays
    stopped, now on an account with quota: press Resume. A dismissed agent
    is never restarted.
 

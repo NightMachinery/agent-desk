@@ -251,6 +251,9 @@ type quotaPromptData struct {
 	// Auto: the desk resumes it on its own (auto-continue), not because
 	// the user pressed Resume.
 	Auto bool
+	// Recheck: it stopped a while ago, and its parent (Parent) may have
+	// moved on; it asks the parent before going on.
+	Recheck bool
 }
 
 // promptNode is a desk node in a prompt: its path, and the join arguments

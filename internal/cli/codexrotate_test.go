@@ -179,6 +179,7 @@ type rotationFixture struct {
 	agent   string
 	quota   map[string]string // alias -> the account's JSON for agent-quotas
 	refresh int
+	parent  string // the agent's Paseo parent, "" for none
 }
 
 func newRotationFixture(t *testing.T) *rotationFixture {
@@ -228,6 +229,9 @@ func (f *rotationFixture) record(created, turn time.Time) {
 		"id": f.agent, "title": "Codex worker", "provider": "codex", "labels": map[string]string{},
 		"createdAt": created.UTC().Format(time.RFC3339Nano), "lastUserMessageAt": turn.UTC().Format(time.RFC3339Nano),
 		"lastActivityAt": turn.UTC().Format(time.RFC3339Nano),
+	}
+	if f.parent != "" {
+		rec["labels"] = map[string]string{"paseo.parent-agent-id": f.parent}
 	}
 	b, _ := json.Marshal(rec)
 	dir := filepath.Join(f.h.paseo, "agents", "Users-example-code")
@@ -298,6 +302,30 @@ func TestCodexRotate(t *testing.T) {
 	must(t, json.Unmarshal([]byte(accounts), &m))
 	if m.Rotation == nil || !strings.Contains(m.Rotation.Note, "back first") || m.Rotation.Spent["b"] == 0 || m.Rotation.Last == nil || m.Rotation.Last.To != "b" {
 		t.Fatalf("rotation state: %+v", m.Rotation)
+	}
+}
+
+// An agent stopped long ago is resumed too: the restart clears its failed
+// turn, so agent-quotas' auto-continue would never resume it. A subagent is
+// told to check with its parent first.
+func TestCodexRotateResumesOldStops(t *testing.T) {
+	f := newRotationFixture(t)
+	f.record(f.h.now.Add(-48*time.Hour), f.h.now.Add(-2*time.Hour))
+	if out := f.h.ok(nil, "", "codex", "rotate"); !strings.Contains(out, "Restarted 1 agents, resumed 1.") {
+		t.Fatalf("rotate: %s", out)
+	}
+	if f.calls("paseo send --no-wait --json "+f.agent+" Continue:") != 1 || f.calls("your parent agent") != 0 {
+		t.Fatalf("calls: %v", *f.h.calls)
+	}
+
+	g := newRotationFixture(t)
+	g.parent = "66666666-0000-4000-8000-0000000000ff"
+	g.record(g.h.now.Add(-48*time.Hour), g.h.now.Add(-2*time.Hour))
+	if out := g.h.ok(nil, "", "codex", "rotate"); !strings.Contains(out, "Restarted 1 agents, resumed 1.") {
+		t.Fatalf("rotate: %s", out)
+	}
+	if g.calls("your parent agent, "+g.parent) != 1 {
+		t.Fatalf("calls: %v", *g.h.calls)
 	}
 }
 
