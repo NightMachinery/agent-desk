@@ -859,6 +859,7 @@
   }
   .pick {
     margin-left: auto;
+    white-space: nowrap;
     padding: 2px 6px;
     border: 0;
     border-radius: 6px;

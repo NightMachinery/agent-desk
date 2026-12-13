@@ -15,7 +15,7 @@
   // over the desk sync; what each machine can do is data.machines[host].
   // Out of quota only: a care-taker (CaretakerDialog) can cover the picked
   // agents, or one, until their quota returns; a card under care names it.
-  import { accountName, availableText, retryText } from '../lib/quotatime.js';
+  import { accountName, seatState, retryText } from '../lib/quotatime.js';
   import { SvelteSet } from 'svelte/reactivity';
   import CopyIds from './CopyIds.svelte';
   import CacheControl from './CacheControl.svelte';
@@ -245,17 +245,23 @@
       </div>
       <div class="meta faint">
         {#if remote(a)}<span class="host" title={`It runs on ${a.host}: its buttons run there, through the desk sync`}>on {a.host}</span>{/if}
-        <span title={`Paseo provider ${a.provider}${a.seat?.account ? `, account ${a.seat.account}` : ''}`}>{accountName(a)}</span>
+        <span title={`Paseo provider ${a.provider}${a.seat?.account ? `, account ${a.seat.account}` : ''}${a.seat?.label ? ` (${a.seat.label})` : ''}`}>{accountName(a)}</span>
         {#if a.last_active}<span>stopped {ago(a.last_active)}</span>{/if}
-        {#if !failedHere && availableText(a.seat, now)}<span class="seat" class:ok={a.seat.verdict === 'usable'} title={'Account ' + a.seat.account}>{availableText(a.seat, now)}</span>{/if}
         {#if retryText(a.retry, now)}<span class="seat" class:ok={!a.retry.stopped} title={`agent-quotas resumes it from this error by itself${a.retry.message ? `: ${a.retry.message}` : ''}`}>{retryText(a.retry, now)}</span>{/if}
         {#if a.parent}<span>parent {a.parent.title || short(a.parent.paseo)}{#if a.parent.stopped}&nbsp;(out of quota too){/if}</span>{/if}
         {#if a.children.length}<span>{a.children.length} subagent{a.children.length > 1 ? 's' : ''}{#if a.children.some((c) => c.stopped)}, {a.children.filter((c) => c.stopped).length} out of quota{/if}</span>{/if}
         {#if !failedHere && a.care?.state === 'covering'}<span class="care" title={`Its care-taker has covered it since ${localTime(a.care.since)}: it does this agent's urgent and routine work until its quota returns`}>covered by {caretakerName(a.care)}</span>
         {:else if !failedHere && a.care?.state === 'released'}<span class="care ended" title="Its care ended before its quota returned: its care log reaches it when it wakes">care ended, log waits</span>{/if}
         {#if nodes(a).length > 1}<span class="nodes" title={nodes(a).join('\n')}>{nodes(a).length} nodes</span>
-        {:else if nodes(a).length && nodes(a)[0] !== path}<span class="mono">{nodes(a)[0]}</span>{/if}
+        {:else if nodes(a).length && nodes(a)[0] !== path}<span class="mono path" title={nodes(a)[0]}>{nodes(a)[0]}</span>{/if}
       </div>
+      {#if !failedHere && seatState(a.seat, now).text}
+        {@const st = seatState(a.seat, now)}
+        <div class="back" class:ok={st.ok} title={`Account ${a.seat.account}${(a.seat.windows ?? []).length ? ': ' + a.seat.windows.map((w) => `${w.window} ${Math.round(w.used)}% used`).join(', ') : ''}`}>
+          <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6" /><path d="M8 4.8V8l2.2 1.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+          <span>{st.text.charAt(0).toUpperCase() + st.text.slice(1)}{#if st.detail}<span class="why">{st.detail}</span>{/if}</span>
+        </div>
+      {/if}
       {#if a.error}
         <div class="err">{#if a.login}<span class="login" title="The account is logged out, or its login expired: press Log in…, then Resume">logged out</span>{/if}<span class="mono">{a.error}</span></div>
       {/if}
@@ -424,8 +430,38 @@
   .meta {
     display: flex;
     flex-wrap: wrap;
-    gap: 0 6px;
+    gap: 2px 12px;
     font-size: 12.5px;
+    min-width: 0;
+  }
+  .meta > span {
+    white-space: nowrap;
+  }
+  .meta .path {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .back {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--blocked);
+  }
+  .back svg {
+    flex: none;
+  }
+  .back .why {
+    margin-left: 8px;
+    font-weight: normal;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .back.ok {
+    color: var(--ok);
   }
   .meta .host {
     color: var(--accent);
@@ -449,10 +485,6 @@
   .meta .nodes {
     cursor: help;
     text-decoration: underline dotted;
-  }
-  .meta span + span::before {
-    content: '·';
-    margin-right: 6px;
   }
   .acts {
     display: flex;

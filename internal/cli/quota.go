@@ -83,6 +83,18 @@ type QuotaSeat struct {
 	Verdict     string   `json:"verdict"`
 	AvailableAt *float64 `json:"available_at,omitempty"`
 	CheckedAt   *float64 `json:"checked_at,omitempty"`
+	// Windows: the account's own usage windows (5h, weekly), fullest
+	// first, so a card can say when the one that stopped it resets even
+	// when the keeper still rates the account usable (a Codex workspace
+	// out of credits short of 100%).
+	Windows []SeatWindow `json:"windows,omitempty"`
+}
+
+// SeatWindow is one usage window of a seat's account.
+type SeatWindow struct {
+	Window   string   `json:"window"`
+	Used     float64  `json:"used"`
+	ResetsAt *float64 `json:"resets_at,omitempty"`
 }
 
 // seatFor is agent id's seat for an agent last active at lastActive (RFC

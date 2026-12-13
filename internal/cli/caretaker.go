@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"sort"
 	"strings"
 	"time"
 
@@ -293,15 +294,23 @@ func (a *App) seats(ctx context.Context) (map[string]QuotaSeat, error) {
 		return nil, err
 	}
 	until, fetched, label := map[string]*float64{}, map[string]*float64{}, map[string]string{}
+	windows := map[string][]SeatWindow{}
 	for _, acc := range accounts {
 		until[acc.ID], fetched[acc.ID], label[acc.ID] = acc.BlockedUntil, acc.FetchedAt, acc.Label
+		for _, w := range acc.Windows {
+			if w.Scope == "account" && w.UsedPercent != nil {
+				windows[acc.ID] = append(windows[acc.ID], SeatWindow{Window: w.Window, Used: *w.UsedPercent, ResetsAt: w.ResetsAt})
+			}
+		}
+		sort.SliceStable(windows[acc.ID], func(i, j int) bool { return windows[acc.ID][i].Used > windows[acc.ID][j].Used })
 	}
 	seats := map[string]QuotaSeat{}
 	for _, ag := range list.Agents {
 		if ag.Seat == nil || ag.Seat.Account == "" {
 			continue
 		}
-		seat := QuotaSeat{Account: ag.Seat.Account, Label: label[ag.Seat.Account], Verdict: ag.Seat.Verdict, CheckedAt: fetched[ag.Seat.Account]}
+		seat := QuotaSeat{Account: ag.Seat.Account, Label: label[ag.Seat.Account], Verdict: ag.Seat.Verdict, CheckedAt: fetched[ag.Seat.Account],
+			Windows: windows[ag.Seat.Account]}
 		if seat.Verdict == "blocked" {
 			seat.AvailableAt = ag.Seat.AvailableAt
 			if seat.AvailableAt == nil {

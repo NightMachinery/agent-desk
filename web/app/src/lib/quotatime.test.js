@@ -1,7 +1,7 @@
 // npm test (node --test)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { accountName, availableText, retryText } from './quotatime.js';
+import { accountName, availableText, retryText, seatState } from './quotatime.js';
 
 const now = new Date(2026, 10, 19, 19, 16, 0).getTime();
 const at = (d) => d.getTime() / 1000;
@@ -32,7 +32,23 @@ test('minutes only, past due, unknown time', () => {
   assert.equal(availableText({ verdict: 'blocked' }, now), 'quota used up; reset time unknown');
 });
 
+test('a window nearly full holds the agent back though the keeper says usable', () => {
+  const resets = at(new Date(2026, 10, 19, 23, 40));
+  const windows = [{ window: '5h', used: 97, resets_at: resets }, { window: 'weekly', used: 31, resets_at: resets + 86400 }];
+  for (const verdict of ['usable', 'unknown']) {
+    const s = seatState({ verdict, windows }, now);
+    assert.equal(s.ok, false);
+    assert.equal(s.detail, '5h window 97% used');
+    assert.match(availableText({ verdict, windows }, now), /^quota back in 4h 24m, at \d.* \(5h window 97% used\)$/);
+  }
+  // A blocked seat without a time of its own takes the full window's.
+  assert.match(availableText({ verdict: 'blocked', windows }, now), /^quota back in 4h 24m/);
+  // A window that reset since the reading does not count.
+  assert.deepEqual(seatState({ verdict: 'usable', windows: [{ window: '5h', used: 97, resets_at: at(new Date(2026, 10, 19, 19, 0)) }] }, now), { text: 'quota available now', ok: true });
+});
+
 test('accountName: kind and keeper label, else the provider id', () => {
+  assert.equal(accountName({ provider: 'codex', seat: { account: 'codex:cis', label: "F's Research Workspace" } }), 'Codex cis');
   assert.equal(accountName({ provider: 'handoff-claude-0cb9', seat: { account: 'claude:work', label: 'work' } }), 'Claude work');
   assert.equal(accountName({ provider: 'claude', seat: { account: 'claude:default' } }), 'Claude default');
   assert.equal(accountName({ provider: 'antigravity', seat: { account: 'agy:m', label: 'm' } }), 'Antigravity m');
