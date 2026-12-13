@@ -115,6 +115,9 @@
   let error = $state('');
   let busy = $state(false);
   let dest = $state('');
+  let reserveText = $state('');
+  /** What the reserve stands at on this machine (api/reserve), or null before it is read. */
+  let reserveNow = $state(null);
 
   const classNames = {
     '*': 'All kinds',
@@ -136,12 +139,16 @@
     'auto-continue.main': 'Auto-continue for main agents',
     'auto-continue.subagents': 'Auto-continue for subagents',
     'codex.rotation': 'Codex rotation (switch account when one runs out)',
+    'quota.reserve': 'Quota kept for your own chats (agents stop short of it)',
   };
 
   async function load() {
     try {
       view = await get('prefs', { path, class: cls === '*' ? '' : cls });
       dest = view.keys.find((k) => k.key === 'notify.remote.dest')?.value ?? '';
+      const rv = view.keys.find((k) => k.key === 'quota.reserve')?.value ?? 'off';
+      reserveText = rv === 'off' ? '' : rv;
+      if (!path) get('reserve').then((r) => (reserveNow = r), () => (reserveNow = null));
       error = '';
     } catch (e) {
       error = e.message;
@@ -201,7 +208,7 @@
     <div class="empty">{error}</div>
   {:else if view}
     <!-- codex.rotation is read at the global scope only (a machine's accounts are not a project's), so a project's page leaves it out. -->
-    {#each view.keys.filter((k) => k.key !== 'codex.rotation' || !path) as k (k.key)}
+    {#each view.keys.filter((k) => (k.key !== 'codex.rotation' && k.key !== 'quota.reserve') || !path) as k (k.key)}
       <div class="key">
         <div class="key-head">
           <span class="key-name">{view.remote_label ? (keyNames[k.key] || k.key).replace('Phone', view.remote_label) : keyNames[k.key] || k.key}</span>
@@ -212,6 +219,21 @@
             <input class="input" bind:value={dest} placeholder="where your phone notifier sends" disabled={busy} />
             <button data-keys="none" class="btn small" {...off(undefined, [busy, BUSY], [!dest.trim(), 'Type where it sends first'], [dest === k.value, 'Unchanged'])} onclick={() => save(k, dest.trim())}>Save</button>
           </div>
+        {:else if k.key === 'quota.reserve'}
+          <div class="dest">
+            <input class="input" bind:value={reserveText} placeholder="e.g. codex:cis, claude:work=15, codex:fm/weekly=20" disabled={busy} />
+            <button data-keys="none" class="btn small" {...off(undefined, [busy, BUSY], [(reserveText.trim() || 'off') === k.value, 'Unchanged'])} onclick={() => save(k, reserveText.trim() || 'off')}>Save</button>
+          </div>
+          <div class="faint small">Accounts as agent-quotas names them; a bare name keeps 10% of each window, <span class="mono">=15</span> keeps 15%, <span class="mono">/weekly=20</span> sets one window. Past it, Paseo agents on the account are paused (Codex ones move to another account when rotation is on) and resumed once it is clear.</div>
+          {#if reserveNow}
+            {#each Object.entries(reserveNow.reached ?? {}) as [id, r] (id)}
+              <div class="small"><strong>{id}</strong> is past its reserve: {r.why}{r.until && !r.until.startsWith('0001') ? `; clear at ${new Date(r.until).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}</div>
+            {/each}
+            {#each reserveNow.held ?? [] as h (h.paseo)}
+              <div class="small">Paused on {reserveNow.host}: <strong>{h.title || h.paseo}</strong> on {h.account}{h.waiting ? ' (clear now; auto-continue is off, so it waits for you)' : ''}</div>
+            {/each}
+            {#if reserveNow.error}<div class="small faint">On {reserveNow.host}: {reserveNow.error}</div>{/if}
+          {/if}
         {:else}
           <select class="input" value={k.value} disabled={busy} onchange={(e) => save(k, e.currentTarget.value)}>
             {#each choices(k) as v (v)}<option value={v}>{valueText(k.key, v, true)}</option>{/each}

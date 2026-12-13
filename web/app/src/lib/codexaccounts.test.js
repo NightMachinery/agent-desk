@@ -71,3 +71,11 @@ test('a new account name', () => {
   assert.match(aliasProblem('a', rows), /already/);
   for (const bad of ['A', 'a b', '-a', 'a/b', 'x'.repeat(33)]) assert.notEqual(aliasProblem(bad, rows), '', bad);
 });
+
+test('an account past its reserve says so, not out of quota', () => {
+  const now = Date.UTC(2026, 11, 13, 10, 0);
+  const cell = { alias: 'a', quota: { verdict: 'blocked', reserve: '5h at 91%, past the 10% kept', available_at: now / 1000 + 3600 } };
+  const s = cellState(cell, null, now);
+  assert.equal(s.kind, 'out');
+  assert.match(s.text, /^reserve reached; agents back in 1h 0m/);
+});

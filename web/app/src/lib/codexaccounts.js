@@ -78,6 +78,8 @@ export function cellState(cell, rotation = null, now = Date.now()) {
   const spent = (rotation?.spent?.[cell.alias] ?? 0) * 1000;
   const why = rotation?.why?.[cell.alias] ?? '';
   let quota = availableText(cell.quota, now) || 'quota not read yet';
+  // Past the share kept for the user's own chats: agents leave it, the user still has quota.
+  if (cell.quota?.reserve) quota = quota.replace('quota back', 'reserve reached; agents back').replace('quota used up', 'reserve reached');
   let kind = cell.quota?.verdict === 'usable' ? 'ready' : cell.quota?.verdict === 'blocked' ? 'out' : 'unknown';
   if (why === 'sign in again' && spent > now) {
     kind = 'problem';
