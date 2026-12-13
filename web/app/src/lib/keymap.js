@@ -345,7 +345,7 @@ function escape() {
   else if (route.item) {
     go({ item: '' });
     keys.pane = layout.hidden.list && !layout.full ? 'detail' : 'list';
-  } else if (pageOpen()) go({ settings: false, verbatim: false, tasks: false, sync: false, spend: false, secrets: false });
+  } else if (pageOpen()) go({ settings: false, verbatim: false, tasks: false, sync: false, spend: false, secrets: false, bin: false });
   else if (route.q) go({ q: '' }, { replace: true });
   else /** @type {HTMLElement} */ (document.activeElement)?.blur?.();
 }
@@ -572,11 +572,21 @@ C('toasts-at', 'Settings: toasts on a phone at the bottom or docked at the top',
   say(ui.toastsAt === 'top' ? 'Toasts on a phone: docked at the top' : 'Toasts on a phone: at the bottom');
 }, tagged('toasts-at', 'Settings'));
 C('secrets', 'Secrets: what agents were given, who may use them, until when; revoke one', () => go({ item: '', secrets: true }));
+/** Click the button cmd of the entry (matching sel) that has focus. */
+function focusedClick(sel, cmd) {
+  const b = /** @type {HTMLElement | null} */ (document.activeElement?.closest?.(sel)?.querySelector(`[data-cmd="${cmd}"]`) ?? null);
+  if (b) b.click();
+  else say('Focus an entry first (Tab)');
+}
 C('secret-revoke', 'Secrets page: revoke the secret in focus (asks to confirm)', () => {
   const b = /** @type {HTMLElement | null} */ (document.activeElement?.closest?.('[data-secret]')?.querySelector('[data-cmd="secret-revoke"]') ?? null);
   if (b) b.click();
   else say('Focus a secret first (Tab)');
 }, tagged('secret-revoke', 'the Secrets page'));
+C('bin', 'Bin: what was deleted from the desk; restore it, or delete it now', () => go({ item: '', bin: true }));
+C('bin-restore', 'Bin page: restore the delete in focus', () => focusedClick('[data-bin]', 'bin-restore'), tagged('bin-restore', 'the Bin page'));
+C('bin-purge', 'Bin page: delete the delete in focus now, on every machine (asks to confirm)', () => focusedClick('[data-bin]', 'bin-purge'), tagged('bin-purge', 'the Bin page'));
+C('node-delete', 'Delete this project, run or role, with everything under it, into the bin (shows what it takes, asks to confirm)', () => click('node-delete'), tagged('node-delete', 'a node page'));
 C('spend-days-7', 'Spend: show the last 7 days', () => click('spend-days-7'), tagged('spend-days-7', 'the Spend page'));
 C('spend-days-14', 'Spend: show the last 14 days', () => click('spend-days-14'), tagged('spend-days-14', 'the Spend page'));
 C('spend-days-30', 'Spend: show the last 30 days', () => click('spend-days-30'), tagged('spend-days-30', 'the Spend page'));

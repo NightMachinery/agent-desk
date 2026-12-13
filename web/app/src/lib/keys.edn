@@ -70,6 +70,7 @@
   "g m"     :sync
   "g u"     :spend
   "g k"     :secrets
+  "g b"     :bin
   "g a"     :recordings
   "g r"     :refresh
   "g R"     :reload-page
@@ -137,6 +138,7 @@
   "SPC d d" :node-read-all
   "SPC d s" :node-settings
   "SPC d a" :agent-archive
+  "SPC d D" :node-delete
   "SPC d e" :org-export-node
   "SPC d i" :org-export-inbox
 
@@ -151,6 +153,7 @@
   "SPC o u" :spend
   "SPC o c" :codex-accounts
   "SPC o k" :secrets
+  "SPC o b" :bin
   "SPC o r" :recordings
   "SPC o o" :section-order
   "SPC o n" :nav-criteria
@@ -399,4 +402,5 @@
            :login-open                              ; Tab and Enter reach it in its dialog
            :codex-login-all :codex-login-open :codex-rotation-toggle ; the same, in the Codex accounts dialog
            :deliverable-telegram                    ; by name only, beside the download
-           :secret-revoke]}                         ; cannot be undone: by name only, and it confirms
+           :secret-revoke                           ; cannot be undone: by name only, and it confirms
+           :bin-restore :bin-purge]}                ; the same, on the Bin page

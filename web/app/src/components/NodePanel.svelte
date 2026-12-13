@@ -1,7 +1,7 @@
 <script>
   import { tip } from '../lib/shortcuts.js';
   import CopyIds from './CopyIds.svelte';
-  import { href, route } from '../lib/route.svelte.js';
+  import { go, href, route } from '../lib/route.svelte.js';
   import { post } from '../lib/api.js';
   import { toast } from '../lib/toast.svelte.js';
   import { acknowledgeMessages, pendingMessages, queueMessage } from '../lib/outbox.svelte.js';
@@ -30,6 +30,35 @@
   const allEntries = $derived(conversations.flatMap((c) => c.entries));
   const undelivered = $derived(allEntries.filter((x) => x.kind === 'message' && !x.delivery && x.source !== 'chat' && x.pending));
   let settingsOpen = $state(false);
+
+  // Delete: the first press asks the server what the delete would take
+  // (and which roles an agent still holds), the second deletes.
+  let deleting = $state(/** @type {any} */ (null));
+  let deleteWhy = $state('');
+  let deleteBusy = $state(false);
+  async function startDelete() {
+    try {
+      const r = await post('delete', { target: node.path });
+      deleting = r.plan;
+      deleteWhy = '';
+    } catch (err) {
+      failed(err);
+    }
+  }
+  async function confirmDelete() {
+    deleteBusy = true;
+    try {
+      const r = await post('delete', { target: node.path, text: deleteWhy, force: true });
+      const p = r.plan;
+      deleting = null;
+      toast(`Deleted ${p.target}: ${p.events} events, in the Bin for ${p.days} days.`, 'ok', 6000);
+      go({ path: node.path.split('/').slice(0, -1).join('/'), item: '' });
+    } catch (err) {
+      failed(err);
+    } finally {
+      deleteBusy = false;
+    }
+  }
 
   const order = { status: 0, next: 1, done: 2, velocity: 3, findings: 4, artifacts: 5 };
   const slots = $derived(
@@ -103,8 +132,27 @@
         <svg width="11" height="11" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5a3.5 3.5 0 0 0-3.5 3.5v2.5L3 11h10l-1.5-2.5V6A3.5 3.5 0 0 0 8 2.5zM6.5 13a1.5 1.5 0 0 0 3 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
         Notify
       </button>
+      <button data-cmd="node-delete" class="chip chip-btn" title={tip(`Delete ${node.path} and everything under it, into the Bin`, 'node-delete')} onclick={startDelete}>Delete</button>
     </div>
   </div>
+
+  {#if deleting}
+    <div class="delete-box" role="alertdialog" aria-label="Delete {deleting.target}">
+      <p>
+        Delete <code>{deleting.target}</code>? It takes <b>{deleting.events} events</b>{#if deleting.roles?.length}
+          in {deleting.roles.length} role{deleting.roles.length === 1 ? '' : 's'}{/if}, on every machine. The Bin keeps them {deleting.days} days, and Restore brings
+        them back.
+      </p>
+      {#if deleting.held?.length}
+        <p class="warn">An agent still holds {deleting.held.join(', ')}. It can keep working; its next write there starts the role afresh.</p>
+      {/if}
+      <input class="why" placeholder="Why (optional)" bind:value={deleteWhy} />
+      <div class="delete-actions">
+        <button class="btn small" data-keys="none" onclick={() => (deleting = null)}>Keep it</button>
+        <button class="btn small danger" data-keys="none" disabled={deleteBusy} onclick={confirmDelete}>Delete {deleting.events} events</button>
+      </div>
+    </div>
+  {/if}
 
   {#if target}
     <div class="coord faint">
@@ -475,5 +523,39 @@
   .kid .name {
     flex: 1;
     font-weight: 600;
+  }
+  .delete-box {
+    border: 1px solid var(--blocked);
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin: 8px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 13px;
+  }
+  .delete-box p {
+    margin: 0;
+  }
+  .delete-box .warn {
+    color: var(--blocked);
+  }
+  .delete-box .why {
+    font: inherit;
+    padding: 4px 8px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--bg);
+    color: inherit;
+  }
+  .delete-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+  }
+  .delete-box .danger {
+    background: var(--blocked);
+    color: #fff;
+    border-color: var(--blocked);
   }
 </style>

@@ -318,7 +318,7 @@
   // Close the drawer whenever the view changes, the Sync page opens (the
   // machine name in the drawer opens it), or the set editor opens over it.
   $effect(() => {
-    route.path, route.session, route.host, route.sync, route.spend, route.secrets, setsUi.open;
+    route.path, route.session, route.host, route.sync, route.spend, route.secrets, route.bin, setsUi.open;
     drawer = false;
   });
 
@@ -336,6 +336,7 @@
     route.sync;
     route.spend;
     route.secrets;
+    route.bin;
     keys.pane;
     keys.mode;
     keys.tick;
@@ -397,7 +398,7 @@
       const a = t?.closest('a[href^="#"]');
       if (!a || (from !== 'side' && from !== 'list')) return;
       const q = new URLSearchParams(a.getAttribute('href').split('?')[1] ?? '');
-      keys.pane = ['item', 'settings', 'verbatim', 'tasks', 'sync', 'spend', 'secrets'].some((k) => q.has(k)) ? 'detail' : 'list';
+      keys.pane = ['item', 'settings', 'verbatim', 'tasks', 'sync', 'spend', 'secrets', 'bin'].some((k) => q.has(k)) ? 'detail' : 'list';
     };
     document.addEventListener('click', follow);
     return () => document.removeEventListener('click', follow);
@@ -465,6 +466,8 @@
       <LazyPanel view={import('./components/Spend.svelte')} />
     {:else if route.secrets}
       <LazyPanel view={import('./components/Secrets.svelte')} stamp={view?.stamp} />
+    {:else if route.bin}
+      <LazyPanel view={import('./components/Bin.svelte')} stamp={view?.stamp} />
     {:else if view?.node}
       <LazyPanel view={import('./components/NodePanel.svelte')} node={view.node} target={view.target} conversations={view.conversations ?? []} stamp={view.stamp} onchange={refresh} />
     {:else}
