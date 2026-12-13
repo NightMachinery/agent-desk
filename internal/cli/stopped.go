@@ -37,7 +37,7 @@ var LoginError = regexp.MustCompile(`(?i)not logged in|please run /login|\blog ?
 // usageLimit matches a usage-limit error (agent-quotas' QuotaError).
 var usageLimit = regexp.MustCompile(`(?i)usage[_ -]limit|rate[_ -]limit|quota (?:exceeded|exhausted)|` +
 	`(?:you(?:'ve| have)?|account) (?:hit|reached|exceeded) .*limit|` +
-	`(?:hit|reached) your limit|out of .*usage|too many requests|quota reached`)
+	`(?:hit|reached) your limit|out of .*(?:usage|credits)|too many requests|quota reached`)
 
 // stoppedNoticeEvery is how often the server looks for stopped agents;
 // stoppedNoticeMaxAge, how long ago an agent may have stopped and still get

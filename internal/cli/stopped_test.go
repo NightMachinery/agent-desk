@@ -135,6 +135,10 @@ func TestStoppedByError(t *testing.T) {
 	if filed, _, _ = stoppedNoticesNow(t, h, env); len(filed) != 0 {
 		t.Fatalf("usage limit told: %v", filed)
 	}
+	setPaseoFailure(t, h.paseo, worker, "Your workspace is out of credits. Ask your workspace owner to refill in order to continue.", "2026-03-04T09:35:00Z", h.now)
+	if filed, _, _ = stoppedNoticesNow(t, h, env); len(filed) != 0 {
+		t.Fatalf("out of credits told: %v", filed)
+	}
 	setPaseoFailure(t, h.paseo, coord, "Overloaded", "2026-03-01T09:00:00Z", h.now.Add(-72*time.Hour))
 	if filed, _, _ = stoppedNoticesNow(t, h, env); len(filed) != 0 {
 		t.Fatalf("old failure told: %v", filed)
