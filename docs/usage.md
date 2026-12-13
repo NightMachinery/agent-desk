@@ -1968,6 +1968,15 @@ auto-continue on are touched, and none you dismissed; one that fails again
 stopped after the renewal and is left alone, so a login that is still
 broken never loops.
 
+**Idle accounts' windows are started early.** A Codex 5h or weekly window
+starts its clock only at the account's first request, so an idle account's
+reset keeps sliding later. agent-quotas notices such a window (0%, reset a
+full window away) and sends that account one tiny request, so the reset
+comes as early as possible. Each request costs about 18k input tokens of a
+small model. `agent-quotas codex-primes` shows what these requests cost.
+Turn priming down with `codex.prime` (`all`, `weekly` or `off`) in
+agent-quotas' config. Details: agent-quotas' `docs/design.md`, "Priming".
+
 With the setting `codex.rotation` on (`agent-desk pref set codex.rotation
 on`, the switch in the Codex accounts dialog, or global Settings), a machine with at least two accounts signed in switches
 by itself when the active account runs out, so the Codex agents stopped at
