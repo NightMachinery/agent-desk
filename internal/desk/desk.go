@@ -388,6 +388,10 @@ type Filter struct {
 	// are read: the dashboard holds a row the user just read in place for a
 	// while, instead of pulling it from under the cursor.
 	Linger map[string]bool
+	// AnsweredSince keeps the questions answered at or after it in Needs
+	// you, as answered (show=hour: what you dealt with in the last hour,
+	// answers included). Zero keeps none.
+	AnsweredSince time.Time
 	// Focus keeps only what is under one of these prefixes (and the desk's
 	// own items): the focused project set's. Empty keeps everything.
 	Focus []string
@@ -649,8 +653,25 @@ func (d *Desk) QuestionOpen(id string) bool {
 	return false
 }
 
-// NeedsYou groups the open questions by project and run.
-func (d *Desk) NeedsYou(f Filter) []Group { return group(d.OpenQuestions(f)) }
+// NeedsYou groups the open questions by project and run, with those
+// answered since f.AnsweredSince after them.
+func (d *Desk) NeedsYou(f Filter) []Group {
+	items := d.OpenQuestions(f)
+	for i := range d.Questions {
+		q := d.Questions[i]
+		if q.AnswerID == "" || q.SupersededBy != "" || !f.Keep(q.Event) {
+			continue
+		}
+		at, err := time.Parse(time.RFC3339Nano, q.AnswerTS)
+		if f.AnsweredSince.IsZero() || err != nil || at.Before(f.AnsweredSince) {
+			continue
+		}
+		it := d.item(q.Event)
+		it.Question = &q
+		items = append(items, it)
+	}
+	return group(items)
+}
 
 // New is the unread notices, done reports and changed slots, grouped by
 // project then run, oldest first. With f.All it includes read ones.

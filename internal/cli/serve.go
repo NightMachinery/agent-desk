@@ -948,6 +948,7 @@ func (s *server) apiView(w http.ResponseWriter, r *http.Request) {
 		for _, id := range recent {
 			f.Linger[id] = true
 		}
+		f.AnsweredSince = d.Now.Add(-readRecently)
 	}
 	// An item with a draft stays listed, read or not, until the draft is
 	// sent or discarded.

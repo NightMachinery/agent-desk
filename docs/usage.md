@@ -796,7 +796,10 @@ or agent name and by the session or Paseo id of whoever joined a node.
 Beside the search, one pill holds two menus. **Show** picks what the
 sections list: Unread (the default); **+ Last hour**, the unread and also
 everything you read in the last hour, so an item that dropped out when you
-read it is easy to find again; or All, every item and the finished runs too.
+read it is easy to find again, and in Needs you the questions you answered
+in the last hour, greyed after the open ones (the badge counts only the
+open); or All, every item and the finished runs too (Needs you still lists
+only open questions there).
 **Sort** orders each section: Newest (the default) or Oldest, by when the
 item was written, or **Last read**, the unread on top and then the most
 recently read first. Last read needs read items listed, so Unread offers

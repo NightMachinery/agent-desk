@@ -359,3 +359,48 @@ func TestServeShowHour(t *testing.T) {
 		t.Fatalf("all: %s", got)
 	}
 }
+
+// show=hour keeps the questions answered in the last hour in Needs you,
+// after the open ones; the plain view lists only the open ones.
+func TestServeShowHourKeepsAnswered(t *testing.T) {
+	h := newHarness(t)
+	a := h.as(sessA)
+	h.ok(a, "", "join", "r1/coord")
+	old := h.ok(a, "body", "ask", "--blocked", "--title", "Answered long ago")
+	recent := h.ok(a, "body", "ask", "--blocked", "--title", "Answered just now")
+	h.ok(a, "body", "ask", "--default", "A", "--title", "Still open")
+	h.ok(nil, "", "answer", old, "A")
+	h.now = h.now.Add(2 * time.Hour)
+	h.ok(nil, "", "answer", recent, "B")
+	_, hd := testServer(t, h)
+	list := func(target string) string {
+		t.Helper()
+		code, body, _ := do(t, hd, "GET", target, "", nil)
+		if code != 200 {
+			t.Fatalf("%s: %d %s", target, code, body)
+		}
+		var v struct {
+			View struct {
+				Needs []desk.Group `json:"needs_you"`
+			} `json:"view"`
+		}
+		must(t, json.Unmarshal([]byte(body), &v))
+		var out []string
+		for _, g := range v.View.Needs {
+			for _, it := range g.Items {
+				s := it.Event.Title
+				if it.Question != nil && it.Question.AnswerID != "" {
+					s += " (answered)"
+				}
+				out = append(out, s)
+			}
+		}
+		return strings.Join(out, ", ")
+	}
+	if got := list("/api/view"); got != "Still open" {
+		t.Fatalf("unread: %s", got)
+	}
+	if got := list("/api/view?show=hour"); got != "Still open, Answered just now (answered)" {
+		t.Fatalf("hour: %s", got)
+	}
+}

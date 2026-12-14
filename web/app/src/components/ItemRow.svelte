@@ -28,7 +28,7 @@
   // A question is never unread, and opening it leaves it waiting on you: it
   // counts as read once dismissed, answered, or replaced by a newer one of
   // its key.
-  const read = $derived(item.event.kind === 'ask' ? !!(item.dismissed || item.question?.answer_id || item.superseded_by) : !item.unread);
+  const read = $derived(item.event.kind === 'ask' ? !!(item.dismissed || item.question?.answer_id || item.answered || item.superseded_by) : !item.unread);
 
   // Cmd-, ctrl- or shift-click selects instead of opening; so does any tap
   // while selecting.

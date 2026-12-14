@@ -49,7 +49,8 @@
   const cmp = (x, y) => (x < y ? -1 : x > y ? 1 : 0);
   function recent(groups, blockedFirst) {
     const byProject = new Map();
-    const rank = (it) => (blockedFirst && it.event.level === 'blocked' ? 0 : 1);
+    // In Needs you, questions answered in the last hour (show=hour) go last.
+    const rank = (it) => (blockedFirst && answered(it) ? 2 : blockedFirst && it.event.level === 'blocked' ? 0 : 1);
     const ranked = groups.map((group) => {
       const newest = group.items.reduce((m, it) => (keyOf(it) > m ? keyOf(it) : m), '');
       if (!byProject.has(group.project) || newest > byProject.get(group.project)) byProject.set(group.project, newest);
@@ -60,6 +61,7 @@
       .sort((a, b) => cmp(byProject.get(b.group.project), byProject.get(a.group.project)) || cmp(b.newest, a.newest))
       .map(({ group }) => group);
   }
+  const answered = (it) => !!(it.answered || it.question?.answer_id);
   const sorted = (gs, blockedFirst) => (sortMode() === 'old' ? (gs ?? []) : recent(gs ?? [], blockedFirst));
   // Deferred items sit under a folded "Deferred" at the end of their
   // section, read or not: out of its badge, its mark-all and auto-navigation.
@@ -94,6 +96,9 @@
   const sectionOrder = $derived(orderedSections(ui.sectionOrder));
   const runs = $derived(view?.view?.runs ?? []);
   const count = (gs) => gs.reduce((n, g) => n + g.items.length, 0);
+  // Needs you's badge counts what still waits: not the answered rows Last
+  // hour keeps.
+  const openCount = (gs) => gs.reduce((n, g) => n + g.items.filter((it) => !answered(it)).length, 0);
   // A section's badge counts what is unread: an item read a moment ago
   // stays listed (until you move on, or with Show: All) but no longer counts.
   const unreadCount = (gs) => gs.reduce((n, g) => n + g.items.filter((it) => it.unread).length, 0);
@@ -299,7 +304,7 @@
       {#if name === 'needs'}
     <h2 class="section-title" data-section="needs">
       {@render fold('needs', 'Needs you')}
-      {#if count(needs)}<span class="count hot">{count(needs)}</span>{/if}
+      {#if openCount(needs)}<span class="count hot">{openCount(needs)}</span>{/if}
       {#if needIds.length > 1 && !ui.collapsed.needs}<button data-keys="none" class="pick" onclick={() => toggleAll(needIds)}>{allOn(needIds) ? 'Deselect' : 'Select all'}</button>{/if}
     </h2>
     {#if !ui.collapsed.needs}
