@@ -154,13 +154,13 @@ func tombs(ctx context.Context, x q) ([]*tomb, map[string]int64, map[string]int6
 				out = append(out, &tomb{Event: e, Rowid: rowid, Target: m.Target})
 			}
 		case BinForget:
-			if len(m.Hashes) > 0 {
-				t := &tomb{Event: e, Rowid: rowid, Hashes: map[string]bool{}}
-				for _, h := range m.Hashes {
-					t.Hashes[h] = true
-				}
-				out = append(out, t)
+			// One with no hashes took only files (agent-desk forget's own
+			// bin); it is listed all the same.
+			t := &tomb{Event: e, Rowid: rowid, Hashes: map[string]bool{}}
+			for _, h := range m.Hashes {
+				t.Hashes[h] = true
 			}
+			out = append(out, t)
 		case BinRestore:
 			if restores[e.Ref] < rowid {
 				restores[e.Ref] = rowid
@@ -272,6 +272,9 @@ func binMove(ctx context.Context, x q, t *tomb, after int64) error {
 // binMoveHashed moves into a forget's bin the events inserted after rowid
 // after whose ids hash to one it names.
 func binMoveHashed(ctx context.Context, x q, t *tomb, after int64) (int64, error) {
+	if len(t.Hashes) == 0 {
+		return 0, nil
+	}
 	rows, err := x.QueryContext(ctx, "SELECT id FROM events WHERE rowid > ? AND kind != 'bin'", after)
 	if err != nil {
 		return 0, err

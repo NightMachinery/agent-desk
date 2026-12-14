@@ -267,6 +267,14 @@ User side:
                                       after the setting bin.days (7). A role an agent still holds
                                       needs --force; that agent's next write starts it afresh. An
                                       agent may delete only roles it holds
+  agent-desk forget [<session|paseo-id>] [--perma] [--dry-run [--json]] [--now]
+                                      erase a session and every agent it started: its desk events,
+                                      Paseo agents, Claude/Codex transcripts, run folders, and its
+                                      lines in shared logs, into the bin for bin.days (--perma: for
+                                      good). Without an id, in a session, it forgets that session
+                                      once it stops (the /nohistory skill). An agent may forget only
+                                      itself, and --perma only when the user typed it; a running
+                                      session waits until it stops (--now: not)
   agent-desk bin [list] [--all] [--format json]   what the bin holds (--all: restored and erased too)
   agent-desk bin restore <id|path>    bring a delete back
   agent-desk bin purge <id|path>      erase it now, on every desk (the user only)
@@ -462,6 +470,8 @@ func (a *App) run(args []string) error {
 		return a.cmdDelete(rest)
 	case "bin":
 		return a.cmdBin(rest)
+	case "forget":
+		return a.cmdForget(rest)
 	case "whoami":
 		return a.cmdWhoami(rest)
 	case "leave":

@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"sort"
 	"strings"
 	"time"
@@ -362,7 +363,18 @@ func (a *App) binAct(d *desk.Desk, from ident.From, action, token, source string
 		return "", err
 	}
 	if action == store.BinRestore {
-		return fmt.Sprintf("Restored %s: %d event(s).", b.name(), b.Events), nil
+		msg := fmt.Sprintf("Restored %s: %d event(s).", b.name(), b.Events)
+		if b.Forget {
+			n, notes := a.restoreForget(b.ID)
+			msg += fmt.Sprintf(" Put back %d file(s) and log(s).", n)
+			for _, x := range notes {
+				msg += "\n  " + x
+			}
+		}
+		return msg, nil
+	}
+	if b.Forget {
+		_ = os.RemoveAll(a.forgetDir(b.ID))
 	}
 	a.collectBinMedia()
 	return fmt.Sprintf("Erased %s: %d event(s), on every desk once synced.", b.name(), b.Events), nil
@@ -401,6 +413,7 @@ func (s *server) binLoop(stop <-chan struct{}) {
 	defer t.Stop()
 	for {
 		if d, err := s.a.load(); err == nil {
+			s.a.purgeForgotten(d)
 			if n, err := s.a.purgeDueBin(d); err != nil {
 				fmt.Fprintf(s.logger, "agent-desk: bin: %v\n", err)
 			} else if n > 0 {

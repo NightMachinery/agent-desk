@@ -1,0 +1,185 @@
+package cli
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+const (
+	forgetRootPaseo  = "11111111-0000-4000-8000-0000000000aa"
+	forgetChildPaseo = "22222222-0000-4000-8000-0000000000cc"
+	forgetChildSess  = "019a0000-0000-7000-8000-0000000000cc"
+)
+
+func writeT(t *testing.T, path, text string) {
+	t.Helper()
+	must(t, os.MkdirAll(filepath.Dir(path), 0o755))
+	must(t, os.WriteFile(path, []byte(text), 0o644))
+}
+
+func readT(t *testing.T, path string) string {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return "<missing>"
+	}
+	return string(b)
+}
+
+func exists(path string) bool {
+	_, err := os.Lstat(path)
+	return err == nil
+}
+
+// forgetFixture: session A (Paseo agent root) held r1/coord and r2/lead and
+// started a Codex child; session B holds r1/other and stays.
+func forgetFixture(t *testing.T) (*harness, map[string]string) {
+	h := newHarness(t)
+	envA := h.as(sessA)
+	envA["PASEO_AGENT_ID"] = forgetRootPaseo
+	h.ok(envA, "", "join", "r1/coord")
+	h.ok(envA, "secret A body", "tell", "--title", "A's notice")
+	h.ok(envA, "", "join", "r2/lead", "--project", "example-proj")
+	h.ok(h.as(sessB), "", "join", "r1/other")
+	h.ok(h.as(sessB), "B body", "tell", "--title", "B's notice")
+	agents := filepath.Join(h.paseo, "agents", "proj")
+	writeT(t, filepath.Join(agents, forgetRootPaseo+".json"),
+		`{"id":"`+forgetRootPaseo+`","provider":"claude","lastStatus":"idle","title":"Root","persistence":{"nativeHandle":"`+sessA+`"}}`)
+	writeT(t, filepath.Join(agents, forgetChildPaseo+".json"),
+		`{"id":"`+forgetChildPaseo+`","provider":"codex","lastStatus":"idle","labels":{"paseo.parent-agent-id":"`+forgetRootPaseo+`"},"persistence":{"nativeHandle":"`+forgetChildSess+`"}}`)
+	writeT(t, filepath.Join(h.home, ".claude", "projects", "-p", sessA+".jsonl"), `{"type":"user"}`+"\n")
+	writeT(t, filepath.Join(h.home, ".claude", "file-history", sessA, "x"), "x")
+	writeT(t, filepath.Join(h.home, ".claude", "history.jsonl"),
+		`{"display":"A typed","sessionId":"`+sessA+`"}`+"\n"+`{"display":"B typed","sessionId":"`+sessB+`"}`+"\n")
+	writeT(t, filepath.Join(h.home, ".codex", "sessions", "2026", "03", "04", "rollout-2026-03-04T10-00-00-"+forgetChildSess+".jsonl"), "{}\n")
+	writeT(t, filepath.Join(h.paseo, "daemon.log"), "agent "+forgetRootPaseo+" started\nother line\n")
+	writeT(t, filepath.Join(h.home, ".agents", "runs", "example-proj", "r1", "STATE.md"), "r1")
+	writeT(t, filepath.Join(h.home, ".agents", "runs", "example-proj", "r2", "STATE.md"), "r2")
+	h.respond = func(name string, args []string) (string, error) { return "", nil }
+	return h, envA
+}
+
+func TestForgetUserTakesTreeIntoBinAndRestores(t *testing.T) {
+	h, _ := forgetFixture(t)
+	dry := h.ok(nil, "", "forget", sessA, "--dry-run")
+	for _, want := range []string{forgetChildSess, "r2", "runs/example-proj/r1 (another agent holds example-proj/r1/other)"} {
+		if !strings.Contains(dry, want) {
+			t.Fatalf("dry run lacks %q:\n%s", want, dry)
+		}
+	}
+	out := h.ok(nil, "", "forget", sessA)
+	if !strings.Contains(out, "Forgot 2 agent(s)") {
+		t.Fatalf("forget: %s", out)
+	}
+	calls := strings.Join(*h.calls, "\n")
+	for _, want := range []string{"paseo agent delete " + forgetRootPaseo, "paseo agent delete " + forgetChildPaseo,
+		"env CODEX_HOME=" + filepath.Join(h.home, ".codex") + " codex delete " + forgetChildSess} {
+		if !strings.Contains(calls, want) {
+			t.Fatalf("calls lack %q:\n%s", want, calls)
+		}
+	}
+	d := h.loadDesk()
+	for _, e := range d.Events {
+		if e.Kind == "bin" {
+			if strings.Contains(string(e.Meta), "example-proj") || strings.Contains(string(e.Meta), sessA) || e.Title != "" {
+				t.Fatalf("the tomb names what it took: %+v %s", e, e.Meta)
+			}
+			continue
+		}
+		if f := fromOf(e); f.Session == sessA || e.Title == "A's notice" {
+			t.Fatalf("A's event remains: %+v", e)
+		}
+	}
+	if !strings.Contains(h.ok(nil, "", "search", "B's notice"), "B's notice") {
+		t.Fatal("B's notice went too")
+	}
+	if exists(filepath.Join(h.home, ".claude", "projects", "-p", sessA+".jsonl")) || exists(filepath.Join(h.home, ".claude", "file-history", sessA)) {
+		t.Fatal("A's transcript or file history remains")
+	}
+	if got := readT(t, filepath.Join(h.home, ".claude", "history.jsonl")); strings.Contains(got, "A typed") || !strings.Contains(got, "B typed") {
+		t.Fatalf("history.jsonl: %q", got)
+	}
+	if got := readT(t, filepath.Join(h.paseo, "daemon.log")); got != "other line\n" {
+		t.Fatalf("daemon.log: %q", got)
+	}
+	if exists(filepath.Join(h.home, ".agents", "runs", "example-proj", "r2")) || !exists(filepath.Join(h.home, ".agents", "runs", "example-proj", "r1")) {
+		t.Fatal("run folders: r2 should go, r1 (B still works there) stay")
+	}
+
+	// The bin lists it without naming it, and restores it.
+	list := h.ok(nil, "", "bin")
+	if !strings.Contains(list, "a forgotten session") || strings.Contains(list, "example-proj") {
+		t.Fatalf("bin list: %s", list)
+	}
+	tomb := strings.Fields(list)[0]
+	h.ok(nil, "", "bin", "restore", tomb)
+	if !exists(filepath.Join(h.home, ".claude", "projects", "-p", sessA+".jsonl")) || !exists(filepath.Join(h.home, ".agents", "runs", "example-proj", "r2", "STATE.md")) {
+		t.Fatal("restore did not put the files back")
+	}
+	if got := readT(t, filepath.Join(h.home, ".claude", "history.jsonl")); !strings.Contains(got, "A typed") {
+		t.Fatalf("restore did not put the history line back: %q", got)
+	}
+	if !strings.Contains(h.ok(nil, "", "search", "A's notice"), "A's notice") {
+		t.Fatal("restore did not bring A's notice back")
+	}
+}
+
+func TestForgetPermaLeavesNothing(t *testing.T) {
+	h, _ := forgetFixture(t)
+	h.ok(nil, "", "forget", sessA, "--perma")
+	dirs, _ := filepath.Glob(filepath.Join(h.desk, "forgotten", "*"))
+	if len(dirs) != 0 {
+		t.Fatalf("--perma left a bin folder: %v", dirs)
+	}
+	if list := h.ok(nil, "", "bin"); !strings.Contains(list, "empty") {
+		t.Fatalf("bin after --perma: %s", list)
+	}
+}
+
+func TestForgetAgentOnlyItselfAndQueued(t *testing.T) {
+	h, envA := forgetFixture(t)
+	h.fails(h.as(sessB), "", "only its own session", "forget", sessA)
+	h.fails(envA, "", "--perma needs your user's own", "forget", "--perma")
+	out := h.ok(envA, "", "forget")
+	if !strings.Contains(out, "Queued") {
+		t.Fatalf("self forget: %s", out)
+	}
+	q, _ := filepath.Glob(filepath.Join(h.desk, "forget-queue", "*.json"))
+	if len(q) != 1 {
+		t.Fatalf("queue: %v", q)
+	}
+	// The server's loop carries it out once the session has stopped and its
+	// transcript is quiet (the harness's clock is not the file system's).
+	old := h.now.Add(-time.Hour)
+	must(t, os.Chtimes(filepath.Join(h.home, ".claude", "projects", "-p", sessA+".jsonl"), old, old))
+	a, _, _ := h.app(nil, "")
+	lines := a.runForgetQueue(t.Context())
+	if len(lines) != 1 || !strings.HasPrefix(lines[0], "forgot a session") {
+		t.Fatalf("queue run: %v", lines)
+	}
+	if exists(filepath.Join(h.home, ".claude", "projects", "-p", sessA+".jsonl")) {
+		t.Fatal("the queued forget left the transcript")
+	}
+}
+
+func TestForgetPermaFromAgentNeedsUserTyped(t *testing.T) {
+	h, envA := forgetFixture(t)
+	transcript := filepath.Join(h.home, ".claude", "projects", "-p", sessA+".jsonl")
+	envA["CLAUDE_CODE_TRANSCRIPT_PATH"] = transcript
+	writeT(t, transcript, `{"type":"user","message":{"role":"user","content":"<command-name>/nohistory</command-name>\n<command-args>--perma</command-args>"}}`+"\n"+
+		`{"type":"user","isMeta":true,"message":{"role":"user","content":"skill body"}}`+"\n"+
+		`{"type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"x"}]}}`+"\n")
+	a, _, _ := h.app(envA, "")
+	if !userAskedPerma(forgetAgent{Transcript: transcript}) {
+		t.Fatal("the user's /nohistory --perma was not seen")
+	}
+	writeT(t, transcript, `{"type":"user","message":{"role":"user","content":"/nohistory --perma"}}`+"\n"+
+		`{"type":"user","message":{"role":"user","content":"never mind"}}`+"\n")
+	if userAskedPerma(forgetAgent{Transcript: transcript}) {
+		t.Fatal("a later message should cancel it")
+	}
+	_ = a
+}
