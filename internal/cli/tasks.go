@@ -249,7 +249,10 @@ var markState = map[string]string{
 }
 
 func (a *App) taskMark(sub string, args []string) error {
-	o, err := parse(args, []string{"quota"}, []string{"note", "start"}, 1, -1)
+	// --node is accepted and ignored: the id names the task, and so its
+	// node. An agent holding several nodes adds --node to every write, as
+	// the skill tells it to.
+	o, err := parse(args, []string{"quota"}, []string{"note", "start", "node"}, 1, -1)
 	if err != nil {
 		return err
 	}

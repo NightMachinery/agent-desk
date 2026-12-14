@@ -458,3 +458,14 @@ func TestOutputTailShowsTheReason(t *testing.T) {
 		t.Fatalf("%q", got)
 	}
 }
+
+// task start/done take --node like every write, and ignore it: the id
+// names the task.
+func TestTaskMarkTakesNode(t *testing.T) {
+	h := newHarness(t)
+	a := h.as(sessA)
+	h.ok(a, "", "join", "r1/coord")
+	id := h.ok(a, "", "task", "add", "--title", "T", "--brief", "b")
+	h.ok(a, "", "task", "start", id, "--node", "r1/coord")
+	h.ok(a, "", "task", "done", id, "--node", "r1/coord", "--note", "n")
+}
