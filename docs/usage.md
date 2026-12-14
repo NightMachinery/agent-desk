@@ -357,6 +357,17 @@ opened in the page. A file of a type the desk does not know is kept as
 named by its content hash, so the agent may delete its own copy. The inbox,
 `show` and the ledger list each file with its caption and path.
 
+**Files inline.** The text can show a file where it discusses it:
+`![the portrait layout](att:1)` names the first file attached, and
+`![...](att:layouts-portrait.png)` names one by its file name. This works in
+the body and in a choice's question text, option label and detail. The
+dashboard puts the image (which opens in the viewer), the audio or video
+player, or a download link at that place, and leaves that file out of the
+list under the text. Any other image source, and an `att:` reference to no
+file, shows as its text in brackets, so an item never loads an image from
+elsewhere. In the viewer, the caption wraps on a line of its own above the
+buttons.
+
 **The user's files.** The answer and message boxes in the dashboard have an
 Attach button, and take pasted or dropped files too. Each file is uploaded
 when it is added and goes out with the answer or message; a message may be

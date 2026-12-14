@@ -24,7 +24,7 @@
   // places question N there (lib/choicemarks.js), and the others follow it.
   // inView (bindable) says whether any question shows on screen, for the
   // answer box's "Back to the options".
-  let { choices, body = null, draft = '', voiceNode = '', lines = $bindable(''), count = $bindable(0), waiting = $bindable(false), inView = $bindable(true), onsubmit = null } = $props();
+  let { choices, body = null, media = null, draft = '', voiceNode = '', lines = $bindable(''), count = $bindable(0), waiting = $bindable(false), inView = $bindable(true), onsubmit = null } = $props();
   let waits = $state(/** @type {boolean[]} */ ([]));
   $effect(() => {
     waiting = waits.some(Boolean);
@@ -143,7 +143,7 @@
   {@const s = ans[i]}
   {#if s}
     <fieldset class="cq" class:done={answered(i)} bind:this={boxes[i]}>
-      <legend><span class="num">{i + 1}</span><Markdown text={q.text} /></legend>
+      <legend><span class="num">{i + 1}</span><Markdown text={q.text} {media} /></legend>
       {#each q.options as o (o.key)}
         <label class="opt" class:on={s.picked.includes(o.key)}>
           <input
@@ -154,9 +154,9 @@
           />
           <span class="key">{o.key}</span>
           <span class="lbl">
-            <Markdown text={o.label} literalText />
+            <Markdown text={o.label} literalText {media} />
             {#if o.key === q.recommended}<span class="chip ok rec">recommended</span>{/if}
-            {#if o.detail}<Markdown text={o.detail} literalText class="detail" />{/if}
+            {#if o.detail}<Markdown text={o.detail} literalText {media} class="detail" />{/if}
           </span>
         </label>
       {/each}
@@ -177,7 +177,7 @@
 <div class="choices" class:inline={!!split}>
   {#if split}
     {#each split.parts as part, k (k)}
-      {#if 'q' in part}{@render question(part.q)}{:else}<Markdown class="body" text={part.text} />{/if}
+      {#if 'q' in part}{@render question(part.q)}{:else}<Markdown class="body" text={part.text} {media} />{/if}
     {/each}
   {/if}
   {#each rest as i (i)}{@render question(i)}{/each}
@@ -242,6 +242,13 @@
   }
   .lbl {
     min-width: 0;
+  }
+  /* An attachment in a question's text or an option is a thumbnail; it
+     opens in the viewer at full size. */
+  legend :global(.md a.att-inline img),
+  legend :global(.md video.att-inline) {
+    max-height: 200px;
+    max-width: min(100%, 320px);
   }
   .lbl :global(.detail) {
     display: block;

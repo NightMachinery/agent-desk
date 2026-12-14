@@ -20,6 +20,7 @@
   import Composer from './Composer.svelte';
   import Markdown from './Markdown.svelte';
   import Attachments from './Attachments.svelte';
+  import { inlineAttachments } from '../lib/md.js';
   import { hold, release } from '../lib/linger.svelte.js';
   import Icon from './Icon.svelte';
   import Thread from './Thread.svelte';
@@ -511,7 +512,11 @@
     },
   ];
   const files = $derived(kind === 'deliverable' ? (item?.media ?? []).filter((m) => m.kind === 'file') : []);
-  const shownMedia = $derived(kind === 'deliverable' ? (item?.media ?? []).filter((m) => m.kind !== 'file') : (item?.media ?? []));
+  // The text may show attachments inline (`![caption](att:2)`, by their
+  // place in item.media): those leave the list under it.
+  const allMedia = $derived(item?.media ?? []);
+  const inlined = $derived(inlineAttachments([e?.body, ...(e?.meta?.choices?.questions ?? []).flatMap((q) => [q.text, ...(q.options ?? []).flatMap((o) => (typeof o === 'string' ? [o] : [o.label, o.detail]))])], allMedia));
+  const shownMedia = $derived((kind === 'deliverable' ? allMedia.filter((m) => m.kind !== 'file') : allMedia).filter((m) => !inlined.has(allMedia.indexOf(m))));
   const openURL = $derived(kind === 'deliverable' ? deliverableURL(e) : '');
   // What this page shows of it to open: in a thread, its text and inline
   // attachments are the thread's, so only the Open and download buttons count.
@@ -739,7 +744,7 @@
     {/if}
     {#if !inThread}
       {#if choicesOpen && marked}{@render choicesHere(true)}
-      {:else if e.body}<Markdown class="body" text={bodyText(e)} />{/if}
+      {:else if e.body}<Markdown class="body" text={bodyText(e)} media={allMedia} />{/if}
       <Attachments media={shownMedia} />
     {/if}
     </div>
@@ -892,11 +897,11 @@
 {/if}
 
 {#snippet choicesHere(withBody)}
-  <Choices bind:this={choicesBox} choices={e.meta.choices} body={withBody ? (e.body ?? '') : null} draft={'choices:' + it.display_id} voiceNode={e.path}
+  <Choices bind:this={choicesBox} choices={e.meta.choices} body={withBody ? (e.body ?? '') : null} draft={'choices:' + it.display_id} voiceNode={e.path} media={allMedia}
     bind:lines={choiceLines} bind:count={choiceCount} bind:waiting={choiceWaits} bind:inView={choicesInView} onsubmit={() => answerBox?.sendNow()} />
 {/snippet}
 {#snippet threadQuestion()}
-  {#if marked}{@render choicesHere(true)}{:else}{#if e.body}<Markdown text={e.body} />{/if}{@render choicesHere(false)}{/if}
+  {#if marked}{@render choicesHere(true)}{:else}{#if e.body}<Markdown text={e.body} media={allMedia} />{/if}{@render choicesHere(false)}{/if}
 {/snippet}
 
 <style>

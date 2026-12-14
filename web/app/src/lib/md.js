@@ -1,8 +1,11 @@
 // Markdown for what agents write: bodies, slots, thread entries, linked .md
 // files. Raw HTML stays text (html: false), so a body cannot inject markup;
-// markdown-it also refuses javascript: and similar link targets. Images are
-// off until the desk has its own attachments: a remote image would load from
-// wherever an agent pointed it.
+// markdown-it also refuses javascript: and similar link targets. An image
+// may only show one of the item's own attachments, `![caption](att:2)` (the
+// second file) or `![caption](att:plot.png)` (by name), shown where it is
+// written: an image, audio or video plays there, another file is a link. Any
+// other image source stays text, so nothing loads from wherever an agent
+// pointed it.
 import MarkdownIt from 'markdown-it';
 import { idLinks } from './idlinks.js';
 import { math } from './math.js';
@@ -45,12 +48,61 @@ function smartBreaks(state) {
   }
 }
 
-function make(links) {
+const escapeHTML = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+/** The attachment an `att:` reference names in media (1-based position, or
+ * file name), with its index; null if none does. */
+export function attachmentOf(ref, media) {
+  const m = /^att:(.+)$/.exec(String(ref ?? '').trim());
+  if (!m || !media?.length) return null;
+  let name = m[1];
+  try {
+    name = decodeURIComponent(name);
+  } catch {
+    // keep it as written
+  }
+  const i = /^\d+$/.test(name) ? Number(name) - 1 : media.findIndex((x) => x.name === name);
+  return i >= 0 && i < media.length ? { m: media[i], i } : null;
+}
+
+/** The indexes in media of the attachments texts show inline. */
+export function inlineAttachments(texts, media) {
+  const out = new Set();
+  for (const t of texts) {
+    for (const [, ref] of String(t ?? '').matchAll(/!\[[^\]]*\]\((att:[^)\s]+)\)/g)) {
+      const a = attachmentOf(ref, media);
+      if (a && a.m.url) out.add(a.i);
+    }
+  }
+  return out;
+}
+
+function inlineMedia(tokens, i, opts, env) {
+  const t = tokens[i];
+  const alt = t.children?.length ? t.children.map((c) => c.content).join('') : t.content;
+  const a = attachmentOf(t.attrGet('src'), env.media);
+  if (!a || !a.m.url) return escapeHTML(alt ? `[${alt}]` : '');
+  const { m, i: at } = a;
+  const url = escapeHTML('./' + m.url);
+  const label = escapeHTML(alt || m.caption || m.name);
+  switch (m.kind) {
+    case 'image':
+      return `<a class="att-inline" href="${url}" target="_blank" rel="noopener"><img src="${url}" alt="${label}" title="${label}" loading="lazy" data-att="${at}"></a>`;
+    case 'audio':
+      return `<audio class="att-inline" controls preload="metadata" src="${url}" title="${label}"></audio>`;
+    case 'video':
+      return `<video class="att-inline" controls preload="metadata" src="${url}" title="${label}"></video>`;
+  }
+  return `<a class="att-inline file" href="${url}" download="${escapeHTML(m.name)}">${label}</a>`;
+}
+
+function make(links, images = false) {
   const md = new MarkdownIt({ html: false, linkify: links, breaks: false, typographer: false });
   math(md);
   md.core.ruler.push('smart_breaks', smartBreaks);
   if (links) md.core.ruler.push('id_links', idLinks);
-  md.disable(['image']);
+  if (images) md.renderer.rules.image = inlineMedia;
+  else md.disable(['image']);
   if (!links) md.disable(['link', 'autolink']);
   const open = md.renderer.rules.link_open || ((t, i, o, e, self) => self.renderToken(t, i, o));
   md.renderer.rules.link_open = (tokens, i, opts, env, self) => {
@@ -65,16 +117,23 @@ function make(links) {
 }
 
 const full = make(true);
+const fullMedia = make(true, true);
 // For text shown inside a link (a slot card): nested links are invalid HTML.
 const plain = make(false);
 
 // Choice labels and captions keep their plain-text formatting.
 const literal = new MarkdownIt('zero', { html: false });
 math(literal, { literal: true });
+// Choice options may show attachments too.
+const literalMedia = new MarkdownIt('zero', { html: false });
+math(literalMedia, { literal: true });
+literalMedia.enable(['image']);
+literalMedia.renderer.rules.image = inlineMedia;
 
-export function parseMarkdown(text, { links = true, refs = null, literalText = false } = {}) {
-  const md = literalText ? literal : links ? full : plain;
-  const env = { refs, hasMath: false };
+export function parseMarkdown(text, { links = true, refs = null, literalText = false, media = null } = {}) {
+  const withMedia = !!media?.length;
+  const md = literalText ? (withMedia ? literalMedia : literal) : links ? (withMedia ? fullMedia : full) : plain;
+  const env = { refs, hasMath: false, media };
   const tokens = literalText ? md.parseInline(text || '', env) : md.parse(text || '', env);
   return {
     hasMath: env.hasMath,

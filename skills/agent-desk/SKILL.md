@@ -175,6 +175,11 @@ what it shows and why it matters:
     ...
     R
 
+To show a file where the text discusses it, write `![what it shows](att:2)`
+(the second `--attach`) or `![...](att:loss.png)` (by name) in the body, a
+choice's text, label or detail; an image, audio or video plays there and
+leaves the list below. Other image sources stay text.
+
 Keep the point in the text too: files are deleted a month after the user
 reads the item. Limits: images 10 MB, audio 50 MB, video 100 MB, app packages
 (APK) 256 MB, anything else 25 MB.
