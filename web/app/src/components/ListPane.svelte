@@ -153,7 +153,9 @@
   }
   // Folded sections drop out of j/k and previous/next, and so do the
   // Deferred under a section while folded (as they are until opened).
-  const shown = (name, ids) => (ui.collapsed[name] ? [] : [...ids, ...(laterOpen(name) ? idsOf(later[name] ?? []) : [])]);
+  // So do the items under a folded run heading.
+  const shown = (name, ids) =>
+    ui.collapsed[name] ? [] : [...ids.filter((id) => !foldedIds[name]?.has(id)), ...(laterOpen(name) ? idsOf(later[name] ?? []).filter((id) => !foldedIds['deferred:' + name]?.has(id)) : [])];
   const allIds = $derived([
     ...new Set(sectionOrder.flatMap((n) => shown(n, { needs: needIds, deliverables: deliverableIds, pinned: pinnedIds, responses: responseIds, new: freshIds, tasks: taskIds }[n] ?? []))),
   ]);
@@ -193,6 +195,18 @@
   // What a row's lineage leaves out: its group heading, or the scope when
   // headings are dropped.
   const baseOf = (g) => (deep ? route.path : `${g.project}/${g.run}`);
+  // A run heading folds its rows away, per section and per device (ui.collapsed,
+  // key group:<section>:<project>/<run>). Under a run there are no headings.
+  const groupKey = (sec, g) => `group:${sec}:${g.project}/${g.run}`;
+  const groupShut = (sec, g) => !deep && !!ui.collapsed[groupKey(sec, g)];
+  const foldedIn = (sec, gs) => new Set(gs.filter((g) => groupShut(sec, g)).flatMap((g) => g.items.map((it) => it.display_id)));
+  const foldedIds = $derived({
+    needs: foldedIn('needs', needs),
+    deliverables: foldedIn('deliverables', deliverables),
+    responses: foldedIn('responses', responses),
+    new: foldedIn('new', fresh),
+    ...Object.fromEntries(Object.entries(later).map(([n, gs]) => ['deferred:' + n, foldedIn('deferred:' + n, gs)])),
+  });
 
   let q = $state(route.q);
   $effect(() => {
@@ -309,10 +323,10 @@
     </h2>
     {#if !ui.collapsed.needs}
       {#each needs as g (g.project + '/' + g.run)}
-        {@render groupHead(g)}
-        <div class="rows">
+        {@render groupHead(g, false, 'needs')}
+        {#if !groupShut('needs', g)}<div class="rows">
           {#each g.items as it (it.event.id)}<ItemRow item={it} base={baseOf(g)} />{/each}
-        </div>
+        </div>{/if}
       {:else}
         <div class="empty">Nothing is waiting on you{route.q ? ' that matches' : ''}.</div>
       {/each}
@@ -350,10 +364,10 @@
       </h2>
       {#if !ui.collapsed.deliverables}
         {#each deliverables as g (g.project + '/' + g.run)}
-          {@render groupHead(g, true)}
-          <div class="rows">
+          {@render groupHead(g, true, 'deliverables')}
+          {#if !groupShut('deliverables', g)}<div class="rows">
             {#each g.items as it (it.event.id)}<ItemRow item={it} base={baseOf(g)} />{/each}
-          </div>
+          </div>{/if}
         {:else}
           <div class="empty">
             {#if route.q}No deliverable matches.{:else if ui.deliverablesShow === 'unread'}Nothing new. <button data-cmd="deliverables-latest" class="linkish" onclick={() => showDeliverables('latest')}>Latest</button> lists the ones you have seen.{:else}No deliverables here.{/if}
@@ -384,10 +398,10 @@
       </h2>
       {#if !ui.collapsed.responses}
         {#each responses as g (g.project + '/' + g.run)}
-          {@render groupHead(g, true)}
-          <div class="rows">
+          {@render groupHead(g, true, 'responses')}
+          {#if !groupShut('responses', g)}<div class="rows">
             {#each g.items as it (it.event.id)}<ItemRow item={it} base={baseOf(g)} />{/each}
-          </div>
+          </div>{/if}
         {/each}
         {@render deferredPart('responses')}
       {/if}
@@ -401,10 +415,10 @@
     </h2>
     {#if !ui.collapsed.new}
       {#each fresh as g (g.project + '/' + g.run)}
-        {@render groupHead(g, true)}
-        <div class="rows">
+        {@render groupHead(g, true, 'new')}
+        {#if !groupShut('new', g)}<div class="rows">
           {#each g.items as it (it.event.id)}<ItemRow item={it} base={baseOf(g)} />{/each}
-        </div>
+        </div>{/if}
       {:else}
         <div class="empty">{route.all ? 'No notices here.' : 'All read.'}</div>
       {/each}
@@ -509,10 +523,10 @@
     </h3>
     {#if open}
       {#each gs as g (g.project + '/' + g.run)}
-        {@render groupHead(g)}
-        <div class="rows">
+        {@render groupHead(g, false, 'deferred:' + name)}
+        {#if !groupShut('deferred:' + name, g)}<div class="rows">
           {#each g.items as it (it.event.id)}<ItemRow item={it} base={baseOf(g)} />{/each}
-        </div>
+        </div>{/if}
       {/each}
     {/if}
   {/if}
@@ -525,12 +539,22 @@
   </button>
 {/snippet}
 
-{#snippet groupHead(g, readable = false)}
+{#snippet groupHead(g, readable, sec)}
   {@const ids = g.items.map((it) => it.display_id)}
   {@const unread = readable && !deep ? g.items.filter((it) => it.unread).map((it) => it.display_id) : []}
-  <div class="group-line">
-    {#if !deep}<a class="group" href={href({ path: `${g.project}/${g.run}`, item: '' })}>{g.project} <span class="faint">/</span> {g.run}</a>{:else}<span></span>{/if}
-    {#if ids.length > 1 && (!deep || selecting())}<button data-keys="none" class="pick" onclick={() => toggleAll(ids)}>{allOn(ids) ? 'Deselect' : 'Select'} {ids.length}</button>{/if}
+  {@const shut = groupShut(sec, g)}
+  <div class="group-line" data-fold={deep ? undefined : groupKey(sec, g)} data-items={ids.join(' ')}>
+    {#if !deep}
+      <span class="group">
+        <button data-keys="none" class="group-fold" aria-expanded={!shut} aria-label={`${shut ? 'Show' : 'Fold'} ${g.project}/${g.run}`}
+          title={tip(shut ? `Show the ${ids.length} here` : 'Fold this run here', 'fold-group')} onclick={() => toggleSection(groupKey(sec, g))}>
+          <svg class="chev" class:shut width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        </button>
+        <a href={href({ path: `${g.project}/${g.run}`, item: '' })}>{g.project} <span class="faint">/</span> {g.run}</a>
+        {#if shut}<span class="count">{unread.length || ids.length}</span>{/if}
+      </span>
+    {:else}<span></span>{/if}
+    {#if ids.length > 1 && !shut && (!deep || selecting())}<button data-keys="none" class="pick" onclick={() => toggleAll(ids)}>{allOn(ids) ? 'Deselect' : 'Select'} {ids.length}</button>{/if}
     {#if unread.length}{@render markAll(unread, `${g.project}/${g.run}`)}{/if}
   </div>
 {/snippet}
@@ -966,13 +990,35 @@
     }
   }
   .group {
-    display: block;
+    display: flex;
+    align-items: center;
+    gap: 4px;
     margin: 12px 2px 6px;
     font-size: 12.5px;
     font-weight: 600;
     color: var(--muted);
   }
-  .group:hover:not(:disabled) {
+  .group a {
+    color: inherit;
+  }
+  .group a:hover {
+    color: var(--text);
+  }
+  /* The fold chevron: a finger-sized target on a phone, flush with the
+     heading's text. */
+  .group-fold {
+    display: inline-grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    margin: -6px -2px -6px -6px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+  }
+  .group-fold:hover {
     color: var(--text);
   }
   .rows {

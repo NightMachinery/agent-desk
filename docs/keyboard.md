@@ -84,6 +84,9 @@ On a phone, or a window under 900 pixels wide, there is one pane at a time
   or unfold it, `zM` / `zR` every section. A folded section stays folded on
   this device, and `j` / `k` skip its items. Clicking a section's title does
   the same.
+- `zg` folds or unfolds the run heading (project / run) over the open item,
+  in its section only; the chevron before the heading does the same. `zR`
+  unfolds those too.
 - `C-d` / `C-u`: scroll half a page.
 - `J` / `K` (or `C-j` / `C-k`) move to the next or previous item from any
   pane.

@@ -78,7 +78,8 @@ export const ui = $state({
   // above the controls there; top docks them as a strip that pushes the
   // page down. A wide screen always floats them at the bottom.
   toastsAt: saved.toastsAt === 'top' ? 'top' : 'bottom',
-  // Sections folded away, by name: needs, pinned, responses, new, runs.
+  // Sections folded away, by name: needs, pinned, responses, new, runs;
+  // and run headings within a section, as group:<section>:<project>/<run>.
   collapsed: saved.collapsed ?? {},
   // Which deliverables the list shows: unread (the newest of each key,
   // unread), latest (the newest of each key, read or not) or all.
@@ -124,6 +125,12 @@ export function toggleLater(name, open) {
 
 export function toggleSection(name, open) {
   ui.collapsed[name] = open === undefined ? !ui.collapsed[name] : !open;
+  saveUI();
+}
+
+/** Unfolds every folded run heading (keys group:<section>:<project>/<run>). */
+export function unfoldGroups() {
+  for (const k of Object.keys(ui.collapsed)) if (k.startsWith('group:')) delete ui.collapsed[k];
   saveUI();
 }
 

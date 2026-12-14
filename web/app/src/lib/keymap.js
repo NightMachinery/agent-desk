@@ -16,7 +16,7 @@ import { tipText } from './tooltip.js';
 import { toast, bump, undo, canUndo } from './toast.svelte.js';
 import { get, post } from './api.js';
 import { exportHref, download } from './exports.js';
-import { ui, saveUI, setNav, toggleSection, toggleLater, showDeliverables, deliverableModeLabel, showTasks, taskModeLabel, showFinished, finishedModeLabel } from './ui.svelte.js';
+import { ui, saveUI, setNav, toggleSection, unfoldGroups, toggleLater, showDeliverables, deliverableModeLabel, showTasks, taskModeLabel, showFinished, finishedModeLabel } from './ui.svelte.js';
 import {
   keys, ctx, command, pane, paneEl, cmdEl, say, dialog, moveFocus, focusables, startHints, openPalette, setKeymap,
   commands, commandItems, keysOf, keyFor, applies, describeKey, describeCommand, setVisual, syncMode, selectedField, selectField,
@@ -146,6 +146,18 @@ function sectionHere() {
 const sections = ['needs', 'stopped', 'quota', 'deliverables', 'pinned', 'responses', 'tasks', 'new', 'runs', 'deferred'];
 function foldAll(open) {
   for (const s of sections) toggleSection(s, open);
+  if (open) unfoldGroups();
+}
+/** The run heading over the open item, else the list's first one. */
+function groupHere() {
+  const list = paneEl('list');
+  const all = /** @type {HTMLElement[]} */ ([...(list?.querySelectorAll('.group-line[data-fold]') ?? [])]);
+  return (route.item && all.find((el) => el.dataset.items?.split(' ').includes(route.item))) || all[0] || null;
+}
+function foldGroup() {
+  const el = groupHere();
+  if (!el) return say('No run headings here');
+  toggleSection(el.dataset.fold);
 }
 
 function scroll(p, by) {
@@ -804,7 +816,8 @@ C('fold', 'Fold or unfold this section', () => toggleSection(sectionHere()), { p
 C('fold-close', 'Fold this section', () => toggleSection(sectionHere(), false), { pane: 'list' });
 C('fold-open', 'Unfold this section', () => toggleSection(sectionHere(), true), { pane: 'list' });
 C('fold-all', 'Fold every section', () => foldAll(false), { pane: 'list' });
-C('unfold-all', 'Unfold every section', () => foldAll(true), { pane: 'list' });
+C('unfold-all', 'Unfold every section and run heading', () => foldAll(true), { pane: 'list' });
+C('fold-group', 'Fold or unfold the run heading over this item, in its section', foldGroup, { pane: 'list' });
 C('list-half-down', 'Scroll down half a page', () => scroll('list', 0.5), { pane: 'list' });
 C('list-half-up', 'Scroll up half a page', () => scroll('list', -0.5), { pane: 'list' });
 C('read-in-detail', 'Read the item in the detail pane', () => focusPane('detail'), { pane: 'list' });

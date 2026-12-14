@@ -915,7 +915,10 @@ use "Select all" per section or group, and mark them read or unread. The
 double check on the New and Responses headings marks that whole section read
 in one click, with Undo in the toast, and so does each project and run heading
 within them (a fainter icon, marking just that group); Needs you has none,
-because reading a question there dismisses it. It
+because reading a question there dismisses it. The chevron before a
+project and run heading folds that run within its section, on this device:
+the heading stays, with its count, and Previous, Next and `j` / `k` skip its
+items until you unfold it. It
 updates live. Bodies, slots, messages and linked `.md` files render as
 Markdown; raw HTML shows as text, and images are not loaded. A single line
 break inside a sentence flows as a soft wrap, so hard-wrapped text reads

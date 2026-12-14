@@ -246,6 +246,7 @@ import{t as e}from"./rolldown-runtime-4tVxZq34.js";import{$ as t,B as n,L as r,P
   "z M"     :fold-all
   "z R"     :unfold-all
   "z d"     :deferred-fold
+  "z g"     :fold-group
   "C-d"     :list-half-down
   "C-u"     :list-half-up
   "RET"     :read-in-detail
