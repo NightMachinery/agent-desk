@@ -36,6 +36,9 @@ type App struct {
 	Now    func() time.Time
 	Host   string
 	Home   string // store directory
+	// WebMedia: files the dashboard attached to a task change's note
+	// (Reopen's "what is still wrong"); taskMark keeps them on the event.
+	WebMedia []media.Ref
 	// WaitHooks makes detached hook commands synchronous, for tests.
 	WaitHooks bool
 	// Exec, when set, replaces running paseo and tmux for delivery, for tests.

@@ -262,6 +262,11 @@
 
   /** Sends what is in the box, as ⌘/Ctrl+Enter there does (for the
    * questions above it, components/Choices.svelte). */
+  /** Attaches files from outside the box (a choices note they were pasted
+   * or dropped into): they go with this answer. */
+  export function attach(list) {
+    void addFiles(list);
+  }
   export function sendNow() {
     return submit();
   }

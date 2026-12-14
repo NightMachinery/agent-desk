@@ -24,7 +24,14 @@
   // places question N there (lib/choicemarks.js), and the others follow it.
   // inView (bindable) says whether any question shows on screen, for the
   // answer box's "Back to the options".
-  let { choices, body = null, media = null, draft = '', voiceNode = '', lines = $bindable(''), count = $bindable(0), waiting = $bindable(false), inView = $bindable(true), onsubmit = null } = $props();
+  let { choices, body = null, media = null, draft = '', voiceNode = '', lines = $bindable(''), count = $bindable(0), waiting = $bindable(false), inView = $bindable(true), onsubmit = null, onfiles = null } = $props();
+  // Files pasted or dropped into a note join the answer's own attachments
+  // (onfiles: the answer box's), so the answer carries them all.
+  function noteFiles(e, list) {
+    if (!onfiles || !list?.length) return;
+    e.preventDefault();
+    onfiles([...list]);
+  }
   let waits = $state(/** @type {boolean[]} */ ([]));
   $effect(() => {
     waiting = waits.some(Boolean);
@@ -168,7 +175,9 @@
         bind:value={s.text}
         bind:pending={waits[i]}
         onfocus={() => (last = i)}
-        placeholder={s.picked.length ? 'A note on your pick (optional)' : 'Or your own answer, with nothing picked'}
+        onpaste={(e) => noteFiles(e, e.clipboardData?.files)}
+        ondrop={(e) => noteFiles(e, e.dataTransfer?.files)}
+        placeholder={s.picked.length ? 'A note on your pick (optional; paste a file to attach it)' : 'Or your own answer, with nothing picked'}
       />
     </fieldset>
   {/if}

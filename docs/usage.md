@@ -371,7 +371,17 @@ buttons.
 **The user's files.** The answer and message boxes in the dashboard have an
 Attach button, and take pasted or dropped files too. Each file is uploaded
 when it is added and goes out with the answer or message; a message may be
-files alone. From the CLI, `answer` and `reply` take `--attach FILE`, with
+files alone. The other text boxes take files the same way:
+
+- **New task:** Attach sits right under the details; the files stay on the
+  task and go with the message to its agent.
+- **Reopen:** a screenshot of what is still wrong stays on the reopen and
+  goes with the message telling the task's agent.
+- **A choices question's notes:** a file pasted or dropped into a note joins
+  the answer box's files, so the answer carries it.
+- **Care-taker…** instructions: the care-taker gets the files' paths. Only a
+  care-taker on the dashboard's own machine can read them, so the dialog
+  refuses files for another machine's agents. From the CLI, `answer` and `reply` take `--attach FILE`, with
 `--caption` optional. The session gets the message followed by the files'
 paths on its machine, one per line with type, size and caption, so the
 agent reads them as files. An answer for a session on another machine waits

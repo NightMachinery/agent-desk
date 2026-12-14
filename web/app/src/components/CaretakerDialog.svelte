@@ -19,6 +19,9 @@
   import ProviderPicker from './ProviderPicker.svelte';
   import VoiceArea from './VoiceArea.svelte';
   import { WAIT_VOICE } from '../lib/why.js';
+  import { desk } from '../lib/desk.svelte.js';
+  import { Uploads } from '../lib/uploads.svelte.js';
+  import AttachChips from './AttachChips.svelte';
 
   /** wards: the candidate cards of api/quota; host: the machine this
    * dashboard runs on; presets: the [quota] profiles of the wards' machines. */
@@ -52,6 +55,10 @@
 
   const chosen = $derived(list.filter((a) => !skipped.has(a.paseo)));
   const groups = $derived(byHost(chosen));
+  // Files attached to the instructions: uploaded here, so only a care-taker
+  // on this machine can read them.
+  const files = new Uploads();
+  const remoteHost = $derived(groups.map(([h]) => h).find((h) => h && h !== desk.host) ?? '');
   const remote = (a) => !!a.host && !!host && a.host !== host;
   const theirs = $derived(new Set(list.map((a) => a.provider)));
   const profile = $derived(profileOf(provider, model, thinking));
@@ -72,7 +79,8 @@
 
   async function start(e) {
     e?.preventDefault();
-    if (!profile || starting || !chosen.length || textWaits) return;
+    if (!profile || starting || !chosen.length || textWaits || files.uploading) return;
+    if (files.refs.length && remoteHost) return void (failed = `Files attached here stay on ${desk.host}; a care-taker on ${remoteHost} cannot read them. Remove them, or pick only this machine's agents.`);
     starting = true;
     failed = '';
     const several = groups.length > 1;
@@ -80,7 +88,7 @@
     try {
       for (const [h, group] of groups) {
         at = h;
-        const res = await post('quota', { action: 'caretaker', targets: group.map((a) => a.paseo), profile, host: h, text: text.trim() });
+        const res = await post('quota', { action: 'caretaker', targets: group.map((a) => a.paseo), profile, host: h, text: text.trim(), ...(files.refs.length && { media: files.refs }) });
         remember();
         toast(res.note || `Started a care-taker for ${group.length} agent${group.length === 1 ? '' : 's'}${several ? ' on ' + h : ''}.`, 'ok', 8000);
         const done = new Set(group.map((a) => a.paseo));
@@ -137,15 +145,16 @@
 
     <label class="instructions">
       <span class="lbl">Instructions</span>
-      <VoiceArea rows="3" bind:value={text} bind:pending={textWaits} disabled={starting} placeholder="Optional: what to watch, what to leave alone" />
+      <VoiceArea rows="3" bind:value={text} bind:pending={textWaits} disabled={starting} placeholder="Optional: what to watch, what to leave alone" onpaste={files.paste} ondrop={files.drop} />
     </label>
+    <AttachChips uploads={files} disabled={starting} />
 
     {#if failed}<p class="err">{failed}</p>{/if}
 
     <footer>
       <span class="profile faint" title="The profile handed to launch_command">{profileSummary(providers, provider, model, thinking)}</span>
       <button data-cmd="sheet-close" type="button" class="btn" onclick={close}>Cancel</button>
-      <button type="submit" class="btn primary" data-keys="none" {...off(undefined, [starting, 'Wait: starting the care-taker'], [textWaits, WAIT_VOICE], [loading && !providers.length, 'Wait: loading the providers'], [!chosen.length, 'Check at least one agent'], [!profile, 'Pick a provider first'])}>
+      <button type="submit" class="btn primary" data-keys="none" {...off(undefined, [starting, 'Wait: starting the care-taker'], [textWaits, WAIT_VOICE], [files.uploading, 'Wait: a file is uploading'], [loading && !providers.length, 'Wait: loading the providers'], [!chosen.length, 'Check at least one agent'], [!profile, 'Pick a provider first'])}>
         {starting ? 'Starting…' : groups.length > 1 ? `Start ${groups.length} care-takers` : 'Start care-taker'}
       </button>
     </footer>

@@ -9,6 +9,7 @@ import (
 
 	"github.com/NightMachinery/agent-desk/internal/desk"
 	"github.com/NightMachinery/agent-desk/internal/ident"
+	"github.com/NightMachinery/agent-desk/internal/media"
 	"github.com/NightMachinery/agent-desk/internal/prompts"
 	"github.com/NightMachinery/agent-desk/internal/store"
 )
@@ -79,7 +80,8 @@ type taskChange struct {
 	Was, Now    string // the states before and after, desk.TaskStates
 	Note        string // the note on the user's last change, if any
 	task        store.Event
-	marks       []string // the ids of the user's taskstate events it covers
+	marks       []string    // the ids of the user's taskstate events it covers
+	media       []media.Ref // files attached to its notes
 }
 
 // userTaskMark reports whether e is the user's own change of a task's state
@@ -153,6 +155,7 @@ func pendingTaskChanges(d *desk.Desk, host string, since time.Time) ([]taskChang
 		}
 		c.marks = append(c.marks, e.ID)
 		c.Note = e.Body
+		c.media = append(c.media, media.Of(e)...)
 	}
 	var out []taskChange
 	for _, id := range order {
@@ -214,11 +217,16 @@ func (s *server) tellTaskChanges(now time.Time) (int, error) {
 			about = g.changes[0].task // threads under the task
 		}
 		var marks []string
+		var refs []media.Ref
 		for _, c := range g.changes {
 			marks = append(marks, c.marks...)
+			refs = append(refs, c.media...)
+		}
+		if len(refs) > media.MaxPerItem {
+			refs = refs[:media.MaxPerItem]
 		}
 		_, err = s.enqueue(app, "reply", request{}, func() ([]store.Event, error) {
-			e, err := app.replyTo(d, g.to, g.host, g.node, about, text, "web", "", nil)
+			e, err := app.replyTo(d, g.to, g.host, g.node, about, text, "web", "", nil, refs...)
 			if err != nil {
 				return nil, err
 			}

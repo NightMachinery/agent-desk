@@ -70,7 +70,7 @@
   const marked = $derived(!!e?.meta?.choices && splitChoices(e.body ?? '', e.meta.choices.questions.length).placed.size > 0);
   /** A question's body as text: its markers name their questions. */
   const bodyText = (ev) => (ev?.meta?.choices ? markersAsText(ev.body ?? '', ev.meta.choices.questions) : (ev?.body ?? ''));
-  /** @type {{ sendNow: () => unknown } | undefined} */
+  /** @type {{ sendNow: () => unknown, attach: (list: File[]) => void } | undefined} */
   let answerBox = $state();
   // An answer, message or response is shown inside its conversation, marked;
   // repeating its text above that would show it twice.
@@ -264,9 +264,9 @@
     focusBoxIn(null, syncMode);
   }
   // undefer is a reopen that says so.
-  async function taskAct(action, note = '', id = it.display_id) {
+  async function taskAct(action, note = '', id = it.display_id, media = []) {
     try {
-      const res = await post('task', { action: action === 'undefer' ? 'reopen' : action, id, ...(note && { text: note }) });
+      const res = await post('task', { action: action === 'undefer' ? 'reopen' : action, id, ...(note && { text: note }), ...(media.length && { media }) });
       const told = toldText(res);
       toast({ launch: 'Launched.', done: 'Marked done.', drop: 'Dropped.', defer: 'Deferred.', 'defer-quota': 'Deferred for quota.', undefer: 'Undeferred.', reopen: 'Reopened.', start: 'Marked started.' }[action] + told, 'ok', told ? 7000 : undefined);
       reopening = '';
@@ -677,7 +677,7 @@
         </span>
       </div>
       {#if reopening === it.display_id && (t.state === 'done' || t.state === 'dropped')}
-        <div class="reopen-box"><ReopenForm id={it.display_id} onreopen={(note) => taskAct('reopen', note)} oncancel={() => (reopening = '')} /></div>
+        <div class="reopen-box"><ReopenForm id={it.display_id} onreopen={(note, media) => taskAct('reopen', note, it.display_id, media)} oncancel={() => (reopening = '')} /></div>
       {/if}
       {#if t.note}<div class="task-note"><span class="faint">{noteLabel(t.state)}:</span> {t.note}</div>{/if}
     {/if}
@@ -898,7 +898,8 @@
 
 {#snippet choicesHere(withBody)}
   <Choices bind:this={choicesBox} choices={e.meta.choices} body={withBody ? (e.body ?? '') : null} draft={'choices:' + it.display_id} voiceNode={e.path} media={allMedia}
-    bind:lines={choiceLines} bind:count={choiceCount} bind:waiting={choiceWaits} bind:inView={choicesInView} onsubmit={() => answerBox?.sendNow()} />
+    bind:lines={choiceLines} bind:count={choiceCount} bind:waiting={choiceWaits} bind:inView={choicesInView} onsubmit={() => answerBox?.sendNow()}
+    onfiles={(list) => answerBox?.attach(list)} />
 {/snippet}
 {#snippet threadQuestion()}
   {#if marked}{@render choicesHere(true)}{:else}{#if e.body}<Markdown text={e.body} media={allMedia} />{/if}{@render choicesHere(false)}{/if}

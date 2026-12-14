@@ -127,10 +127,10 @@
   // still wrong. An Undo puts the state back and tells nobody: the server
   // tells each task's net change once the changes stop (taskchanges.go).
   let reopening = $state('');
-  async function act(t, action, note = '', undo = false) {
+  async function act(t, action, note = '', undo = false, media = []) {
     busy = t.event.id;
     try {
-      const res = await post('task', { action: action === 'undefer' ? 'reopen' : action, id: t.display_id, ...(note && { text: note }) });
+      const res = await post('task', { action: action === 'undefer' ? 'reopen' : action, id: t.display_id, ...(note && { text: note }), ...(media.length && { media }) });
       const said = undo ? 'Undone' : { done: 'Done', reopen: 'Reopened', start: 'Started', drop: 'Dropped', defer: 'Deferred', 'defer-quota': 'Deferred for quota', undefer: 'Undeferred' }[action];
       const canUndo = !undo && (action === 'done' || action === 'drop');
       toast(`${said}: ${t.display_id}.${undo ? '' : toldText(res, canUndo)}`, 'ok', 7000, canUndo ? { label: 'Undo', run: () => act(t, 'reopen', '', true) } : undefined);
@@ -508,6 +508,22 @@
       <!-- Focused once the recipient is picked (focusDetails), even when
            something else has focus, which the autofocus attribute skips. -->
       <VoiceArea id="task-details" class="input" rows="4" placeholder="What needs doing: what you saw, what done looks like" bind:value={brief} bind:pending={briefWaits} aria-label="Details" />
+      <!-- Files sit right under the details they illustrate, so a phone
+           shows the clip without scrolling. -->
+      <div class="files">
+        <input bind:this={picker} type="file" multiple hidden onchange={(e) => (addFiles([...(e.currentTarget.files ?? [])]), (e.currentTarget.value = ''))} />
+        <button data-cmd="attach" type="button" class="btn ghost small clip" onclick={() => picker?.click()} {...off('Attach files; you can also paste or drop them on the form', [files.length >= MAX_FILES, `At most ${MAX_FILES} files`])}><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 4.5 5.8 9.2a1.3 1.3 0 0 0 1.9 1.9l5-5a2.7 2.7 0 0 0-3.8-3.8l-5 5a4 4 0 0 0 5.7 5.7l4.2-4.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg> Attach</button>
+        {#each files as f (f.key)}
+          <span class="file" class:err={f.status === 'error'} class:has-thumb={!!thumb(f)}>
+            {#if thumb(f)}<button data-keys="none" type="button" class="thumb" data-tip-img={thumb(f)} title={`${f.name}: click to view it larger`} onclick={() => viewFile(f)}><img src={thumb(f)} alt="" onerror={() => f.blob || (f.view = '')} /></button>{/if}
+            <span class="mono">{f.name}</span>
+            <span class="faint">{f.status === 'uploading' ? 'uploading…' : f.status === 'error' ? f.error : ''}</span>
+            <button data-keys="none" type="button" class="btn ghost small x" aria-label={`Remove ${f.name}`} onclick={() => removeFile(f.key)}>✕</button>
+          </span>
+        {:else}
+          <span class="faint hint">or paste or drop files</span>
+        {/each}
+      </div>
       <!-- Where it goes and File it sit right under the details, and stick to
            the bottom of the screen while the rest of the form runs below it,
            so a phone shows both without scrolling, keyboard up or not. -->
@@ -549,20 +565,6 @@
           </label>
         </div>
       {/if}
-      <div class="files">
-        <input bind:this={picker} type="file" multiple hidden onchange={(e) => (addFiles([...(e.currentTarget.files ?? [])]), (e.currentTarget.value = ''))} />
-        <button data-cmd="attach" type="button" class="btn ghost small" onclick={() => picker?.click()} {...off('Attach files; you can also paste or drop them on the form', [files.length >= MAX_FILES, `At most ${MAX_FILES} files`])}>Attach</button>
-        {#each files as f (f.key)}
-          <span class="file" class:err={f.status === 'error'} class:has-thumb={!!thumb(f)}>
-            {#if thumb(f)}<button data-keys="none" type="button" class="thumb" data-tip-img={thumb(f)} title={`${f.name}: click to view it larger`} onclick={() => viewFile(f)}><img src={thumb(f)} alt="" onerror={() => f.blob || (f.view = '')} /></button>{/if}
-            <span class="mono">{f.name}</span>
-            <span class="faint">{f.status === 'uploading' ? 'uploading…' : f.status === 'error' ? f.error : ''}</span>
-            <button data-keys="none" type="button" class="btn ghost small x" aria-label={`Remove ${f.name}`} onclick={() => removeFile(f.key)}>✕</button>
-          </span>
-        {:else}
-          <span class="faint hint">or paste or drop files</span>
-        {/each}
-      </div>
       <input class="input" placeholder="Tags (optional): ui, phone" bind:value={newTags} aria-label="Tags" autocomplete="off" />
       <div class="row2">
         {#if target}
@@ -653,7 +655,7 @@
         <a class="mono faint id" href={href({ item: t.display_id })}>{t.display_id}</a>
       </div>
       {#if reopening === t.event.id && !ACTIVE.has(t.state)}
-        <div class="reopen-row"><ReopenForm id={t.display_id} onreopen={(note) => act(t, 'reopen', note)} oncancel={() => (reopening = '')} /></div>
+        <div class="reopen-row"><ReopenForm id={t.display_id} onreopen={(note, media) => act(t, 'reopen', note, false, media)} oncancel={() => (reopening = '')} /></div>
       {/if}
       {#if expanded[t.event.id]}
         <div class="more">
@@ -699,6 +701,11 @@
 <style>
   .add:focus {
     outline: none;
+  }
+  .files .clip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
   }
   .files {
     display: flex;

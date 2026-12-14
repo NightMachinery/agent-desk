@@ -656,6 +656,16 @@ func (s *server) apiTask(app *App, body request) (any, error) {
 	if note := strings.TrimSpace(body.Text); note != "" && body.Action != "launch" {
 		args = append(args, "--note", note) // Reopen's "what is still wrong"
 	}
+	if len(body.Media) > 0 && body.Action != "launch" {
+		// Files attached to the note: kept on the task's change, and sent
+		// with the message that tells its agent (taskchanges.go).
+		refs, err := app.uploaded(body.Media)
+		if err != nil {
+			return nil, err
+		}
+		app.WebMedia = refs
+		defer func() { app.WebMedia = nil }()
+	}
 	if err := app.run(append(append(args, "--"), ids...)); err != nil {
 		return nil, err
 	}
@@ -666,6 +676,30 @@ func (s *server) apiTask(app *App, body request) (any, error) {
 		}
 	}
 	return map[string]string{}, nil
+}
+
+// caretakerNoteWithFiles is the care-taker's brief from the dialog: the
+// user's text, then the files attached to it by their paths. The files are
+// on this machine, so a care-taker for another machine's agents gets none.
+func caretakerNoteWithFiles(app *App, body request) (string, error) {
+	text := strings.TrimSpace(body.Text)
+	if len(body.Media) == 0 {
+		return text, nil
+	}
+	if body.Host != "" && body.Host != app.Host {
+		return "", usagef("files attached here stay on %s; a care-taker on %s cannot read them", app.Host, body.Host)
+	}
+	refs, err := app.uploaded(body.Media)
+	if err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	b.WriteString(text)
+	b.WriteString("\n\nThe user attached these files; read them from these paths:")
+	for _, r := range refs {
+		fmt.Fprintf(&b, "\n- %s (%s): %s", r.Name, r.MIME, r.Path(app.Home))
+	}
+	return strings.TrimSpace(b.String()), nil
 }
 
 // list is the targets of a bulk write: one, or several.
@@ -1517,7 +1551,11 @@ func (s *server) apiAutoContinue(w http.ResponseWriter, r *http.Request) {
 func (s *server) apiQuotaAct(app *App, body request) (any, error) {
 	switch body.Action {
 	case "caretaker":
-		note, err := s.actOn(app, stoppedAct{Host: body.Host, Action: body.Action, Targets: body.list(body.ID), Profile: body.Profile, Note: body.Text})
+		text, err := caretakerNoteWithFiles(app, body)
+		if err != nil {
+			return nil, err
+		}
+		note, err := s.actOn(app, stoppedAct{Host: body.Host, Action: body.Action, Targets: body.list(body.ID), Profile: body.Profile, Note: text})
 		return map[string]string{"note": note}, err
 	case "caretaker-release":
 		note, err := s.actOn(app, stoppedAct{Host: body.Host, Action: body.Action, Paseo: body.ID})

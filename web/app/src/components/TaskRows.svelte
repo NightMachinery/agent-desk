@@ -94,10 +94,10 @@
   // id here), what is still wrong. An Undo puts the state back and tells
   // nobody: the server tells each task's net change (taskchanges.go).
   let reopening = $state('');
-  async function act(t, action, note = '', undo = false) {
+  async function act(t, action, note = '', undo = false, media = []) {
     busy = t.event.id;
     try {
-      const res = await post('task', { action, id: t.display_id, ...(note && { text: note }) });
+      const res = await post('task', { action, id: t.display_id, ...(note && { text: note }), ...(media.length && { media }) });
       const said = undo ? 'Undone' : action === 'done' ? 'Done' : 'Reopened';
       const back = action === 'done' ? 'reopen' : t.state === 'dropped' ? 'drop' : 'done';
       toast(`${said}: ${t.display_id}.${undo ? '' : toldText(res, true)}`, 'ok', 7000, undo ? undefined : { label: 'Undo', run: () => act(t, back, '', true) });
@@ -139,7 +139,7 @@
         </a>
       </div>
       {#if reopening === t.event.id && over}
-        <div class="reopen-row"><ReopenForm id={t.display_id} onreopen={(note) => act(t, 'reopen', note)} oncancel={() => (reopening = '')} /></div>
+        <div class="reopen-row"><ReopenForm id={t.display_id} onreopen={(note, media) => act(t, 'reopen', note, false, media)} oncancel={() => (reopening = '')} /></div>
       {/if}
     {:else}
       {#if loaded}

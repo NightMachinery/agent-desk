@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"github.com/NightMachinery/agent-desk/internal/media"
 	"strings"
 	"testing"
 	"time"
@@ -112,6 +113,38 @@ func TestTaskChangesTold(t *testing.T) {
 	}
 	if desk.MetaString(d.ByID[last.Ref], "state") != "" {
 		t.Fatal("ref is not the task")
+	}
+
+	// Done, then reopened with a screenshot pasted into the note: the file
+	// stays on the change and goes with the message to the agent.
+	act(`{"action":"done","id":"` + two + `"}`)
+	up := map[string]string{"X-Agent-Desk": "1", "Content-Type": "application/octet-stream", "Origin": "http://example.com"}
+	code, body, _ := do(t, hd, "POST", "/api/upload?name=still-wrong.png", string(tinyPNG), up)
+	if code != 200 {
+		t.Fatalf("upload: %d %s", code, body)
+	}
+	var upRes struct {
+		Ref json.RawMessage `json:"ref"`
+	}
+	must(t, json.Unmarshal([]byte(body), &upRes))
+	act(`{"action":"reopen","id":"` + two + `","text":"Still broken, see the shot.","media":[` + string(upRes.Ref) + `]}`)
+	if n := tell(35 * time.Second); n != 1 {
+		t.Fatalf("reopen with a file: told %d", n)
+	}
+	withFile := told()[len(told())-1]
+	if refs := media.Of(withFile); len(refs) != 1 || refs[0].Name != "still-wrong.png" {
+		t.Fatalf("the message lost the file: %+v", refs)
+	}
+	d, err = s.a.load()
+	must(t, err)
+	var mark store.Event
+	for _, e := range d.Events {
+		if e.Kind == "taskstate" && e.Ref == d.ByID[withFile.Ref].ID && e.Body == "Still broken, see the shot." {
+			mark = e
+		}
+	}
+	if len(media.Of(mark)) != 1 {
+		t.Fatalf("the reopen lost its file: %+v", mark)
 	}
 
 	// Defer, then defer for quota: each reads as the dashboard names it.

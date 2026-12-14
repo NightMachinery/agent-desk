@@ -296,6 +296,9 @@ func (a *App) taskMark(sub string, args []string) error {
 		if sub == "start" && from.Session != "" {
 			extra["agent"] = agentLabel(from)
 		}
+		if len(a.WebMedia) > 0 {
+			extra["media"] = a.WebMedia // files the dashboard attached to the note
+		}
 		e := a.event("taskstate", t.Event.Path, from, "cli", extra)
 		e.Ref, e.Body = t.Event.ID, note
 		evs = append(evs, e)
