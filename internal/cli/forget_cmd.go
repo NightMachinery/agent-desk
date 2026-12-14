@@ -231,6 +231,13 @@ func (a *App) forgetAlive(agents []forgetAgent) string {
 			}
 			continue
 		}
+		if x.Agent == "agy" {
+			for _, app := range agyApps(a.Env.Home) {
+				if fi, err := os.Stat(filepath.Join(app.Dir, "conversations", x.Session+".db")); err == nil && a.Now().Sub(fi.ModTime()) < forgetQuiet {
+					return name
+				}
+			}
+		}
 		if t := x.Transcript; t != "" {
 			if fi, err := os.Stat(t); err == nil && a.Now().Sub(fi.ModTime()) < forgetQuiet {
 				return name

@@ -16,6 +16,7 @@ package cli
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -65,6 +66,7 @@ type forgetPlan struct {
 	Runs   []string      `json:"runs"`   // long-run-handoff run folders
 	Kept   []string      `json:"kept"`   // run folders kept, and why
 	Codex  []forgetAgent `json:"-"`      // sessions codex delete erases
+	Agy    []agyForget   `json:"-"`      // conversations agy conversations clean erases
 	Left   []string      `json:"left"`   // what it cannot reach
 	EventN int           `json:"events"` // len(Events)
 	// needles are the strings whose lines and entries go: the agents'
@@ -108,6 +110,90 @@ func agentKind(provider string) string {
 		}
 	}
 	return provider
+}
+
+// agyApp is one agy app data folder (conversations, brain, history) and the
+// config folder it belongs to: ~/.gemini/antigravity-cli, or an account's
+// under ~/.agy-accounts/<name>.
+type agyApp struct {
+	Dir    string // the app data folder
+	Gemini string // its --gemini_dir, "" for the default ~/.gemini
+}
+
+func (g agyApp) flags() []string {
+	if g.Gemini == "" {
+		return nil
+	}
+	return []string{"--gemini_dir=" + g.Gemini, "--app_data_dir=" + filepath.Base(g.Dir)}
+}
+
+// agyForget is the agy conversations of one forgotten agy session in one
+// app data folder: its own and its subagents'.
+type agyForget struct {
+	App   agyApp
+	IDs   []string
+	Files []string
+}
+
+// agyApps lists the agy app data folders on this machine, each once (the
+// Paseo driver's folder links to the default one).
+func agyApps(home string) []agyApp {
+	var out []agyApp
+	seen := map[string]bool{}
+	cands := []string{filepath.Join(home, ".gemini")}
+	more, _ := filepath.Glob(filepath.Join(home, ".agy-*", "*"))
+	cands = append(cands, more...)
+	for _, g := range cands {
+		dir := filepath.Join(g, "antigravity-cli")
+		real, err := filepath.EvalSymlinks(dir)
+		if err != nil || seen[real] {
+			continue
+		}
+		if fi, err := os.Stat(real); err != nil || !fi.IsDir() {
+			continue
+		}
+		seen[real] = true
+		app := agyApp{Dir: dir}
+		if g != filepath.Join(home, ".gemini") {
+			app.Gemini = g
+		}
+		out = append(out, app)
+	}
+	return out
+}
+
+// agyConversations is conversation id and the subagent conversations it
+// started, at any depth, from agy's summary index. Without the index, just
+// id.
+func agyConversations(dir, id string) []string {
+	out := []string{id}
+	db, err := sql.Open("sqlite", "file:"+filepath.Join(dir, "conversation_summaries.db")+"?mode=ro")
+	if err != nil {
+		return out
+	}
+	defer db.Close()
+	for i := 0; i < len(out) && i < 1000; i++ {
+		rows, err := db.Query("SELECT conversation_id FROM conversation_summaries WHERE parent_conversation_id = ?", out[i])
+		if err != nil {
+			return out
+		}
+		for rows.Next() {
+			var c string
+			if rows.Scan(&c) == nil && c != "" && !contains(out, c) {
+				out = append(out, c)
+			}
+		}
+		rows.Close()
+	}
+	return out
+}
+
+// agyBinary is agy itself, not the shell's wrapper of the same name.
+func agyBinary(home string) string {
+	if b := filepath.Join(home, ".local", "bin", "agy"); isFile(b) {
+		return b
+	}
+	return "agy"
 }
 
 // forgetAgents is root and every agent it started, at any depth: Paseo
@@ -298,6 +384,31 @@ func (a *App) planForget(d *desk.Desk, agents []forgetAgent) forgetPlan {
 				logs[filepath.Join(h, "history.jsonl")] = true
 				logs[filepath.Join(h, "session_index.jsonl")] = true
 			}
+		case x.Agent == "agy":
+			for _, app := range agyApps(home) {
+				convs := agyConversations(app.Dir, s)
+				var files []string
+				for _, c := range convs {
+					db := filepath.Join(app.Dir, "conversations", c+".db")
+					for _, f := range []string{db, db + "-wal", db + "-shm",
+						filepath.Join(app.Dir, "brain", c), filepath.Join(app.Dir, "annotations", c+".pbtxt")} {
+						if _, err := os.Lstat(f); err == nil {
+							files = append(files, f)
+						}
+					}
+					if c != s && !contains(p.needles, c) {
+						p.needles = append(p.needles, c)
+					}
+				}
+				if len(files) > 0 {
+					add(files...)
+					p.Agy = append(p.Agy, agyForget{App: app, IDs: convs, Files: files})
+				}
+				logs[filepath.Join(app.Dir, "history.jsonl")] = true
+				for _, f := range glob(filepath.Join(app.Dir, "log", "*.log")) {
+					logs[f] = true
+				}
+			}
 		case x.Agent == "claude" || x.Agent == "":
 			for _, h := range homes(x.Seat, ".claude") {
 				add(glob(filepath.Join(h, "projects", "*", s+".jsonl"))...)
@@ -486,7 +597,39 @@ func (a *App) runForget(ctx context.Context, p forgetPlan, perma bool) (string, 
 			errs = append(errs, fmt.Sprintf("paseo agent delete %s: %v %s", shortID(x.Paseo), err, strings.TrimSpace(out)))
 		}
 	}
+	// agy keeps an index and search rows of its conversations besides their
+	// files, and only agy conversations clean drops those: copy the files
+	// into the bin, let it delete, then remove what it left.
+	agyFiles := map[string]bool{}
+	for _, c := range p.Agy {
+		for _, f := range c.Files {
+			agyFiles[f] = true
+			to := next("file")
+			if err := copyTree(f, filepath.Join(dir, to)); err != nil {
+				if !errors.Is(err, fs.ErrNotExist) {
+					errs = append(errs, err.Error())
+				}
+				continue
+			}
+			m.Entries = append(m.Entries, forgetEntry{Kind: "file", From: f, To: to})
+		}
+		for _, id := range c.IDs {
+			args := append(c.App.flags(), "conversations", "clean", "--yes", id)
+			if out, err := a.runExt(ctx, nil, agyBinary(a.Env.Home), args...); err != nil &&
+				!strings.Contains(strings.ToLower(out), "not found") {
+				errs = append(errs, fmt.Sprintf("agy conversations clean %s: %v %s", id, err, strings.TrimSpace(out)))
+			}
+		}
+		for _, f := range c.Files {
+			if err := os.RemoveAll(f); err != nil {
+				errs = append(errs, err.Error())
+			}
+		}
+	}
 	for _, f := range p.Files {
+		if agyFiles[f] {
+			continue
+		}
 		to := next("file")
 		if err := moveAny(f, filepath.Join(dir, to)); err != nil {
 			if errors.Is(err, fs.ErrNotExist) {
@@ -822,4 +965,9 @@ func (a *App) purgeForgotten(d *desk.Desk) {
 			_ = os.RemoveAll(dir)
 		}
 	}
+}
+
+func isFile(path string) bool {
+	fi, err := os.Stat(path)
+	return err == nil && !fi.IsDir()
 }

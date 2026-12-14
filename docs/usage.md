@@ -1318,6 +1318,10 @@ machine. The `/nohistory` skill runs it for the session you type it in.
   env and debug logs.
 - **Codex:** the rollouts, also through `codex delete`, which clears Codex's
   own index.
+- **Antigravity (agy):** the conversation, its brain folder and annotations,
+  and those of the subagents it started, in `~/.gemini/antigravity-cli` and
+  each account's folder under `~/.agy-*/`; also through
+  `agy conversations clean`, which clears agy's summary and search index.
 - **agent-quotas and care-takers:** auto-continue and keeper registrations,
   and care logs.
 - **Run folders:** the long-run-handoff folder `~/.agents/runs/<project>/<run>/`
@@ -1325,7 +1329,7 @@ machine. The `/nohistory` skill runs it for the session you type it in.
   why, when another agent still holds a node in the run or a Paseo agent
   works in it.
 - **Shared logs:** every line that names one of their session or Paseo ids
-  goes from the Claude and Codex prompt histories, Paseo's and agent-quotas'
+  goes from the Claude, Codex and agy prompt histories, agy's ACP logs, Paseo's and agent-quotas'
   daemon logs, and the desk's delivery, hook and push logs. The logs are
   rewritten in place, so a daemon writing one keeps writing to it; a line it
   writes during the rewrite may be lost.
@@ -1346,7 +1350,8 @@ machine only. The bin lists it as "a forgotten session", and
 - the log lines at the end of their logs;
 - the desk events.
 
-A deleted Paseo agent comes back with `paseo agent import <session>`. Entries
+A deleted Paseo agent comes back with `paseo agent import <session>`. A
+restored agy conversation is back on disk but not in agy's index. Entries
 cut from the desk's JSON state stay in the bin folder. Both parts are erased
 after `bin.days`, or at once with `bin purge` or `--perma`.
 
@@ -1357,6 +1362,7 @@ every agent it covers has stopped:
 - a Paseo agent when its turn has ended (deleting it then stops its
   process);
 - a Claude Code session when its process has exited;
+- an agy session when its conversation has been quiet for 3 minutes;
 - any other session when its transcript has been quiet for 3 minutes.
 
 `--now` skips the wait.
@@ -1364,7 +1370,8 @@ every agent it covers has stopped:
 **Who may forget.** You may forget any session. An agent may forget only
 itself, with the agents it started, and only into the bin. It may use
 `--perma` only when the last message you typed in its transcript was
-`/nohistory --perma`.
+`/nohistory --perma`. agent-desk reads only Claude Code and Codex
+transcripts for that, so an agy agent cannot use `--perma`.
 
 **Out of reach:**
 - copies the model providers keep;

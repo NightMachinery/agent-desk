@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"database/sql"
 	"os"
 	"path/filepath"
 	"strings"
@@ -203,5 +204,59 @@ func TestCutJSON(t *testing.T) {
 	}
 	if !strings.Contains(string(cut), "a P1 row") {
 		t.Fatalf("cut: %s", cut)
+	}
+}
+
+func TestForgetAgyConversationAndSubagents(t *testing.T) {
+	h, _ := forgetFixture(t)
+	const agyPaseo = "33333333-0000-4000-8000-0000000000dd"
+	const conv, sub = "7c000000-0000-4000-8000-0000000000dd", "7c000000-0000-4000-8000-0000000000ee"
+	writeT(t, filepath.Join(h.paseo, "agents", "proj", agyPaseo+".json"),
+		`{"id":"`+agyPaseo+`","provider":"agy-acp","lastStatus":"idle","labels":{"paseo.parent-agent-id":"`+forgetRootPaseo+`"},"persistence":{"nativeHandle":"`+conv+`"}}`)
+	app := filepath.Join(h.home, ".gemini", "antigravity-cli")
+	for _, c := range []string{conv, sub} {
+		writeT(t, filepath.Join(app, "conversations", c+".db"), "db "+c)
+		writeT(t, filepath.Join(app, "brain", c, "task.md"), "brain")
+		writeT(t, filepath.Join(app, "annotations", c+".pbtxt"), "x")
+	}
+	writeT(t, filepath.Join(app, "conversations", "other.db"), "other")
+	writeT(t, filepath.Join(app, "history.jsonl"),
+		`{"display":"agy typed","conversationId":"`+conv+`"}`+"\n"+`{"display":"kept","conversationId":"other"}`+"\n")
+	writeT(t, filepath.Join(app, "log", "acp-server-1.log"), "turn on "+sub+"\nother\n")
+	db, err := sql.Open("sqlite", filepath.Join(app, "conversation_summaries.db"))
+	must(t, err)
+	_, err = db.Exec(`CREATE TABLE conversation_summaries (conversation_id text, parent_conversation_id text NOT NULL DEFAULT "")`)
+	must(t, err)
+	_, err = db.Exec(`INSERT INTO conversation_summaries VALUES (?, ''), (?, ?), ('other', '')`, conv, sub, conv)
+	must(t, err)
+	must(t, db.Close())
+
+	dry := h.ok(nil, "", "forget", sessA, "--dry-run")
+	if !strings.Contains(dry, conv+".db") || !strings.Contains(dry, sub+".db") {
+		t.Fatalf("dry run lacks the agy conversations:\n%s", dry)
+	}
+	h.ok(nil, "", "forget", sessA)
+	calls := strings.Join(*h.calls, "\n")
+	for _, c := range []string{conv, sub} {
+		if !strings.Contains(calls, "agy conversations clean --yes "+c) {
+			t.Fatalf("calls lack agy clean of %s:\n%s", c, calls)
+		}
+		if exists(filepath.Join(app, "conversations", c+".db")) || exists(filepath.Join(app, "brain", c)) {
+			t.Fatalf("agy conversation %s remains", c)
+		}
+	}
+	if !exists(filepath.Join(app, "conversations", "other.db")) {
+		t.Fatal("another agy conversation went")
+	}
+	if got := readT(t, filepath.Join(app, "history.jsonl")); strings.Contains(got, "agy typed") || !strings.Contains(got, "kept") {
+		t.Fatalf("agy history.jsonl: %q", got)
+	}
+	if got := readT(t, filepath.Join(app, "log", "acp-server-1.log")); got != "other\n" {
+		t.Fatalf("agy log: %q", got)
+	}
+	tomb := strings.Fields(h.ok(nil, "", "bin"))[0]
+	h.ok(nil, "", "bin", "restore", tomb)
+	if readT(t, filepath.Join(app, "conversations", conv+".db")) != "db "+conv || !exists(filepath.Join(app, "brain", sub, "task.md")) {
+		t.Fatal("restore did not put the agy conversations back")
 	}
 }

@@ -1,6 +1,6 @@
 ---
 name: nohistory
-description: Erase the current session, and every agent it started, from this machine once it ends - the desk, Paseo, the Claude Code or Codex transcripts and prompt history, long-run-handoff run folders, and the lines naming it in shared logs - into a recycle bin that empties itself after a week, or for good with --perma. Use only when the user types /nohistory (or $nohistory) or explicitly asks to leave no trace of this session.
+description: Erase the current session, and every agent it started, from this machine once it ends - the desk, Paseo, the Claude Code, Codex or agy transcripts and prompt history, long-run-handoff run folders, and the lines naming it in shared logs - into a recycle bin that empties itself after a week, or for good with --perma. Use only when the user types /nohistory (or $nohistory) or explicitly asks to leave no trace of this session.
 ---
 
 # /nohistory
@@ -33,8 +33,8 @@ Arguments the user may give:
 ## What it erases, and what it cannot
 
 On this machine: the desk events this session and its agents filed (and
-everything at nodes only they held), their Paseo agents, Claude Code and
-Codex transcripts, subagents and file history, their lines in the prompt
+everything at nodes only they held), their Paseo agents, Claude Code,
+Codex and agy transcripts, subagents and file history, their lines in the prompt
 history and in Paseo's, agent-quotas' and the desk's logs, their
 auto-continue and care state, and the long-run-handoff run folders of runs
 no other agent still works in. The desk's record of the erase names
