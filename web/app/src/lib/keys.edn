@@ -348,6 +348,7 @@
  ; While focus is in the Out of quota section.
  :quota
  {"a"       :quota-archive
+  "o"       :quota-open-node
   "c"       :quota-resume
   "l"       :quota-login
   "r"       :quota-replace

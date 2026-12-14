@@ -30,6 +30,7 @@
   import { copy, short } from '../lib/format.js';
   import { off, BUSY } from '../lib/why.js';
   import { failed } from '../lib/errors.svelte.js';
+  import { href } from '../lib/route.svelte.js';
   import { openCodexAccounts } from '../lib/codex.svelte.js';
 
   let { why = 'quota', stamp = '', path = '', collapsed = false, count = $bindable(0), hiddenCount = $bindable(0) } = $props();
@@ -47,9 +48,13 @@
   /** What the agent's machine offers: auto_continue, launch_ready, profiles. */
   const machine = (a) => data.machines?.[a.host] ?? data;
   const inScope = (a) => !path || (a.scopes ?? []).some((sc) => sc === path || sc.startsWith(path + '/'));
-  // The card names its desk nodes: several as "N nodes" with the paths in
-  // the tooltip, one by its path unless it is this page's node.
+  // The card names its desk nodes, each a link to its page, leaving out
+  // this page's node; its title links to the first.
   const nodes = (a) => a.nodes ?? [];
+  // Where its role is: its own first node, else the nearest ancestor's it
+  // works under. The title and the parent link there.
+  const home = (a) => nodes(a)[0] ?? (a.scopes ?? [])[0] ?? '';
+  const nodeHref = (p) => href({ path: p, item: '' });
   const scoped = $derived((data.agents ?? []).filter((a) => (a.why || 'quota') === why && inScope(a)));
   const dismissed = $derived(scoped.filter((a) => a.dismissed).length);
   const shown = $derived(scoped.filter((a) => !!a.dismissed === (showDismissed && dismissed > 0)));
@@ -229,7 +234,11 @@
           <input type="checkbox" class="pickbox" checked={picked.has(a.paseo)} aria-label={`Select ${a.title || short(a.paseo)}`}
             onclick={(e) => pick(a.paseo, e.shiftKey)} />
         {/if}
-        <strong class="title" title={a.title}>{a.title || short(a.paseo)}</strong>
+        {#if home(a)}
+          <a class="title" data-cmd="quota-open-node" href={nodeHref(home(a))} title={`${a.title || a.paseo}: open its node ${home(a)}`}>{a.title || short(a.paseo)}</a>
+        {:else}
+          <strong class="title" title={a.title}>{a.title || short(a.paseo)}</strong>
+        {/if}
         <div class="tools">
           <CopyIds paseo={a.paseo} keys={false} />
           {#if a.dismissed}
@@ -248,12 +257,11 @@
         <span title={`Paseo provider ${a.provider}${a.seat?.account ? `, account ${a.seat.account}` : ''}${a.seat?.label ? ` (${a.seat.label})` : ''}`}>{accountName(a)}</span>
         {#if a.last_active}<span>stopped {ago(a.last_active)}</span>{/if}
         {#if retryText(a.retry, now)}<span class="seat" class:ok={!a.retry.stopped} title={`agent-quotas resumes it from this error by itself${a.retry.message ? `: ${a.retry.message}` : ''}`}>{retryText(a.retry, now)}</span>{/if}
-        {#if a.parent}<span>parent {a.parent.title || short(a.parent.paseo)}{#if a.parent.stopped}&nbsp;(out of quota too){/if}</span>{/if}
+        {#if a.parent}<span>parent {#if !nodes(a).length && home(a)}<a href={nodeHref(home(a))} title={`Open the node it works under: ${home(a)}`}>{a.parent.title || short(a.parent.paseo)}</a>{:else}{a.parent.title || short(a.parent.paseo)}{/if}{#if a.parent.stopped}&nbsp;(out of quota too){/if}</span>{/if}
         {#if a.children.length}<span>{a.children.length} subagent{a.children.length > 1 ? 's' : ''}{#if a.children.some((c) => c.stopped)}, {a.children.filter((c) => c.stopped).length} out of quota{/if}</span>{/if}
         {#if !failedHere && a.care?.state === 'covering'}<span class="care" title={`Its care-taker has covered it since ${localTime(a.care.since)}: it does this agent's urgent and routine work until its quota returns`}>covered by {caretakerName(a.care)}</span>
         {:else if !failedHere && a.care?.state === 'released'}<span class="care ended" title="Its care ended before its quota returned: its care log reaches it when it wakes">care ended, log waits</span>{/if}
-        {#if nodes(a).length > 1}<span class="nodes" title={nodes(a).join('\n')}>{nodes(a).length} nodes</span>
-        {:else if nodes(a).length && nodes(a)[0] !== path}<span class="mono path" title={nodes(a)[0]}>{nodes(a)[0]}</span>{/if}
+        {#each nodes(a).filter((n) => n !== path) as n (n)}<a class="mono path" href={nodeHref(n)} title={`Open its node ${n}`}>{n}</a>{/each}
       </div>
       {#if !failedHere && seatState(a.seat, now).text}
         {@const st = seatState(a.seat, now)}
@@ -437,6 +445,19 @@
   .meta > span {
     white-space: nowrap;
   }
+  .meta > a {
+    white-space: nowrap;
+    color: inherit;
+  }
+  .meta > a:hover,
+  a.title:hover {
+    color: var(--accent);
+  }
+  a.title {
+    color: inherit;
+    font-weight: 700;
+    text-decoration: none;
+  }
   .meta .path {
     min-width: 0;
     max-width: 100%;
@@ -481,10 +502,6 @@
     color: inherit;
     font-weight: normal;
     font-style: italic;
-  }
-  .meta .nodes {
-    cursor: help;
-    text-decoration: underline dotted;
   }
   .acts {
     display: flex;

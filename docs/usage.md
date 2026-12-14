@@ -1703,8 +1703,9 @@ stops are not listed.
 Under Needs you, the dashboard's **Out of quota** section lists the Paseo
 agents whose last turn stopped at a usage limit, with their provider, when
 they stopped, their parent and subagents (marked when those are out of quota
-too), the desk nodes their session holds (one path, or "N nodes" with
-the paths in the tooltip), and, where the agent-quotas keeper runs, when its
+too), the desk nodes their session holds (each a link to the node's page;
+the agent's title links to its first node, or for a subagent with no node
+of its own, to the node it works under, and `o` opens it), and, where the agent-quotas keeper runs, when its
 account has quota again ("quota back in 2h 14m, at 21:30", or "quota
 available now"; the tooltip names the account). Gemini agents (Paseo's
 agy-acp, account `agy:<name>`) are listed too: agy reports its limit as an
