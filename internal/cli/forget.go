@@ -317,6 +317,19 @@ func (a *App) planForget(d *desk.Desk, agents []forgetAgent) forgetPlan {
 			add(glob(filepath.Join(a.Home, "care", "*", x.Paseo+".md"))...)
 		}
 	}
+	// Files that belong to one agent each, among many: Paseo's creation and
+	// request records, the agent-sessions hooks' per-pane state.
+	for _, pat := range []string{
+		filepath.Join(a.paseoHome(), "agent-requests", "*.json"),
+		filepath.Join(a.paseoHome(), "creations", "*.json"),
+		filepath.Join(a.agentSessionsDir(), "hooks", "*.json"),
+	} {
+		for _, f := range glob(pat) {
+			if fileMentions(f, p.needles) {
+				add(f)
+			}
+		}
+	}
 	// Shared logs that name it.
 	for _, f := range []string{"deliver.log", "hooks.log", filepath.Join("push", "log")} {
 		logs[filepath.Join(a.Home, f)] = true
@@ -332,8 +345,14 @@ func (a *App) planForget(d *desk.Desk, agents []forgetAgent) forgetPlan {
 		}
 	}
 	sort.Strings(p.Logs)
+	state := []string{}
 	for _, f := range []string{"caretakers.json", "quota-dismissed.json", "dismiss-failures.json"} {
-		if f := filepath.Join(a.Home, f); fileMentions(f, p.needles) {
+		state = append(state, filepath.Join(a.Home, f))
+	}
+	// Claude Code plugins keep queued rows naming sessions.
+	state = append(state, glob(filepath.Join(home, ".claude*", "plugins", "store", "*.json"))...)
+	for _, f := range state {
+		if fileMentions(f, p.needles) {
 			p.State = append(p.State, f)
 		}
 	}
@@ -643,8 +662,9 @@ func cutLines(path string, needles []string) ([]byte, error) {
 }
 
 // cutJSON rewrites a JSON state file without the map entries keyed by a
-// needle and the list items that mention one, and returns what it cut (a
-// JSON list), or nil when nothing.
+// needle, the list items that mention one, and the lines naming one in a
+// multi-line string, and returns what it cut (a JSON list), or nil when
+// nothing.
 func cutJSON(path string, needles []string) ([]byte, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -686,6 +706,19 @@ func cutJSON(path string, needles []string) ([]byte, error) {
 				kept = append(kept, walk(val))
 			}
 			return kept
+		case string:
+			if !strings.Contains(t, "\n") || !mentions(t) {
+				return t
+			}
+			var keep []string
+			for _, line := range strings.Split(t, "\n") {
+				if mentions(line) {
+					cut = append(cut, line)
+				} else {
+					keep = append(keep, line)
+				}
+			}
+			return strings.Join(keep, "\n")
 		}
 		return x
 	}

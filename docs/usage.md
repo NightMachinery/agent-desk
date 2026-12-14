@@ -1329,8 +1329,12 @@ machine. The `/nohistory` skill runs it for the session you type it in.
   daemon logs, and the desk's delivery, hook and push logs. The logs are
   rewritten in place, so a daemon writing one keeps writing to it; a line it
   writes during the rewrite may be lost.
-- **Desk state:** their entries in the desk's JSON state (care-takers,
-  dismissals).
+- **Per-agent files among many:** Paseo's creation and request records, and
+  the agent-sessions hooks' per-pane state, that name them.
+- **JSON state:** their entries in the desk's JSON state (care-takers,
+  dismissals) and the rows naming them in Claude Code's plugin store: map
+  keys equal to an id, list items that mention one, and lines that name one
+  inside a multi-line string.
 
 **The bin.** The desk events go to the desk's bin under a *forget*. Its
 record, which reaches the other Mac, names the events only by hashed ids: no

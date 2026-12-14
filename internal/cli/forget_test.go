@@ -183,3 +183,25 @@ func TestForgetPermaFromAgentNeedsUserTyped(t *testing.T) {
 	}
 	_ = a
 }
+
+func TestCutJSON(t *testing.T) {
+	dir := t.TempDir()
+	f := filepath.Join(dir, "s.json")
+	writeT(t, f, `{"cares":[{"id":"c1","caretaker":{"paseo":"P1"}},{"id":"c2"}],"P1":"x","rows":"a P1 row\nother row","keep":"P1 alone"}`)
+	cut, err := cutJSON(f, []string{"P1"})
+	must(t, err)
+	got := readT(t, f)
+	for _, gone := range []string{`"c1"`, `"P1": "x"`, "a P1 row"} {
+		if strings.Contains(got, gone) {
+			t.Fatalf("%q remains:\n%s", gone, got)
+		}
+	}
+	for _, kept := range []string{`"c2"`, "other row", "P1 alone"} {
+		if !strings.Contains(got, kept) {
+			t.Fatalf("%q went:\n%s", kept, got)
+		}
+	}
+	if !strings.Contains(string(cut), "a P1 row") {
+		t.Fatalf("cut: %s", cut)
+	}
+}
