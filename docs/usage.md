@@ -1296,6 +1296,80 @@ Deletes are `bin` events at `_desk/bin`. A machine running an older
 agent-desk skips them when it merges, and so keeps the deleted events until
 it is updated.
 
+## Forgetting a session (/nohistory)
+
+`agent-desk forget` erases a session, and every agent it started, from this
+machine. The `/nohistory` skill runs it for the session you type it in.
+
+    agent-desk forget <session|paseo-id> --dry-run   # what it would take
+    agent-desk forget <session|paseo-id>             # into the bin
+    agent-desk forget <session|paseo-id> --perma     # for good
+
+**What it takes.**
+- **The agents:** the session, and the agents it started at any depth. A
+  child is found by its Paseo parent label, or by a session the desk saw name
+  a forgotten agent as its parent.
+- **Desk events:** those the agents filed, and everything at nodes only they
+  ever held (your messages to them, slots, tasks, notes for agents). At a node
+  another session held too, only the agents' own events go.
+- **Paseo:** their agents (`paseo agent delete`, after a copy of the record
+  goes to the bin).
+- **Claude Code:** the transcripts, subagent folders, file history, session
+  env and debug logs.
+- **Codex:** the rollouts, also through `codex delete`, which clears Codex's
+  own index.
+- **agent-quotas and care-takers:** auto-continue and keeper registrations,
+  and care logs.
+- **Run folders:** the long-run-handoff folder `~/.agents/runs/<project>/<run>/`
+  of each run they held nodes in. A folder is kept, and the dry run says
+  why, when another agent still holds a node in the run or a Paseo agent
+  works in it.
+- **Shared logs:** every line that names one of their session or Paseo ids
+  goes from the Claude and Codex prompt histories, Paseo's and agent-quotas'
+  daemon logs, and the desk's delivery, hook and push logs. The logs are
+  rewritten in place, so a daemon writing one keeps writing to it; a line it
+  writes during the rewrite may be lost.
+- **Desk state:** their entries in the desk's JSON state (care-takers,
+  dismissals).
+
+**The bin.** The desk events go to the desk's bin under a *forget*. Its
+record, which reaches the other Mac, names the events only by hashed ids: no
+path, title, reason or author. Each desk finds its own copies by hashing
+their ids. Everything else waits in `<store>/forgotten/<id>/`, on this
+machine only. The bin lists it as "a forgotten session", and
+`agent-desk bin restore <id>` puts it all back:
+- the files where they were, unless something is there again;
+- the log lines at the end of their logs;
+- the desk events.
+
+A deleted Paseo agent comes back with `paseo agent import <session>`. Entries
+cut from the desk's JSON state stay in the bin folder. Both parts are erased
+after `bin.days`, or at once with `bin purge` or `--perma`.
+
+**A session still running** cannot be erased: its harness would write its
+transcript again. Such a forget is queued (`<store>/forget-queue/`), and the
+desk server's forget loop, which looks every minute, carries it out once
+every agent it covers has stopped:
+- a Paseo agent when its turn has ended (deleting it then stops its
+  process);
+- a Claude Code session when its process has exited;
+- any other session when its transcript has been quiet for 3 minutes.
+
+`--now` skips the wait.
+
+**Who may forget.** You may forget any session. An agent may forget only
+itself, with the agents it started, and only into the bin. It may use
+`--perma` only when the last message you typed in its transcript was
+`/nohistory --perma`.
+
+**Out of reach:**
+- copies the model providers keep;
+- commits and pushes, files the session edited, and memory files;
+- backups;
+- the other Mac's files, if part of the work ran there.
+
+Run `forget` on each Mac where the session left files.
+
 ## Attachments are temporary
 
 Attachments are copies kept for reading, not an archive. Once a day, at the
