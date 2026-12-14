@@ -1,7 +1,7 @@
 // npm test (node --test)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { navTarget, normNav, isDefaultNav, defaultNav } from './moveon.js';
+import { navTarget, normNav, isDefaultNav, defaultNav, openQuestions } from './moveon.js';
 
 const none = new Set();
 const all = (order) => new Set(order);
@@ -161,4 +161,12 @@ test('a setting saved before nearness gets the default criteria', () => {
   assert.equal(p.views, false);
   assert.ok(isDefaultNav({ views: true, kinds: ['blocked', 'default', 'deliverable', 'response', 'notice'], age: 'new' }));
   assert.deepEqual(normNav({ order: ['near', 'bogus', 'near'] }).order, ['near', 'views', 'kind', 'age']);
+});
+
+test('openQuestions leaves out answered and dismissed questions still listed', () => {
+  const groups = [
+    { items: [{ display_id: 'q-open' }, { display_id: 'q-ans', answered: true }] },
+    { items: [{ display_id: 'q-ans2', question: { answer_id: 'a-1' } }, { display_id: 'q-dis', dismissed: true }, { display_id: 'q-two' }] },
+  ];
+  assert.deepEqual(openQuestions(groups), ['q-open', 'q-two']);
 });

@@ -23,6 +23,20 @@
 // Views, kind and nearness can each be turned off; age always breaks the
 // remaining ties, then the list's order.
 
+/**
+ * The Needs you items still waiting: open questions, by display id. A
+ * question answered or dismissed can stay listed (Last hour, Show: All, a
+ * row kept while you read it), but it no longer waits, so auto-navigation
+ * and Next must not go back to it.
+ * @param {{ items: any[] }[]} groups
+ */
+export function openQuestions(groups) {
+  return groups
+    .flatMap((g) => g.items)
+    .filter((it) => !it.answered && !it.question?.answer_id && !it.dismissed)
+    .map((it) => it.display_id);
+}
+
 export const navKinds = ['blocked', 'default', 'deliverable', 'response', 'notice'];
 
 export const navKindNames = {

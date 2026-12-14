@@ -30,6 +30,7 @@
   import { act, left, patched, patchedGroups, READ_LEAVES } from '../lib/pending.svelte.js';
   import { hasDraft } from '../lib/drafts.js';
   import { foldAway } from '../lib/collapse.js';
+  import { openQuestions } from '../lib/moveon.js';
   import { runCommand, keymap } from '../lib/keys.svelte.js';
   import { off } from '../lib/why.js';
   import { failed } from '../lib/errors.svelte.js';
@@ -163,8 +164,9 @@
   const pinnedAll = $derived(
     new Set([...pinnedIds, ...[...needs, ...deliverables, ...responses, ...fresh].flatMap((g) => g.items.filter((it) => it.pinned).map((it) => it.display_id))]),
   );
-  // Open: what is still waiting (Needs you, and unread items elsewhere).
-  const openAll = $derived(new Set([...needIds, ...freshUnread, ...responseUnread, ...deliverableUnread, ...pinned.filter((it) => it.unread).map((it) => it.display_id)]));
+  // Open: what is still waiting (open questions, and unread items elsewhere).
+  // A question answered or dismissed may stay listed, but no longer waits.
+  const openAll = $derived(new Set([...openQuestions(needs), ...freshUnread, ...responseUnread, ...deliverableUnread, ...pinned.filter((it) => it.unread).map((it) => it.display_id)]));
   // What auto-navigation ranks each item by (moveon.js): its kind, from its
   // section (a question by its level), its time, the desk's view count and
   // its node (nearness).
