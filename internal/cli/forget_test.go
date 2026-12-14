@@ -230,10 +230,21 @@ func TestForgetAgyConversationAndSubagents(t *testing.T) {
 	_, err = db.Exec(`INSERT INTO conversation_summaries VALUES (?, ''), (?, ?), ('other', '')`, conv, sub, conv)
 	must(t, err)
 	must(t, db.Close())
+	// An account folder sharing the conversations through links, with its
+	// own history.
+	acct := filepath.Join(h.home, ".agy-accounts", "acct", "antigravity-cli")
+	for _, d := range []string{"conversations", "brain", "annotations"} {
+		must(t, os.MkdirAll(acct, 0o755))
+		must(t, os.Symlink(filepath.Join(app, d), filepath.Join(acct, d)))
+	}
+	writeT(t, filepath.Join(acct, "history.jsonl"), `{"display":"acct typed","conversationId":"`+conv+`"}`+"\n")
 
 	dry := h.ok(nil, "", "forget", sessA, "--dry-run")
 	if !strings.Contains(dry, conv+".db") || !strings.Contains(dry, sub+".db") {
 		t.Fatalf("dry run lacks the agy conversations:\n%s", dry)
+	}
+	if n := strings.Count(dry, conv+".db\n"); n != 1 {
+		t.Fatalf("dry run lists the shared conversation %d times:\n%s", n, dry)
 	}
 	h.ok(nil, "", "forget", sessA)
 	calls := strings.Join(*h.calls, "\n")
@@ -244,6 +255,12 @@ func TestForgetAgyConversationAndSubagents(t *testing.T) {
 		if exists(filepath.Join(app, "conversations", c+".db")) || exists(filepath.Join(app, "brain", c)) {
 			t.Fatalf("agy conversation %s remains", c)
 		}
+	}
+	if !strings.Contains(calls, "--gemini_dir="+filepath.Join(h.home, ".agy-accounts", "acct")+" --app_data_dir=antigravity-cli conversations clean --yes "+conv) {
+		t.Fatalf("calls lack the account's agy clean:\n%s", calls)
+	}
+	if got := readT(t, filepath.Join(acct, "history.jsonl")); strings.Contains(got, "acct typed") {
+		t.Fatalf("account history.jsonl: %q", got)
 	}
 	if !exists(filepath.Join(app, "conversations", "other.db")) {
 		t.Fatal("another agy conversation went")

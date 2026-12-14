@@ -367,6 +367,7 @@ func (a *App) planForget(d *desk.Desk, agents []forgetAgent) forgetPlan {
 		return out
 	}
 	logs := map[string]bool{}
+	agySeen := map[string]bool{}
 	for _, x := range agents {
 		s := x.Session
 		switch {
@@ -385,22 +386,45 @@ func (a *App) planForget(d *desk.Desk, agents []forgetAgent) forgetPlan {
 				logs[filepath.Join(h, "session_index.jsonl")] = true
 			}
 		case x.Agent == "agy":
-			for _, app := range agyApps(home) {
-				convs := agyConversations(app.Dir, s)
+			// Accounts share the conversation, brain and annotation folders
+			// through links, but each keeps its own index: list each file
+			// once, and clean in every account that sees the conversation.
+			apps := agyApps(home)
+			var convs []string
+			for _, app := range apps {
+				for _, c := range agyConversations(app.Dir, s) {
+					if !contains(convs, c) {
+						convs = append(convs, c)
+					}
+				}
+			}
+			for _, c := range convs {
+				if c != s && !contains(p.needles, c) {
+					p.needles = append(p.needles, c)
+				}
+			}
+			for _, app := range apps {
 				var files []string
+				found := false
 				for _, c := range convs {
 					db := filepath.Join(app.Dir, "conversations", c+".db")
 					for _, f := range []string{db, db + "-wal", db + "-shm",
 						filepath.Join(app.Dir, "brain", c), filepath.Join(app.Dir, "annotations", c+".pbtxt")} {
-						if _, err := os.Lstat(f); err == nil {
+						if _, err := os.Lstat(f); err != nil {
+							continue
+						}
+						found = true
+						real := f
+						if d, err := filepath.EvalSymlinks(filepath.Dir(f)); err == nil {
+							real = filepath.Join(d, filepath.Base(f))
+						}
+						if !agySeen[real] {
+							agySeen[real] = true
 							files = append(files, f)
 						}
 					}
-					if c != s && !contains(p.needles, c) {
-						p.needles = append(p.needles, c)
-					}
 				}
-				if len(files) > 0 {
+				if found {
 					add(files...)
 					p.Agy = append(p.Agy, agyForget{App: app, IDs: convs, Files: files})
 				}
@@ -613,6 +637,8 @@ func (a *App) runForget(ctx context.Context, p forgetPlan, perma bool) (string, 
 			}
 			m.Entries = append(m.Entries, forgetEntry{Kind: "file", From: f, To: to})
 		}
+	}
+	for _, c := range p.Agy {
 		for _, id := range c.IDs {
 			args := append(c.App.flags(), "conversations", "clean", "--yes", id)
 			if out, err := a.runExt(ctx, nil, agyBinary(a.Env.Home), args...); err != nil &&
@@ -620,10 +646,10 @@ func (a *App) runForget(ctx context.Context, p forgetPlan, perma bool) (string, 
 				errs = append(errs, fmt.Sprintf("agy conversations clean %s: %v %s", id, err, strings.TrimSpace(out)))
 			}
 		}
-		for _, f := range c.Files {
-			if err := os.RemoveAll(f); err != nil {
-				errs = append(errs, err.Error())
-			}
+	}
+	for f := range agyFiles {
+		if err := os.RemoveAll(f); err != nil {
+			errs = append(errs, err.Error())
 		}
 	}
 	for _, f := range p.Files {
