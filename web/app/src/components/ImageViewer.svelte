@@ -90,9 +90,11 @@
   .bar {
     position: relative;
     display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
     align-items: center;
     gap: 8px;
-    max-width: 100%;
+    max-width: min(100%, 760px);
     margin-bottom: calc(12px + env(safe-area-inset-bottom));
     padding: 6px 8px;
     border-radius: 10px;
@@ -103,11 +105,16 @@
   .n {
     color: #eee;
   }
+  /* The caption has a line of its own above the buttons and wraps, so a
+     long one is read whole on a phone; a very long one scrolls. */
   .name {
+    order: -1;
+    flex: 1 1 100%;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    max-height: 30vh;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+    text-align: center;
   }
   .n {
     font-variant-numeric: tabular-nums;
