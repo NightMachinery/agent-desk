@@ -354,6 +354,7 @@ import{t as e}from"./rolldown-runtime-4tVxZq34.js";import{$ as t,B as n,L as r,P
  ; While focus is in the Out of quota section.
  :quota
  {"a"       :quota-archive
+  "o"       :quota-open-node
   "c"       :quota-resume
   "l"       :quota-login
   "r"       :quota-replace
