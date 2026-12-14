@@ -17,6 +17,11 @@ package store
 //   - purge: ref is the delete; its events are erased. What stays of them is
 //     their ids and paths, so a copy arriving later from a desk that has not
 //     caught up is refused rather than brought back.
+//   - forget: meta.hashes names the events, by HashID, instead of a path
+//     (agent-desk forget, which erases a session): the event that every desk
+//     receives says nothing of what it took, no path, title or reason. Each
+//     desk hashes its own events' ids to find them, takes the marks naming
+//     them as a delete does, and on purge keeps only their ids.
 //
 // The events table is otherwise append-only: its delete trigger lets rows
 // out only while bin_permit has a row, which only this file writes, inside
@@ -26,7 +31,9 @@ package store
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -40,7 +47,15 @@ const (
 	BinDelete  = "delete"
 	BinRestore = "restore"
 	BinPurge   = "purge"
+	BinForget  = "forget"
 )
+
+// HashID is how a forget names an event: the first 16 hex digits of the
+// SHA-256 of its id.
+func HashID(id string) string {
+	h := sha256.Sum256([]byte(id))
+	return hex.EncodeToString(h[:8])
+}
 
 const binSchema = `
 CREATE TABLE IF NOT EXISTS bin (
@@ -78,9 +93,10 @@ var markKinds = []string{"read", "pin", "defer", "notified", "retracted", "answe
 
 // BinMeta is a bin event's meta.
 type BinMeta struct {
-	Action string `json:"action"`
-	Target string `json:"target,omitempty"`
-	Why    string `json:"why,omitempty"`
+	Action string   `json:"action"`
+	Target string   `json:"target,omitempty"`
+	Why    string   `json:"why,omitempty"`
+	Hashes []string `json:"hashes,omitempty"` // a forget's events, by HashID
 }
 
 // BinMetaOf reads e's bin meta.
@@ -108,6 +124,7 @@ type tomb struct {
 	Event    Event
 	Rowid    int64
 	Target   string
+	Hashes   map[string]bool // a forget's events, by HashID; nil for a delete
 	Restored bool
 	Purged   bool // a purge event names it
 }
@@ -135,6 +152,14 @@ func tombs(ctx context.Context, x q) ([]*tomb, map[string]int64, map[string]int6
 		case BinDelete:
 			if m.Target != "" {
 				out = append(out, &tomb{Event: e, Rowid: rowid, Target: m.Target})
+			}
+		case BinForget:
+			if len(m.Hashes) > 0 {
+				t := &tomb{Event: e, Rowid: rowid, Hashes: map[string]bool{}}
+				for _, h := range m.Hashes {
+					t.Hashes[h] = true
+				}
+				out = append(out, t)
 			}
 		case BinRestore:
 			if restores[e.Ref] < rowid {
@@ -201,14 +226,23 @@ const binCols = "id, ts, host, kind, path, ref, level, title, body, meta"
 // covers: those at or under its target older than it, then the marks naming
 // anything in its bin.
 func binMove(ctx context.Context, x q, t *tomb, after int64) error {
-	target := t.Target
-	res, err := x.ExecContext(ctx, "INSERT OR IGNORE INTO bin (tomb, "+binCols+") SELECT ?, "+binCols+
-		" FROM events WHERE rowid > ? AND id < ? AND kind != 'bin' AND (path = ? OR (path >= ? AND path < ?))",
-		t.Event.ID, after, t.Event.ID, target, target+"/", target+"0")
-	if err != nil {
-		return err
+	var moved int64
+	if t.Hashes != nil {
+		n, err := binMoveHashed(ctx, x, t, after)
+		if err != nil {
+			return err
+		}
+		moved = n
+	} else {
+		target := t.Target
+		res, err := x.ExecContext(ctx, "INSERT OR IGNORE INTO bin (tomb, "+binCols+") SELECT ?, "+binCols+
+			" FROM events WHERE rowid > ? AND id < ? AND kind != 'bin' AND (path = ? OR (path >= ? AND path < ?))",
+			t.Event.ID, after, t.Event.ID, target, target+"/", target+"0")
+		if err != nil {
+			return err
+		}
+		moved, _ = res.RowsAffected()
 	}
-	moved, _ := res.RowsAffected()
 	marks := "'" + strings.Join(markKinds, "', '") + "'"
 	for {
 		res, err := x.ExecContext(ctx, "INSERT OR IGNORE INTO bin (tomb, "+binCols+") SELECT ?, "+binCols+
@@ -234,6 +268,47 @@ func binMove(ctx context.Context, x q, t *tomb, after int64) error {
 	}
 	return deleteEvents(ctx, x, "id IN (SELECT id FROM bin WHERE tomb = ?)", t.Event.ID)
 }
+
+// binMoveHashed moves into a forget's bin the events inserted after rowid
+// after whose ids hash to one it names.
+func binMoveHashed(ctx context.Context, x q, t *tomb, after int64) (int64, error) {
+	rows, err := x.QueryContext(ctx, "SELECT id FROM events WHERE rowid > ? AND kind != 'bin'", after)
+	if err != nil {
+		return 0, err
+	}
+	var ids []any
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		if t.Hashes[HashID(id)] {
+			ids = append(ids, id)
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+	var moved int64
+	for len(ids) > 0 {
+		chunk := ids[:min(len(ids), 400)]
+		ids = ids[len(chunk):]
+		marks := strings.TrimSuffix(strings.Repeat("?, ", len(chunk)), ", ")
+		res, err := x.ExecContext(ctx, "INSERT OR IGNORE INTO bin (tomb, "+binCols+") SELECT ?, "+binCols+
+			" FROM events WHERE id IN ("+marks+")", append([]any{t.Event.ID}, chunk...)...)
+		if err != nil {
+			return 0, err
+		}
+		n, _ := res.RowsAffected()
+		moved += n
+	}
+	return moved, nil
+}
+
+// forgetTombs is the SQL naming the forgets' bin events.
+const forgetTombs = "SELECT id FROM events WHERE kind = 'bin' AND json_extract(meta, '$.action') = 'forget'"
 
 // deleteEvents lets the rows matching where out of the events table, first
 // raising seq_floor so their rowids are never handed out again.
@@ -276,7 +351,8 @@ func restoreRows(ctx context.Context, x q, tombID string) error {
 // purgeRows erases tomb's events, keeping what refuses a late copy.
 func purgeRows(ctx context.Context, x q, tombID string) error {
 	_, err := x.ExecContext(ctx, `UPDATE bin SET purged = 1, ts = NULL, host = NULL, level = NULL, title = NULL,
-body = NULL, meta = NULL WHERE tomb = ? AND purged = 0`, tombID)
+body = NULL, meta = NULL, path = CASE WHEN tomb IN (`+forgetTombs+`) THEN '' ELSE path END
+WHERE tomb = ? AND (purged = 0 OR (path != '' AND tomb IN (`+forgetTombs+`)))`, tombID)
 	return err
 }
 
@@ -305,7 +381,8 @@ func insertEventN(ctx context.Context, x q, e Event, ignore bool) (bool, error) 
 type BinEntry struct {
 	Event    Event  `json:"-"`
 	ID       string `json:"id"`
-	Target   string `json:"target"`
+	Target   string `json:"target"` // empty for a forget
+	Forget   bool   `json:"forget,omitempty"`
 	At       string `json:"at"`
 	Why      string `json:"why,omitempty"`
 	Restored bool   `json:"restored,omitempty"`
@@ -344,7 +421,7 @@ func (s *Store) Bin() ([]BinEntry, error) {
 	for i := len(ts) - 1; i >= 0; i-- {
 		t := ts[i]
 		c := counts[t.Event.ID]
-		out = append(out, BinEntry{Event: t.Event, ID: t.Event.ID, Target: t.Target, At: t.Event.TS,
+		out = append(out, BinEntry{Event: t.Event, ID: t.Event.ID, Target: t.Target, Forget: t.Hashes != nil, At: t.Event.TS,
 			Why: BinMetaOf(t.Event).Why, Restored: t.Restored, Purged: t.Purged || (c[1] > 0 && c[0] == 0), Events: c[0]})
 	}
 	return out, nil
@@ -376,6 +453,10 @@ body = NULL, meta = NULL WHERE purged = 0 AND tomb IN (SELECT id FROM events WHE
 		return 0, err
 	}
 	n, _ := res.RowsAffected()
+	// A forget's erased events keep no path either.
+	if _, err := tx.ExecContext(ctx, `UPDATE bin SET path = '' WHERE purged = 1 AND path != '' AND tomb IN (`+forgetTombs+`)`); err != nil {
+		return 0, err
+	}
 	return int(n), tx.Commit()
 }
 

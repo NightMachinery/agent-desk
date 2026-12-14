@@ -80,7 +80,7 @@
       {#each held as e (e.id)}
         <li data-bin={e.id} tabindex="-1">
           <div class="head">
-            <code class="name">{e.target}</code>
+            {#if e.forget}<span class="name" title="agent-desk forget (/nohistory) erased a session: its desk items, transcripts and logs wait here, named nowhere else">A forgotten session</span>{:else}<code class="name">{e.target}</code>{/if}
             <span class="faint">{e.events} events, {erasesIn(e)}</span>
             <span class="spacer"></span>
             <button class="btn small" data-cmd="bin-restore" disabled={busy === e.id} onclick={() => act(e, 'restore')}>Restore</button>
@@ -102,7 +102,7 @@
       <ul class="ended">
         {#each past as e (e.id)}
           <li class="faint">
-            {#if e.restored}<a class="mono" href={href({ path: e.target, bin: false })}>{e.target}</a>: restored{:else}<code>{e.target}</code>: erased{/if}, deleted {ageText(e.at, now)} ago by {e.by}
+            {#if e.forget}A forgotten session: {e.restored ? 'restored' : 'erased'}{:else if e.restored}<a class="mono" href={href({ path: e.target, bin: false })}>{e.target}</a>: restored{:else}<code>{e.target}</code>: erased{/if}, deleted {ageText(e.at, now)} ago by {e.by}
           </li>
         {/each}
       </ul>

@@ -178,3 +178,75 @@ func TestBinPreview(t *testing.T) {
 		t.Fatalf("preview changed the store: %v", got)
 	}
 }
+
+func binForget(id string, ids ...string) Event {
+	m := BinMeta{Action: BinForget}
+	for _, x := range ids {
+		m.Hashes = append(m.Hashes, HashID(x))
+	}
+	b, _ := json.Marshal(m)
+	return Event{ID: id, TS: "2026-01-01T00:00:" + id[len(id)-2:] + "Z", Host: "h", Kind: "bin", Path: BinPath, Meta: b}
+}
+
+// A forget takes the events its hashes name and the marks naming them,
+// wherever they are, and its bin event names no path; a late copy goes to
+// the bin, a restore brings them back, and a purge keeps only their ids.
+func TestBinForget(t *testing.T) {
+	s := openT(t)
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(s.Append(
+		binEv("01B10", "join", "p/r/coord", ""),
+		binEv("01B11", "tell", "p/r/coord", ""),
+		binEv("01B12", "tell", "p/adhoc/x", ""),
+		binEv("01B13", "read", "_desk/x", "01B11"), // a mark naming one
+		binEv("01B14", "tell", "p/r/coord", ""),    // not named: stays
+	))
+	must(s.Append(binForget("01B20", "01B10", "01B11", "01B12")))
+	if got := tableIDs(t, s, "events"); !same(got, "01B14", "01B20") {
+		t.Fatalf("events after forget: %v", got)
+	}
+	if got := tableIDs(t, s, "bin"); !same(got, "01B10", "01B11", "01B12", "01B13") {
+		t.Fatalf("bin: %v", got)
+	}
+	bin, err := s.Bin()
+	must(err)
+	if len(bin) != 1 || !bin[0].Forget || bin[0].Target != "" || bin[0].Events != 4 {
+		t.Fatalf("bin entry %+v", bin)
+	}
+	// A copy from a desk that had not caught up goes to the bin too.
+	must(s.Append(binEv("01B11", "tell", "p/r/coord", "")))
+	if got := tableIDs(t, s, "events"); !same(got, "01B14", "01B20") {
+		t.Fatalf("events after a late copy: %v", got)
+	}
+	must(s.Append(binAct("01B30", BinRestore, "", "01B20")))
+	if got := tableIDs(t, s, "events"); !same(got, "01B10", "01B11", "01B12", "01B13", "01B14", "01B20", "01B30") {
+		t.Fatalf("events after restore: %v", got)
+	}
+}
+
+func TestBinForgetPurgeKeepsNoPath(t *testing.T) {
+	s := openT(t)
+	if err := s.Append(binEv("01C10", "tell", "p/secret-run/coord", ""), binForget("01C20", "01C10"),
+		binAct("01C30", BinPurge, "", "01C20")); err != nil {
+		t.Fatal(err)
+	}
+	var path string
+	var purged int
+	if err := s.DB.QueryRow("SELECT path, purged FROM bin WHERE id = '01C10'").Scan(&path, &purged); err != nil {
+		t.Fatal(err)
+	}
+	if path != "" || purged != 1 {
+		t.Fatalf("purged forget row keeps path %q (purged %d)", path, purged)
+	}
+	if err := s.Append(binEv("01C10", "tell", "p/secret-run/coord", "")); err != nil {
+		t.Fatal(err)
+	}
+	if got := tableIDs(t, s, "events"); !same(got, "01C20", "01C30") {
+		t.Fatalf("a late copy came back: %v", got)
+	}
+}

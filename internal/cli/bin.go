@@ -214,6 +214,15 @@ func (a *App) binEntries(d *desk.Desk) ([]binEntry, error) {
 	return out, nil
 }
 
+// name is what the bin calls the delete: its path, or for a forget, which
+// names none, "a forgotten session".
+func (b binEntry) name() string {
+	if b.Forget {
+		return "a forgotten session"
+	}
+	return b.Target
+}
+
 // binBy names who deleted: the user, or the agent.
 func binBy(e store.Event) string {
 	var m struct {
@@ -293,7 +302,7 @@ func (a *App) cmdBinList(args []string) error {
 		case e.Purged:
 			state = "erased"
 		}
-		fmt.Fprintf(a.Stdout, "%s  %s  deleted %s by %s; %s\n", e.Display, e.Target, e.At, e.By, state)
+		fmt.Fprintf(a.Stdout, "%s  %s  deleted %s by %s; %s\n", e.Display, e.name(), e.At, e.By, state)
 		if e.Why != "" {
 			fmt.Fprintf(a.Stdout, "      why: %s\n", e.Why)
 		}
@@ -318,7 +327,7 @@ func (a *App) findTomb(d *desk.Desk, token string) (binEntry, error) {
 	target := strings.Trim(token, "/")
 	for _, live := range []bool{true, false} {
 		for _, b := range entries { // newest first
-			if b.Target == target && (!live || !b.Restored && !b.Purged) {
+			if !b.Forget && b.Target == target && (!live || !b.Restored && !b.Purged) {
 				return b, nil
 			}
 		}
@@ -343,9 +352,9 @@ func (a *App) binAct(d *desk.Desk, from ident.From, action, token, source string
 	}
 	switch {
 	case b.Restored:
-		return "", fmt.Errorf("%s was restored already", b.Target)
+		return "", fmt.Errorf("%s was restored already", b.name())
 	case b.Purged:
-		return "", fmt.Errorf("%s was erased; it cannot come back", b.Target)
+		return "", fmt.Errorf("%s was erased; it cannot come back", b.name())
 	}
 	e := a.event("bin", store.BinPath, from, source, map[string]any{"action": action})
 	e.Ref = b.ID
@@ -353,10 +362,10 @@ func (a *App) binAct(d *desk.Desk, from ident.From, action, token, source string
 		return "", err
 	}
 	if action == store.BinRestore {
-		return fmt.Sprintf("Restored %s: %d event(s).", b.Target, b.Events), nil
+		return fmt.Sprintf("Restored %s: %d event(s).", b.name(), b.Events), nil
 	}
 	a.collectBinMedia()
-	return fmt.Sprintf("Erased %s: %d event(s), on every desk once synced.", b.Target, b.Events), nil
+	return fmt.Sprintf("Erased %s: %d event(s), on every desk once synced.", b.name(), b.Events), nil
 }
 
 // purgeDueBin erases what the bin has held longer than bin.days, and the
