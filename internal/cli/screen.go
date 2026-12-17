@@ -734,7 +734,7 @@ func (a *App) screenDecide(token string, grant bool, at time.Time, source string
 			return nil, fmt.Errorf("approving %s: no screen decision", d.Display(q.ID))
 		}
 		hold := screenHoldOf(q)
-		m["action"], m["at"], m["for"] = "queue", at.UTC().Format(time.RFC3339), hold.String()
+		m["action"], m["at"], m["for"] = "schedule", at.UTC().Format(time.RFC3339), hold.String()
 		delete(m, "until")
 		e.Meta = meta(m)
 		evs[len(evs)-1] = e
@@ -899,7 +899,16 @@ func (a *App) screenSweeper() error {
 		return nil // another sweeper runs
 	}
 	defer syscall.Flock(int(f.Fd()), syscall.LOCK_UN)
+	self, _ := os.Executable()
+	born := binaryStamp(self)
 	for {
+		if self != "" && binaryStamp(self) != born {
+			// Replaced by a newer build: an older one may misread the
+			// events a newer desk writes. Hand over to a fresh sweeper.
+			syscall.Flock(int(f.Fd()), syscall.LOCK_UN)
+			a.startSweeper()
+			return nil
+		}
 		d, err := a.load()
 		if err != nil {
 			return err
@@ -920,6 +929,16 @@ func (a *App) screenSweeper() error {
 		}
 		time.Sleep(screenSweepEvery)
 	}
+}
+
+// binaryStamp names the build at path ("" if unreadable): its size and
+// modification time, which change when a deploy replaces it.
+func binaryStamp(path string) string {
+	fi, err := os.Stat(path)
+	if err != nil {
+		return ""
+	}
+	return fmt.Sprintf("%d %d", fi.Size(), fi.ModTime().UnixNano())
 }
 
 // requestIdle is how long the user must be away before screen request q is
@@ -1100,13 +1119,13 @@ func screenNote(d *desk.Desk, q store.Event) string {
 	var last store.Event
 	for _, e := range d.Events {
 		if e.Kind == "screen" && e.Ref == q.ID {
-			if a := desk.MetaString(e, "action"); a == "grant" || a == "queue" || a == "deny" {
+			if a := desk.MetaString(e, "action"); a == "grant" || a == "queue" || a == "schedule" || a == "deny" {
 				last = e
 			}
 		}
 	}
 	switch desk.MetaString(last, "action") {
-	case "queue":
+	case "schedule":
 		st := d.Screen(host)
 		if x, ok := st.ScheduledFor(desk.MetaString(last, "holder")); ok && x.Request == q.ID {
 			return fmt.Sprintf("(From the desk: the user approved your request for the screen on %s: it is yours at %s, for up to %s. "+
@@ -1115,6 +1134,8 @@ func screenNote(d *desk.Desk, q store.Event) string {
 				"then run `agent-desk screen take --reason %s` to put up the banner, and release it as soon as you are done.)",
 				host, screenWhenIn(d.Now, x.At), humanDur(screenHoldOf(q)), x.At.Local().Format("15:04"), shellQuote(x.Reason))
 		}
+	case "queue":
+		st := d.Screen(host)
 		if x, ok := st.QueuedFor(desk.MetaString(last, "holder")); ok && x.Request == q.ID {
 			return fmt.Sprintf("(From the desk: this approves your request, but another agent holds the screen on %s, so you are next: "+
 				"you get the screen once %s, and a message then tells you. Do not drive the GUI before that.)", host, screenTurn(d, st, x.Session))
@@ -1186,7 +1207,7 @@ func screenWhenIn(now, t time.Time) string {
 func screenLastAt(d *desk.Desk) string {
 	last := ""
 	for _, e := range d.Events {
-		if e.Kind == "screen" && desk.MetaString(e, "action") == "queue" {
+		if e.Kind == "screen" && desk.MetaString(e, "action") == "schedule" {
 			if at := desk.MetaString(e, "at"); at != "" {
 				last = at
 			}

@@ -711,6 +711,13 @@ func TestScreenApprovalForLater(t *testing.T) {
 	if text := DeliveryText(d, ra, answer); !strings.Contains(text, "Approved for") || !strings.Contains(text, "it is yours at") || !strings.Contains(text, "do not ask again") {
 		t.Fatalf("A hears: %s", text)
 	}
+	// Written as "schedule", which older binaries skip: they must not read
+	// it as an approval for now.
+	for _, e := range d.Events {
+		if e.Kind == "screen" && e.Ref == ra.ID && desk.MetaString(e, "action") != "schedule" {
+			t.Fatalf("approval for later written as %q", desk.MetaString(e, "action"))
+		}
+	}
 	// The next request is offered the same time.
 	if got := screenLastAt(d); got != at.UTC().Format(time.RFC3339) {
 		t.Fatalf("last time: %q", got)

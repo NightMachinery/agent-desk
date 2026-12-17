@@ -26,8 +26,10 @@ import (
 // naming the request (its grant, a denial, or "unqueue" when its agent
 // withdraws, or the user cancels) takes it off the queue.
 //
-// An approval for a later time (Approve at…) is a queue event with
-// meta.at: until then the request is scheduled (ScreenState.Scheduled),
+// An approval for a later time (Approve at…) is a "schedule" event with
+// meta.at, an action older binaries skip (they only see the request
+// answered, so they never grant it early): until then the request is
+// scheduled (ScreenState.Scheduled),
 // holds no place and is never granted unasked; at that time it joins the
 // queue, and is granted as soon as the screen is free.
 
@@ -96,7 +98,7 @@ type screenMeta struct {
 	Request string `json:"request"`
 	Holder  string `json:"holder"` // the session it is granted (or queued) to
 	For     string `json:"for"`    // queue: how long it may hold the screen
-	At      string `json:"at"`     // queue: approved for this time
+	At      string `json:"at"`     // schedule: approved for this time
 }
 
 // Screen is host's screen now. A grant past its time no longer holds.
@@ -111,7 +113,7 @@ func (d *Desk) Screen(host string) ScreenState {
 		_ = json.Unmarshal(e.Meta, &m)
 		if m.Request != "" {
 			st.granted[m.Request] = true // granted, queued or denied: no longer asking
-			if m.Action != "queue" {
+			if m.Action != "queue" && m.Action != "schedule" {
 				st.unqueue(func(x ScreenQueued) bool { return x.Request == m.Request })
 			}
 		}
@@ -122,7 +124,7 @@ func (d *Desk) Screen(host string) ScreenState {
 			st.unqueue(func(x ScreenQueued) bool { return x.Session == m.Holder })
 		case "release":
 			st.Hold = nil
-		case "queue":
+		case "queue", "schedule":
 			hold, _ := time.ParseDuration(m.For)
 			x := ScreenQueued{Event: e, Request: m.Request, Session: m.Holder, Reason: m.Reason, For: hold}
 			if at, err := time.Parse(time.RFC3339, m.At); err == nil {
