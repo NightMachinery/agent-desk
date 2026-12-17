@@ -241,7 +241,8 @@ swallows the next key, so it never runs a short key by accident.
 - A deliverable: `o` open its link, `g` download its file, `w` Works: send
   with "This worked." in front, and mark it read, `d` Dismiss: mark it
   read without sending anything (`d` alone does the same).
-- A question asking for the screen: `y` grant, `n` deny (`d` denies too:
+- A question asking for the screen: `y` grant, `a` approve at a later time
+  (focuses the time field: type it, `RET`), `n` deny (`d` denies too:
   a screen request is not dismissed), `s` ask: send what the answer box
   holds as a message, leaving the request open.
 - A question asking for a secret: `i` its field, `s` show or hide what

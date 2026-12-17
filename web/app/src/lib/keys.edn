@@ -326,6 +326,7 @@
  ; A question asking for the screen.
  :screen
  {"y"       :screen-grant
+  "a"       :screen-grant-at
   "n"       :screen-deny
   "s"       :screen-ask}
 

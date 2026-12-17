@@ -3,6 +3,7 @@ package desk
 import (
 	"encoding/json"
 	"fmt"
+	"sort"
 	"time"
 
 	"github.com/NightMachinery/agent-desk/internal/store"
@@ -23,7 +24,12 @@ import (
 // it), and the first queued request is granted when the hold ends, by its
 // release or its time, before any unapproved one. A later screen event
 // naming the request (its grant, a denial, or "unqueue" when its agent
-// withdraws) takes it off the queue.
+// withdraws, or the user cancels) takes it off the queue.
+//
+// An approval for a later time (Approve at…) is a queue event with
+// meta.at: until then the request is scheduled (ScreenState.Scheduled),
+// holds no place and is never granted unasked; at that time it joins the
+// queue, and is granted as soon as the screen is free.
 
 // ScreenPath is where host's screen events and requests live.
 func ScreenPath(host string) string { return "_desk/screen/" + host }
@@ -45,6 +51,8 @@ type ScreenQueued struct {
 	Session string        `json:"session"`
 	Reason  string        `json:"reason"`
 	For     time.Duration `json:"for"`
+	// At: approved for this time (zero: approved for as soon as it is free).
+	At time.Time `json:"at,omitempty"`
 }
 
 // ScreenState is a machine's screen: who holds it, and who asks for it.
@@ -52,6 +60,8 @@ type ScreenState struct {
 	Host     string         `json:"host"`
 	Hold     *ScreenHold    `json:"hold,omitempty"`
 	Queued   []ScreenQueued `json:"queued,omitempty"`   // approved, granted in this order once the hold ends
+	// Scheduled are approved for a later time, soonest first.
+	Scheduled []ScreenQueued `json:"scheduled,omitempty"`
 	Requests []store.Event  `json:"requests,omitempty"` // open requests, oldest first
 	// Lapsed are open requests past ScreenRequestLife: they hold no place,
 	// and the next take or sweep withdraws them.
@@ -86,6 +96,7 @@ type screenMeta struct {
 	Request string `json:"request"`
 	Holder  string `json:"holder"` // the session it is granted (or queued) to
 	For     string `json:"for"`    // queue: how long it may hold the screen
+	At      string `json:"at"`     // queue: approved for this time
 }
 
 // Screen is host's screen now. A grant past its time no longer holds.
@@ -101,28 +112,40 @@ func (d *Desk) Screen(host string) ScreenState {
 		if m.Request != "" {
 			st.granted[m.Request] = true // granted, queued or denied: no longer asking
 			if m.Action != "queue" {
-				st.Queued = unqueue(st.Queued, func(x ScreenQueued) bool { return x.Request == m.Request })
+				st.unqueue(func(x ScreenQueued) bool { return x.Request == m.Request })
 			}
 		}
 		switch m.Action {
 		case "grant":
 			until, _ := time.Parse(time.RFC3339, m.Until)
 			st.Hold = &ScreenHold{Event: e, Session: m.Holder, Reason: m.Reason, Until: until, By: m.By}
-			st.Queued = unqueue(st.Queued, func(x ScreenQueued) bool { return x.Session == m.Holder })
+			st.unqueue(func(x ScreenQueued) bool { return x.Session == m.Holder })
 		case "release":
 			st.Hold = nil
 		case "queue":
 			hold, _ := time.ParseDuration(m.For)
-			st.Queued = append(st.Queued, ScreenQueued{Event: e, Request: m.Request, Session: m.Holder, Reason: m.Reason, For: hold})
+			x := ScreenQueued{Event: e, Request: m.Request, Session: m.Holder, Reason: m.Reason, For: hold}
+			if at, err := time.Parse(time.RFC3339, m.At); err == nil {
+				x.At = at
+				st.Scheduled = append(st.Scheduled, x)
+			} else {
+				st.Queued = append(st.Queued, x)
+			}
 		}
 	}
 	if st.Hold != nil && !d.Now.Before(st.Hold.Until) {
 		st.Hold = nil
 	}
-	// A queued request lapses with its request: its agent may be long gone.
+	// Approvals whose time has come join the queue, soonest first.
+	sort.SliceStable(st.Scheduled, func(i, j int) bool { return st.Scheduled[i].At.Before(st.Scheduled[j].At) })
+	for len(st.Scheduled) > 0 && !d.Now.Before(st.Scheduled[0].At) {
+		st.Queued, st.Scheduled = append(st.Queued, st.Scheduled[0]), st.Scheduled[1:]
+	}
+	// A queued request lapses with its request (its agent may be long
+	// gone); one approved for a later time, that long after its time.
 	st.Queued = unqueue(st.Queued, func(x ScreenQueued) bool {
 		q, ok := d.ByID[x.Request]
-		return !ok || screenRequestLapsed(q, d.Now)
+		return !ok || (screenRequestLapsed(q, d.Now) && (x.At.IsZero() || !d.Now.Before(x.At.Add(ScreenRequestLife))))
 	})
 	for _, q := range d.Questions {
 		if q.Path == path && q.Open() && !st.granted[q.ID] && !d.dismissed[q.ID] {
@@ -134,6 +157,22 @@ func (d *Desk) Screen(host string) ScreenState {
 		}
 	}
 	return st
+}
+
+// unqueue drops the queued and scheduled approvals drop matches.
+func (s *ScreenState) unqueue(drop func(ScreenQueued) bool) {
+	s.Queued = unqueue(s.Queued, drop)
+	s.Scheduled = unqueue(s.Scheduled, drop)
+}
+
+// ScheduledFor is session's approval for a later time, if it has one.
+func (s ScreenState) ScheduledFor(session string) (ScreenQueued, bool) {
+	for _, x := range s.Scheduled {
+		if session != "" && x.Session == session {
+			return x, true
+		}
+	}
+	return ScreenQueued{}, false
 }
 
 // unqueue is queue without the entries drop matches.
@@ -185,7 +224,7 @@ func (d *Desk) Screens() []ScreenState {
 			continue
 		}
 		seen[host] = true
-		if s := d.Screen(host); s.Hold != nil || len(s.Requests) > 0 || len(s.Queued) > 0 {
+		if s := d.Screen(host); s.Hold != nil || len(s.Requests) > 0 || len(s.Queued) > 0 || len(s.Scheduled) > 0 {
 			out = append(out, s)
 		}
 	}

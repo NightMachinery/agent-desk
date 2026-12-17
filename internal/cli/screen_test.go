@@ -661,3 +661,122 @@ func TestScreenApprovalQueuesBehindHolder(t *testing.T) {
 		t.Fatalf("a woken request does not route: %+v", rt)
 	}
 }
+
+// Approve at…: a request approved for a later time waits for it, even
+// while the user is away, then gets the screen and its agent is told; the
+// user can withdraw such an approval.
+func TestScreenApprovalForLater(t *testing.T) {
+	h := newHarness(t)
+	writeConfig(t, h, "[screen]\nidle_command = 'printf IDLE'\nbanner_on = 'printf ON'\nbanner_off = 'printf OFF'\n")
+	idle := "1" // at the machine
+	h.respond = func(name string, args []string) (string, error) {
+		if name == "sh" && len(args) == 2 && args[1] == "printf IDLE" {
+			return idle + "\n", nil
+		}
+		return "", nil
+	}
+	a, b := h.as(sessA), h.as(sessB)
+	request := func(env map[string]string, reason string) string {
+		t.Helper()
+		if out, _, code := h.run(env, "", "screen", "take", "--reason", reason); code != ScreenWaiting {
+			t.Fatalf("take %s: %d %s", reason, code, out)
+		}
+		for _, f := range strings.Split(h.ok(nil, "", "search", reason), "\n") {
+			if fs := strings.Fields(f); len(fs) > 0 && strings.HasPrefix(fs[0], "q-") {
+				return fs[0]
+			}
+		}
+		t.Fatalf("no request for %s", reason)
+		return ""
+	}
+	state := func() desk.ScreenState { return h.loadDesk().Screen(h.host) }
+
+	qa := request(a, "Testing playback")
+	at := h.now.Add(3 * time.Hour).Truncate(time.Minute)
+	h.fails(nil, "", "within", "screen", "grant", qa, "--at", h.now.Add(50*time.Hour).Format(time.RFC3339))
+	if out := h.ok(nil, "", "screen", "grant", qa, "--at", at.Format(time.RFC3339)); !strings.Contains(out, "Approved for") {
+		t.Fatalf("grant --at: %s", out)
+	}
+	if st := state(); st.Hold != nil || len(st.Requests) != 0 || len(st.Queued) != 0 || len(st.Scheduled) != 1 || !st.Scheduled[0].At.Equal(at) {
+		t.Fatalf("after approving for later: %+v", st)
+	}
+	d := h.loadDesk()
+	ra, _ := d.Resolve(qa)
+	var answer store.Event
+	for _, q := range d.Questions {
+		if q.ID == ra.ID {
+			answer = d.ByID[q.AnswerID]
+		}
+	}
+	if text := DeliveryText(d, ra, answer); !strings.Contains(text, "Approved for") || !strings.Contains(text, "is yours then") {
+		t.Fatalf("A hears: %s", text)
+	}
+	if out := h.ok(nil, "", "screen", "status"); !strings.Contains(out, "Approved for") {
+		t.Fatalf("status: %s", out)
+	}
+
+	// Before its time, A's take waits, asks nothing new, and is not
+	// granted even though the user is away.
+	idle = "4000"
+	n := h.count()
+	if out, _, code := h.run(a, "", "screen", "take", "--reason", "Testing playback"); code != ScreenWaiting || !strings.Contains(out, "the screen is yours then") || h.count() != n {
+		t.Fatalf("A's take before its time: %d %s", code, out)
+	}
+	app, _, _ := h.app(nil, "")
+	must(t, app.screenServeNext())
+	if st := state(); st.Hold != nil {
+		t.Fatalf("granted before its time: %+v", st)
+	}
+
+	// Its time comes: the sweep hands it the screen and tells A.
+	idle = "1"
+	h.now = at.Add(time.Second)
+	app, _, _ = h.app(nil, "")
+	must(t, app.screenServeNext())
+	if st := state(); !st.Holder(sessA) || len(st.Scheduled) != 0 || st.Hold.Until.Sub(h.now) != screenDefault {
+		t.Fatalf("at its time: %+v", st)
+	}
+	if replies := kinds(h, "reply"); len(replies) != 1 || !strings.Contains(replies[0].Body, "approved your request for") {
+		t.Fatalf("A told: %+v", replies)
+	}
+	h.ok(a, "", "screen", "release")
+
+	// Through the dashboard: B approved for later, then withdrawn.
+	qb := request(b, "Dragging files")
+	_, hd := testServer(t, h)
+	later := h.now.Add(time.Hour).UTC().Format(time.RFC3339)
+	code, body, _ := do(t, hd, "POST", "/api/screen", `{"action":"grant","id":"`+qb+`","at":"`+later+`"}`, dashboard)
+	if code != 200 || !strings.Contains(body, `"decision":"schedule"`) || !strings.Contains(body, later) {
+		t.Fatalf("api grant at: %d %s", code, body)
+	}
+	_, hd = testServer(t, h)
+	if _, body, _ := do(t, hd, "GET", "/api/view", "", nil); !strings.Contains(body, `"scheduled":[{"request":"`+qb+`"`) {
+		t.Fatalf("view: %s", body[strings.Index(body, `"screens"`):])
+	}
+	if code, body, _ := do(t, hd, "POST", "/api/screen", `{"action":"cancel","id":"`+qb+`"}`, dashboard); code != 200 {
+		t.Fatalf("api cancel: %d %s", code, body)
+	}
+	if st := state(); len(st.Scheduled) != 0 || len(st.Queued) != 0 {
+		t.Fatalf("after cancel: %+v", st)
+	}
+	if replies := kinds(h, "reply"); len(replies) != 2 || !strings.Contains(replies[1].Body, "withdrew their approval") {
+		t.Fatalf("B told: %+v", replies)
+	}
+	h.fails(nil, "", "no approval waiting", "screen", "cancel", qb)
+}
+
+func TestScreenAt(t *testing.T) {
+	now := time.Date(2026, 12, 17, 22, 10, 0, 0, time.Local)
+	for in, want := range map[string]time.Time{
+		"23:00": time.Date(2026, 12, 17, 23, 0, 0, 0, time.Local),
+		"09:30": time.Date(2026, 12, 18, 9, 30, 0, 0, time.Local),
+		"22:10": time.Date(2026, 12, 18, 22, 10, 0, 0, time.Local),
+	} {
+		if got, err := screenAt(in, now); err != nil || !got.Equal(want) {
+			t.Errorf("screenAt(%q) = %v, %v; want %v", in, got, err, want)
+		}
+	}
+	if _, err := screenAt("11pm", now); err == nil {
+		t.Error("11pm parsed")
+	}
+}

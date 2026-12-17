@@ -361,6 +361,7 @@ type request struct {
 	// task: start, done, drop, defer, reopen or launch; screen and quota
 	// have their own.
 	Action  string `json:"action"`
+	At      string `json:"at"` // screen grant: approve it for this time (RFC 3339)
 	Profile string `json:"profile"` // quota replace: the new agent's provider[/model][@thinking]
 	Host    string `json:"host"`    // quota, agent: the machine the agent runs on (empty: this one)
 	// task add: Title, Type and Parent (a task id); To is the node, Text
@@ -602,7 +603,16 @@ func (s *server) apiUnread(app *App, body request) (any, error) {
 func (s *server) apiScreen(app *App, body request) (any, error) {
 	switch body.Action {
 	case "grant", "deny":
-		return app.screenDecide(body.ID, body.Action == "grant", "web")
+		var at time.Time
+		if body.At != "" {
+			var err error
+			if at, err = time.Parse(time.RFC3339, body.At); err != nil {
+				return nil, usagef("at is an RFC 3339 time")
+			}
+		}
+		return app.screenDecide(body.ID, body.Action == "grant", at, "web")
+	case "cancel":
+		return map[string]string{}, app.screenCancel(body.ID, "web")
 	case "answer":
 		return app.screenAnswer(body.ID, body.Text, "web")
 	case "release":
@@ -617,7 +627,7 @@ func (s *server) apiScreen(app *App, body request) (any, error) {
 		next, err := app.screenLetGo(ident.Resolve(app.Env), st, "user")
 		return map[string]string{"next": next}, err
 	}
-	return nil, usagef("screen action is grant, deny, answer or release")
+	return nil, usagef("screen action is grant, deny, cancel, answer or release")
 }
 
 // apiTask changes tasks' state, or launches them; the response's "out" is
@@ -915,12 +925,15 @@ type screenInfo struct {
 	Requests []string `json:"requests"` // display ids of open requests
 	// Queued are the requests the user approved while it was held, next first.
 	Queued []screenQueuedInfo `json:"queued,omitempty"`
+	// Scheduled are the requests the user approved for a later time, soonest first.
+	Scheduled []screenQueuedInfo `json:"scheduled,omitempty"`
 }
 
 type screenQueuedInfo struct {
 	Request string `json:"request"` // its display id
 	Agent   string `json:"agent"`
 	Reason  string `json:"reason"`
+	At      string `json:"at,omitempty"` // scheduled: its time
 }
 
 // screens describes the held and asked-for screens.
@@ -933,6 +946,9 @@ func screens(d *desk.Desk) []screenInfo {
 		}
 		for _, x := range st.Queued {
 			si.Queued = append(si.Queued, screenQueuedInfo{Request: d.Display(x.Request), Agent: screenAgentName(d, x.Session), Reason: x.Reason})
+		}
+		for _, x := range st.Scheduled {
+			si.Scheduled = append(si.Scheduled, screenQueuedInfo{Request: d.Display(x.Request), Agent: screenAgentName(d, x.Session), Reason: x.Reason, At: x.At.Format(time.RFC3339)})
 		}
 		if h := st.Hold; h != nil {
 			si.Held, si.Reason, si.By = true, h.Reason, h.By

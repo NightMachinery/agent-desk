@@ -332,6 +332,7 @@ import{t as e}from"./rolldown-runtime-4tVxZq34.js";import{$ as t,B as n,L as r,P
  ; A question asking for the screen.
  :screen
  {"y"       :screen-grant
+  "a"       :screen-grant-at
   "n"       :screen-deny
   "s"       :screen-ask}
 

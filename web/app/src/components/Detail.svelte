@@ -39,6 +39,8 @@
   import { focusBoxIn, replyRef } from '../lib/replyto.js';
   import { off, WAIT_VOICE } from '../lib/why.js';
   import { failed } from '../lib/errors.svelte.js';
+  import ScreenApprove from './ScreenApprove.svelte';
+  import { whenLabel } from '../lib/screenat.js';
 
   // loading: {id, title} of the item being opened while item is null, so
   // the pane names what it is loading rather than showing the last one.
@@ -283,6 +285,7 @@
   function screenToast(res, how, host) {
     if (res.decision === 'queue') return `${how} approved it: ${agentName(res.after) || 'another agent'} holds the screen on ${host}${res.at ? ' until ' + hm(res.at) : ''}, so this agent goes next, when that hold ends.`;
     if (res.decision === 'deny') return 'Denied.';
+    if (res.decision === 'schedule') return `${how} approved it for ${whenLabel(new Date(res.at), new Date())}: the agent gets the screen on ${host} then, and not before. Withdraw it from the strip above the list.`;
     return `${how} approved it: the agent has the screen on ${host}${res.until ? ' until ' + hm(res.until) : ''}.`;
   }
   // A decision can take seconds to come back: what it is about is read
@@ -292,10 +295,10 @@
     if (route.item === page) moveOn(text);
     else toast(text, 'ok', 6000);
   }
-  async function screenAct(action) {
+  async function screenAct(action, at = '') {
     const page = route.item, host = e.meta.screen.host;
     try {
-      const res = await post('screen', { action, id: it.display_id });
+      const res = await post('screen', { action, id: it.display_id, ...(at ? { at } : {}) });
       decided(page, screenToast(res, 'You', host));
       onchange();
     } catch (err) {
@@ -631,8 +634,7 @@
       <div class="task-bar">
         <span class="faint">Asks for the screen on {e.meta.screen.host} for {e.meta.screen.minutes ? `${e.meta.screen.minutes} min` : e.meta.screen.for}</span>
         <span class="spacer"></span>
-        <button data-cmd="screen-grant" class="btn small primary" title="Hand it the screen now, or next if another agent holds it; a banner shows while it holds it" onclick={() => screenAct('grant')}>Approve</button>
-        <button data-cmd="screen-deny" class="btn small" onclick={() => screenAct('deny')}>Deny</button>
+        <ScreenApprove act={screenAct} />
       </div>
     {/if}
     {#if isQuestion && !item.answered && !retired && e.meta?.secret_use}
@@ -869,6 +871,10 @@
       </section>
     {/if}
 
+    {#if isQuestion && !item.answered && !retired && e.meta?.screen}
+      <!-- Again at the end, so a long request needs no scroll back up. -->
+      <div class="task-bar end-acts"><span class="spacer"></span><ScreenApprove act={screenAct} /></div>
+    {/if}
     <div class="foot">
       {#if isQuestion && !item.answered && !retired && !e.meta?.screen}
         {#if it.dismissed}

@@ -235,6 +235,9 @@ User side:
   agent-desk inbox [<path-prefix>] [--all]    interactive (needs fzf)
   agent-desk show [<path-prefix>|--mine] [--all] [--unfocused] [--host H] [--session S] [--deliverables unread|latest|all] [--format org|md|json]
   agent-desk screen grant|deny <q-id>   hand an agent the screen, or refuse it
+  agent-desk screen grant <q-id> --at 23:00
+                                      approve it for a later time (HH:MM or RFC 3339)
+  agent-desk screen cancel <q-id>      withdraw an approval still waiting; the agent is told
   agent-desk answer <id> [--behavior B] [--notify-desktop V] [--notify-remote V] 'text'
                                       record, then type it into the asking session; a
                                       superseded question (ask --key/--replaces) is refused: answer
@@ -1604,7 +1607,7 @@ func (a *App) cmdRead(args []string) error {
 		}
 	}
 	for _, id := range deny {
-		if _, err := a.screenDecide(id, false, "cli"); err != nil {
+		if _, err := a.screenDecide(id, false, time.Time{}, "cli"); err != nil {
 			return err
 		}
 	}

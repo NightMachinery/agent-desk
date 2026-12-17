@@ -67,7 +67,7 @@ const screenNudge = `Hold the screen only while your automation takes focus or n
 
 func (a *App) cmdScreen(args []string) error {
 	if len(args) == 0 {
-		return usagef("screen take|release|status|grant|deny|sweep; see agent-desk help")
+		return usagef("screen take|release|status|grant|deny|cancel|sweep; see agent-desk help")
 	}
 	rest := args[1:]
 	switch args[0] {
@@ -83,17 +83,40 @@ func (a *App) cmdScreen(args []string) error {
 		}
 		return a.screenSweeper()
 	case "grant", "deny":
+		o, err := parse(rest, nil, []string{"at"}, 1, 1)
+		if err != nil {
+			return err
+		}
+		var at time.Time
+		if s := o.vals["at"]; s != "" {
+			if args[0] == "deny" {
+				return usagef("--at is for grant: approve it for that time")
+			}
+			if at, err = screenAt(s, a.Now()); err != nil {
+				return err
+			}
+		}
+		out, err := a.screenDecide(o.pos[0], args[0] == "grant", at, "cli")
+		switch {
+		case err != nil:
+		case out["decision"] == "queue":
+			fmt.Fprintf(a.Stdout, "Approved: %s holds the screen until %s, so this request goes next.\n", out["after"], localHM(out["at"]))
+		case out["decision"] == "schedule":
+			fmt.Fprintf(a.Stdout, "Approved for %s: it gets the screen then.\n", screenWhen(a.Now(), mustTime(out["at"])))
+		}
+		return err
+	case "cancel":
 		o, err := parse(rest, nil, nil, 1, 1)
 		if err != nil {
 			return err
 		}
-		out, err := a.screenDecide(o.pos[0], args[0] == "grant", "cli")
-		if err == nil && out["decision"] == "queue" {
-			fmt.Fprintf(a.Stdout, "Approved: %s holds the screen until %s, so this request goes next.\n", out["after"], localHM(out["at"]))
+		if err := a.screenCancel(o.pos[0], "cli"); err != nil {
+			return err
 		}
-		return err
+		fmt.Fprintln(a.Stdout, "Withdrew the approval; its agent is told.")
+		return nil
 	}
-	return usagef("unknown screen command %q: take, release, status, grant or deny", args[0])
+	return usagef("unknown screen command %q: take, release, status, grant, deny or cancel", args[0])
 }
 
 func (a *App) screenTake(args []string) error {
@@ -189,6 +212,19 @@ func (a *App) screenTake(args []string) error {
 			}
 			if !o.bools["wait"] || waited+screenPoll > timeout {
 				return exitError{ScreenWaiting, "screen: approved, not yet yours. You get a message when the screen is yours, or wait for it with --wait."}
+			}
+			time.Sleep(screenPoll)
+			continue
+		}
+		if x, scheduled := st.ScheduledFor(from.Session); scheduled {
+			// Approved for a later time: not before then, even if the
+			// user is away.
+			if waited == 0 {
+				fmt.Fprintf(a.Stdout, "The user approved your request (%s) for %s: the screen is yours then, and a message tells you. Do not drive the GUI before that.\n",
+					d.Display(x.Request), screenWhen(d.Now, x.At))
+			}
+			if !o.bools["wait"] || waited+screenPoll > timeout {
+				return exitError{ScreenWaiting, "screen: approved for " + screenWhen(d.Now, x.At) + ", not yet yours. You get a message when the screen is yours."}
 			}
 			time.Sleep(screenPoll)
 			continue
@@ -507,9 +543,13 @@ func (a *App) screenNextEvents(d *desk.Desk, st desk.ScreenState, why string) []
 		hold = screenDefault
 	}
 	g := a.screenGrant(ident.From{}, x.Session, x.Reason, hold, "user", x.Request)
-	text := fmt.Sprintf("The screen on %s is yours now, until %s: the user approved your request while another agent held the screen, and %s. "+
+	how := "the user approved your request while another agent held the screen, and " + why
+	if !x.At.IsZero() {
+		how = "the user approved your request for " + x.At.Local().Format("15:04")
+	}
+	text := fmt.Sprintf("The screen on %s is yours now, until %s: %s. "+
 		"Run `agent-desk screen take --reason %s` again to put up the banner, and release it as soon as you are done.",
-		st.Host, a.Now().Add(hold).Local().Format("15:04"), why, shellQuote(x.Reason))
+		st.Host, a.Now().Add(hold).Local().Format("15:04"), how, shellQuote(x.Reason))
 	r, err := a.replyTo(d, fromOf(q), q.Host, q.Path, q, text, "screen", "", nil)
 	if err != nil {
 		return []store.Event{g}
@@ -625,6 +665,9 @@ func (a *App) screenStatus(args []string) error {
 	for _, x := range st.Queued {
 		fmt.Fprintf(a.Stdout, "Next, approved: %s (%s): %s\n", screenAgentName(d, x.Session), d.Display(x.Request), x.Reason)
 	}
+	for _, x := range st.Scheduled {
+		fmt.Fprintf(a.Stdout, "Approved for %s: %s (%s): %s\n", screenWhen(d.Now, x.At), screenAgentName(d, x.Session), d.Display(x.Request), x.Reason)
+	}
 	for _, q := range st.Requests {
 		fmt.Fprintf(a.Stdout, "Asking: %s %s\n", d.Display(q.ID), q.Title)
 	}
@@ -656,22 +699,49 @@ func (a *App) screenRequestOf(token string) (*desk.Desk, store.Event, error) {
 // and answers it, so its agent hears at once (the delivered answer says
 // what the desk did: screenNote). Only this denies: an answer in words
 // grants whatever it says (screenDecision). It returns the outcome
-// (screenOutcome).
-func (a *App) screenDecide(token string, grant bool, source string) (map[string]string, error) {
+// (screenOutcome). A grant with at approves it for that time (zero, or
+// within a minute: now).
+func (a *App) screenDecide(token string, grant bool, at time.Time, source string) (map[string]string, error) {
 	d, q, err := a.screenRequestOf(token)
 	if err != nil {
 		return nil, err
 	}
+	if !at.IsZero() && !at.After(d.Now.Add(time.Minute)) {
+		at = time.Time{}
+	}
+	if at.After(d.Now.Add(screenAtMax)) {
+		return nil, usagef("approve it for a time within %s", humanDur(screenAtMax))
+	}
 	text := "No, not now: keep off the screen."
 	if grant {
 		text = "Approved."
+		if !at.IsZero() {
+			text = "Approved for " + screenWhen(d.Now, at) + "."
+		}
 	}
 	evs, err := a.answerEvents(d, q, text, source, "", nil)
 	if err != nil {
 		return nil, err
 	}
-	if !grant {
+	switch {
+	case !grant:
 		evs[len(evs)-1] = a.screenDeny(q)
+	case !at.IsZero():
+		e := evs[len(evs)-1]
+		m := desk.Meta(e)
+		if m["action"] != "grant" && m["action"] != "queue" {
+			return nil, fmt.Errorf("approving %s: no screen decision", d.Display(q.ID))
+		}
+		hold := screenDefault
+		if sm, ok := desk.Meta(q)["screen"].(map[string]any); ok {
+			if h, err := time.ParseDuration(fmt.Sprint(sm["for"])); err == nil && h > 0 && h <= screenMax {
+				hold = h
+			}
+		}
+		m["action"], m["at"], m["for"] = "queue", at.UTC().Format(time.RFC3339), hold.String()
+		delete(m, "until")
+		e.Meta = meta(m)
+		evs[len(evs)-1] = e
 	}
 	if err := a.sendAnswer(d, q, evs, source); err != nil {
 		return nil, err
@@ -704,6 +774,9 @@ func (a *App) screenAnswer(token, text, source string) (map[string]string, error
 // ends}, or {decision: deny}.
 func screenOutcome(d *desk.Desk, se store.Event) map[string]string {
 	out := map[string]string{"decision": desk.MetaString(se, "action")}
+	if at := desk.MetaString(se, "at"); at != "" {
+		return map[string]string{"decision": "schedule", "at": at}
+	}
 	if u := desk.MetaString(se, "until"); u != "" {
 		out["until"] = u
 	}
@@ -841,7 +914,7 @@ func (a *App) screenSweeper() error {
 				return err
 			}
 		}
-		if len(st.Requests) == 0 && len(st.Queued) == 0 {
+		if len(st.Requests) == 0 && len(st.Queued) == 0 && len(st.Scheduled) == 0 {
 			return nil
 		}
 		if st.Hold == nil {
@@ -1039,6 +1112,10 @@ func screenNote(d *desk.Desk, q store.Event) string {
 	switch desk.MetaString(last, "action") {
 	case "queue":
 		st := d.Screen(host)
+		if x, ok := st.ScheduledFor(desk.MetaString(last, "holder")); ok && x.Request == q.ID {
+			return fmt.Sprintf("(From the desk: the user approves your request for %s: the screen on %s is yours then, "+
+				"and a message tells you. Do not drive the GUI before that.)", screenWhen(d.Now, x.At), host)
+		}
 		if x, ok := st.QueuedFor(desk.MetaString(last, "holder")); ok && x.Request == q.ID {
 			return fmt.Sprintf("(From the desk: this approves your request, but another agent holds the screen on %s, so you are next: "+
 				"you get the screen once %s, and a message then tells you. Do not drive the GUI before that.)", host, screenTurn(d, st, x.Session))
@@ -1050,6 +1127,85 @@ func screenNote(d *desk.Desk, q store.Event) string {
 		}
 	}
 	return ""
+}
+
+// screenAtMax is how far ahead the user may approve a request.
+const screenAtMax = 48 * time.Hour
+
+// screenAt reads the time an approval is for: HH:MM, its next occurrence
+// after now, or RFC 3339.
+func screenAt(s string, now time.Time) (time.Time, error) {
+	if t, err := time.Parse(time.RFC3339, s); err == nil {
+		return t, nil
+	}
+	c, err := time.ParseInLocation("15:04", s, time.Local)
+	if err != nil {
+		return time.Time{}, usagef("--at is a time, such as 23:00, or RFC 3339")
+	}
+	n := now.Local()
+	t := time.Date(n.Year(), n.Month(), n.Day(), c.Hour(), c.Minute(), 0, 0, time.Local)
+	if !t.After(n) {
+		t = t.AddDate(0, 0, 1)
+	}
+	return t, nil
+}
+
+// screenWhen writes t for the user: "23:00" today, else "Fri 09:00".
+func screenWhen(now, t time.Time) string {
+	n, l := now.Local(), t.Local()
+	if l.YearDay() == n.YearDay() && l.Year() == n.Year() {
+		return l.Format("15:04")
+	}
+	return l.Format("Mon 15:04")
+}
+
+func mustTime(s string) time.Time {
+	t, _ := time.Parse(time.RFC3339, s)
+	return t
+}
+
+// screenCancel withdraws the user's approval of request token, given for a
+// later time or queued behind another agent's hold, and tells its agent.
+func (a *App) screenCancel(token, source string) error {
+	d, q, err := a.screenRequestOf(token)
+	if err != nil {
+		return err
+	}
+	host, _ := desk.Meta(q)["screen"].(map[string]any)["host"].(string)
+	st := d.Screen(host)
+	var x desk.ScreenQueued
+	found := false
+	for _, y := range append(append([]desk.ScreenQueued{}, st.Queued...), st.Scheduled...) {
+		if y.Request == q.ID {
+			x, found = y, true
+		}
+	}
+	if !found {
+		return usagef("%s has no approval waiting: it was granted, denied or withdrawn", d.Display(q.ID))
+	}
+	e := a.event("screen", desk.ScreenPath(host), ident.Resolve(a.Env), source, map[string]any{"action": "unqueue", "request": q.ID, "by": "user"})
+	e.Ref = q.ID
+	evs := []store.Event{e}
+	when := "next"
+	if !x.At.IsZero() {
+		when = "for " + screenWhen(d.Now, x.At)
+	}
+	text := fmt.Sprintf("The user withdrew their approval of your request for the screen on %s (%s, approved %s): do not drive the GUI. "+
+		"If you still need it, run `agent-desk screen take` again to ask.", host, d.Display(q.ID), when)
+	r, err := a.replyTo(d, fromOf(q), q.Host, q.Path, q, text, "screen", "", nil)
+	if err == nil {
+		markAuto(&r, "screen-cancelled")
+		evs = append([]store.Event{r}, evs...)
+	}
+	if err := a.commit(evs, "-"); err != nil {
+		return err
+	}
+	if evs[0].Kind == "reply" {
+		if _, err := a.deliver(evs[0].ID); err != nil {
+			fmt.Fprintf(a.Stderr, "agent-desk: telling the agent its approval was withdrawn: %v\n", err)
+		}
+	}
+	return nil
 }
 
 func short8(s string) string {

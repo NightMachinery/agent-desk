@@ -1662,6 +1662,20 @@ it notifies nobody (it still shows in Needs you); if it is still waiting
 once the screen is free, because you came back, the next sweep raises its
 notifications as usual.
 
+To give it the screen later, say once you are done for the night, use
+**Approve at…** (`a`; the buttons also sit at the end of the request, so a
+long one needs no scroll back up): one tap on In 30 min, In 1 h or In 2 h,
+or type a time such as 23:00, taken as its next occurrence (and offered
+first next time). From the terminal: `agent-desk screen grant <q-id> --at
+23:00` (or an RFC 3339 time), at most 48 hours ahead. Until then the request
+leaves Needs you and is never granted unasked, even while you are away; the
+agent's `take` says it is approved for that time and asks nothing new. At
+that time it joins the line as if you had just approved it: it gets the
+screen at once if it is free, else when the holder lets go, and its agent
+gets a message. The strip above Needs you lists such approvals with
+**Withdraw** (`agent-desk screen cancel <q-id>`), which tells the agent; it
+must ask again.
+
 A grant lasts `--for` (30 minutes by default, at most 2 hours); `take` again
 renews it. While an agent holds the screen, the dashboard shows who, why and
 until when above Needs you, with **Take it back**, which releases it (the
