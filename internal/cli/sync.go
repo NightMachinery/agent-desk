@@ -647,6 +647,46 @@ func (s *server) syncTookIn(app *App, added []store.Event) {
 	s.wakeSendQueue()
 }
 
+// sendFiles stores files on the peer that it lacks (an action's
+// attachments, stoppedsync.go).
+func (p *syncPeer) sendFiles(ctx context.Context, files []media.Ref) error {
+	for _, r := range files {
+		if err := p.do(ctx, "HEAD", "/api/sync/media/"+r.File(), nil, nil, "", nil); err == nil {
+			continue
+		}
+		src, err := os.Open(r.Path(p.a.Home))
+		if err != nil {
+			return fmt.Errorf("%s: %v", r.Name, err)
+		}
+		err = p.do(ctx, "PUT", "/api/sync/media/"+r.File(), nil, src, "application/octet-stream", nil)
+		src.Close()
+		if err != nil {
+			return fmt.Errorf("%s: %v", r.Name, err)
+		}
+	}
+	return nil
+}
+
+// fetchFiles copies from the peer the files this desk lacks.
+func (p *syncPeer) fetchFiles(ctx context.Context, files []media.Ref) error {
+	for _, r := range files {
+		if !media.ValidFile(r.File()) {
+			return fmt.Errorf("%q is not a media file", r.Name)
+		}
+		if _, err := os.Stat(r.Path(p.a.Home)); err == nil {
+			continue
+		}
+		var buf bytes.Buffer
+		if err := p.do(ctx, "GET", "/api/sync/media/"+r.File(), nil, nil, "", &buf); err != nil {
+			return fmt.Errorf("%s: %v", r.Name, err)
+		}
+		if err := media.Put(p.a.Home, r.File(), &buf); err != nil {
+			return fmt.Errorf("%s: %v", r.Name, err)
+		}
+	}
+	return nil
+}
+
 // apiSyncMedia: GET /api/sync/media lists the attachments here; GET and PUT
 // /api/sync/media/{file} read and store one (Put checks its hash).
 func (s *server) apiSyncMedia(w http.ResponseWriter, r *http.Request) {
@@ -668,7 +708,7 @@ func (s *server) apiSyncMedia(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string][]string{"files": files})
 	case !media.ValidFile(file):
 		jsonError(w, http.StatusBadRequest, "not a media file name")
-	case r.Method == http.MethodGet:
+	case r.Method == http.MethodGet || r.Method == http.MethodHead:
 		f, err := os.Open(filepath.Join(media.Dir(s.a.Home), file))
 		if err != nil {
 			jsonError(w, http.StatusNotFound, "no such file here")

@@ -19,7 +19,6 @@
   import ProviderPicker from './ProviderPicker.svelte';
   import VoiceArea from './VoiceArea.svelte';
   import { WAIT_VOICE } from '../lib/why.js';
-  import { desk } from '../lib/desk.svelte.js';
   import { Uploads } from '../lib/uploads.svelte.js';
   import AttachChips from './AttachChips.svelte';
 
@@ -55,10 +54,9 @@
 
   const chosen = $derived(list.filter((a) => !skipped.has(a.paseo)));
   const groups = $derived(byHost(chosen));
-  // Files attached to the instructions: uploaded here, so only a care-taker
-  // on this machine can read them.
+  // Files attached to the instructions: uploaded here, and sent along to
+  // the other machine for a care-taker there.
   const files = new Uploads();
-  const remoteHost = $derived(groups.map(([h]) => h).find((h) => h && h !== desk.host) ?? '');
   const remote = (a) => !!a.host && !!host && a.host !== host;
   const theirs = $derived(new Set(list.map((a) => a.provider)));
   const profile = $derived(profileOf(provider, model, thinking));
@@ -80,7 +78,6 @@
   async function start(e) {
     e?.preventDefault();
     if (!profile || starting || !chosen.length || textWaits || files.uploading) return;
-    if (files.refs.length && remoteHost) return void (failed = `Files attached here stay on ${desk.host}; a care-taker on ${remoteHost} cannot read them. Remove them, or pick only this machine's agents.`);
     starting = true;
     failed = '';
     const several = groups.length > 1;

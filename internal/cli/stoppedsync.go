@@ -17,6 +17,7 @@ import (
 
 	"github.com/NightMachinery/agent-desk/internal/desk"
 	"github.com/NightMachinery/agent-desk/internal/ident"
+	"github.com/NightMachinery/agent-desk/internal/media"
 )
 
 // Every machine's stopped agents, on every desk. A machine's stopped list
@@ -87,6 +88,10 @@ type stoppedAct struct {
 	// caretaker: the agents it covers, and the user's instructions for it.
 	Targets []string `json:"targets,omitempty"`
 	Note    string   `json:"note,omitempty"`
+	// Media: files attached to Note, uploads on the asking machine. The
+	// asker sends them to the desk it posts the action to; a machine handed
+	// the action in a poll answer fetches them from that desk first.
+	Media []media.Ref `json:"media,omitempty"`
 	// login-finish, login-status and login-cancel: the login (login.go),
 	// and the code its sign-in page gave. login-start logs Profile in.
 	// codex-use and codex-forget: Profile is the Codex account.
@@ -291,7 +296,11 @@ func (s *server) runAct(app *App, act stoppedAct) (string, error) {
 		return app.quotaAct(act.Action, act.Paseo, act.Profile, false)
 	case "caretaker":
 		defer s.expireQuota()
-		return app.caretakerStart(act.Targets, act.Profile, act.Note, false)
+		note, err := app.caretakerBrief(act.Note, act.Media)
+		if err != nil {
+			return "", err
+		}
+		return app.caretakerStart(act.Targets, act.Profile, note, false)
 	case "caretaker-release":
 		defer s.expireQuota()
 		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
@@ -355,7 +364,11 @@ func (s *server) actOn(app *App, act stoppedAct) (string, error) {
 	var r stoppedResult
 	ctx, cancel := context.WithTimeout(context.Background(), stoppedActWait+15*time.Second)
 	defer cancel()
-	if err := app.syncPeerFor(*via, token).do(ctx, "POST", "/api/sync/act", nil, bytes.NewReader(body), "application/json", &r); err != nil {
+	peer := app.syncPeerFor(*via, token)
+	if err := peer.sendFiles(ctx, act.Media); err != nil {
+		return "", fmt.Errorf("sending the attached files to %s: %v", via.Host, err)
+	}
+	if err := peer.do(ctx, "POST", "/api/sync/act", nil, bytes.NewReader(body), "application/json", &r); err != nil {
 		return "", fmt.Errorf("asking %s: %v", via.Host, err)
 	}
 	if r.Error != "" {
@@ -584,6 +597,8 @@ func (s *server) stoppedPeerLoop(ctx context.Context, t syncTarget, token, hub s
 			res := stoppedResult{ID: act.ID}
 			if act.Host != app.Host || !remoteActions[act.Action] {
 				res.Error = fmt.Sprintf("%s does not run %q for %s", app.Host, act.Action, act.Host)
+			} else if err := app.syncPeerFor(t, token).fetchFiles(ctx, act.Media); err != nil {
+				res.Error = fmt.Sprintf("fetching the attached files from %s: %v", t.Host, err)
 			} else {
 				aapp, _, _ := s.userApp()
 				note, err := s.runAct(aapp, act)

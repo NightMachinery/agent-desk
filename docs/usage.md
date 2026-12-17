@@ -379,9 +379,12 @@ files alone. The other text boxes take files the same way:
   goes with the message telling the task's agent.
 - **A choices question's notes:** a file pasted or dropped into a note joins
   the answer box's files, so the answer carries it.
-- **Care-taker…** instructions: the care-taker gets the files' paths. Only a
-  care-taker on the dashboard's own machine can read them, so the dialog
-  refuses files for another machine's agents. From the CLI, `answer` and `reply` take `--attach FILE`, with
+- **Care-taker…** instructions: the care-taker gets the files' paths. For
+  another machine's agents, the files go along with the request (to the
+  desk it is posted to, and from there to the machine that fetches it), so
+  the paths are on the care-taker's own machine.
+
+From the CLI, `answer` and `reply` take `--attach FILE`, with
 `--caption` optional. The session gets the message followed by the files'
 paths on its machine, one per line with type, size and caption, so the
 agent reads them as files. An answer for a session on another machine waits

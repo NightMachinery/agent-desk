@@ -5,10 +5,13 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/NightMachinery/agent-desk/internal/media"
 )
 
 // Each machine's stopped agents reach the other machine's dashboard, and the
@@ -34,7 +37,7 @@ func TestStoppedAcrossMachines(t *testing.T) {
 	var hdA http.Handler
 	tsA := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hdA.ServeHTTP(w, r) }))
 	defer tsA.Close()
-	cfg := "[quota]\nstopped_command = 'printf STOPPED'\n[sync]\nmode = \"hub\"\nhub = \"host-a\"\n[sync.peers]\n" +
+	cfg := "[quota]\nstopped_command = 'printf STOPPED'\n[tasks]\nlaunch_command = 'printf LAUNCH'\n[sync]\nmode = \"hub\"\nhub = \"host-a\"\n[sync.peers]\n" +
 		"host-a = \"" + tsA.URL + "/\"\nhost-b = \"http://127.0.0.1:9/\"\n"
 	writeSyncConfig(t, h, cfg)
 	writeSyncConfig(t, &hb, cfg)
@@ -113,6 +116,32 @@ func TestStoppedAcrossMachines(t *testing.T) {
 	code, body, _ = do(t, hdA, "POST", "/api/quota", `{"action":"resume","id":"`+onB+`","host":"host-z"}`, dashboard)
 	if code == 200 || !strings.Contains(body, "is host-z awake?") {
 		t.Fatalf("an unknown machine: %d %s", code, body)
+	}
+
+	// A care-taker with a file attached, for another machine's agent, both
+	// ways: the file goes along, and the brief names its path there.
+	up := map[string]string{"X-Agent-Desk": "1", "Content-Type": "application/octet-stream", "Origin": "http://example.com"}
+	for _, way := range []struct {
+		from, to http.Handler
+		home     string
+		agent    string
+		host     string
+		png      []byte
+	}{{hdA, hdB, hb.desk, onB, "host-b", tinyPNG}, {hdB, hdA, h.desk, onA, "host-a", append(append([]byte{}, tinyPNG...), 0)}} {
+		code, body, _ := do(t, way.from, "POST", "/api/upload?name=shot.png", string(way.png), up)
+		if code != 200 {
+			t.Fatalf("upload: %d %s", code, body)
+		}
+		var res struct{ Ref media.Ref }
+		must(t, json.Unmarshal([]byte(body), &res))
+		ref, _ := json.Marshal(res.Ref)
+		code, body, _ = do(t, way.from, "POST", "/api/quota", `{"action":"caretaker","targets":["`+way.agent+`"],"host":"`+way.host+`","text":"Read the shot.","media":[`+string(ref)+`]}`, dashboard)
+		if code != 200 {
+			t.Fatalf("care-taker on %s with a file: %d %s", way.host, code, body)
+		}
+		if _, err := os.Stat(res.Ref.Path(way.home)); err != nil {
+			t.Fatalf("the file did not reach %s: %v", way.host, err)
+		}
 	}
 
 	// Dismissing is the viewing desk's own, for another machine's agent too.
