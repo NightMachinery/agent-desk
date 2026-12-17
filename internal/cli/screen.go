@@ -220,8 +220,9 @@ func (a *App) screenTake(args []string) error {
 			// Approved for a later time: not before then, even if the
 			// user is away.
 			if waited == 0 {
-				fmt.Fprintf(a.Stdout, "The user approved your request (%s) for %s: the screen is yours then, and a message tells you. Do not drive the GUI before that.\n",
-					d.Display(x.Request), screenWhen(d.Now, x.At))
+				fmt.Fprintf(a.Stdout, "The user approved your request (%s) for %s: the screen is yours then, and a message tells you. "+
+					"Do not drive the GUI before that, and do not ask again: do other work, or stop until the message comes.\n",
+					d.Display(x.Request), screenWhenIn(d.Now, x.At))
 			}
 			if !o.bools["wait"] || waited+screenPoll > timeout {
 				return exitError{ScreenWaiting, "screen: approved for " + screenWhen(d.Now, x.At) + ", not yet yours. You get a message when the screen is yours."}
@@ -716,7 +717,7 @@ func (a *App) screenDecide(token string, grant bool, at time.Time, source string
 	if grant {
 		text = "Approved."
 		if !at.IsZero() {
-			text = "Approved for " + screenWhen(d.Now, at) + "."
+			text = "Approved for " + screenWhenIn(d.Now, at) + "."
 		}
 	}
 	evs, err := a.answerEvents(d, q, text, source, "", nil)
@@ -732,12 +733,7 @@ func (a *App) screenDecide(token string, grant bool, at time.Time, source string
 		if m["action"] != "grant" && m["action"] != "queue" {
 			return nil, fmt.Errorf("approving %s: no screen decision", d.Display(q.ID))
 		}
-		hold := screenDefault
-		if sm, ok := desk.Meta(q)["screen"].(map[string]any); ok {
-			if h, err := time.ParseDuration(fmt.Sprint(sm["for"])); err == nil && h > 0 && h <= screenMax {
-				hold = h
-			}
-		}
+		hold := screenHoldOf(q)
 		m["action"], m["at"], m["for"] = "queue", at.UTC().Format(time.RFC3339), hold.String()
 		delete(m, "until")
 		e.Meta = meta(m)
@@ -1113,8 +1109,11 @@ func screenNote(d *desk.Desk, q store.Event) string {
 	case "queue":
 		st := d.Screen(host)
 		if x, ok := st.ScheduledFor(desk.MetaString(last, "holder")); ok && x.Request == q.ID {
-			return fmt.Sprintf("(From the desk: the user approves your request for %s: the screen on %s is yours then, "+
-				"and a message tells you. Do not drive the GUI before that.)", screenWhen(d.Now, x.At), host)
+			return fmt.Sprintf("(From the desk: the user approved your request for the screen on %s: it is yours at %s, for up to %s. "+
+				"It is settled: do not ask again, and do not wait for it with `screen take --wait`. Until then keep off the GUI, "+
+				"and do other work or stop. At %s the desk hands you the screen and a message tells you so; "+
+				"then run `agent-desk screen take --reason %s` to put up the banner, and release it as soon as you are done.)",
+				host, screenWhenIn(d.Now, x.At), humanDur(screenHoldOf(q)), x.At.Local().Format("15:04"), shellQuote(x.Reason))
 		}
 		if x, ok := st.QueuedFor(desk.MetaString(last, "holder")); ok && x.Request == q.ID {
 			return fmt.Sprintf("(From the desk: this approves your request, but another agent holds the screen on %s, so you are next: "+
@@ -1127,6 +1126,16 @@ func screenNote(d *desk.Desk, q store.Event) string {
 		}
 	}
 	return ""
+}
+
+// screenHoldOf is how long request q asked to hold the screen.
+func screenHoldOf(q store.Event) time.Duration {
+	if sm, ok := desk.Meta(q)["screen"].(map[string]any); ok {
+		if h, err := time.ParseDuration(fmt.Sprint(sm["for"])); err == nil && h > 0 && h <= screenMax {
+			return h
+		}
+	}
+	return screenDefault
 }
 
 // screenAtMax is how far ahead the user may approve a request.
@@ -1150,13 +1159,40 @@ func screenAt(s string, now time.Time) (time.Time, error) {
 	return t, nil
 }
 
-// screenWhen writes t for the user: "23:00" today, else "Fri 09:00".
+// screenWhen writes t for the user: "23:00" today, "tomorrow 09:00",
+// else "Fri 18 Dec 09:00".
 func screenWhen(now, t time.Time) string {
 	n, l := now.Local(), t.Local()
-	if l.YearDay() == n.YearDay() && l.Year() == n.Year() {
+	day := func(x time.Time) time.Time { return time.Date(x.Year(), x.Month(), x.Day(), 0, 0, 0, 0, time.Local) }
+	switch day(l).Sub(day(n)).Round(time.Hour) {
+	case 0:
 		return l.Format("15:04")
+	case 24 * time.Hour:
+		return "tomorrow " + l.Format("15:04")
 	}
-	return l.Format("Mon 15:04")
+	return l.Format("Mon 2 Jan 15:04")
+}
+
+// screenWhenIn is screenWhen with how long until then: "23:00 (in 9 h 20 min)".
+func screenWhenIn(now, t time.Time) string {
+	if !t.After(now) {
+		return screenWhen(now, t)
+	}
+	return screenWhen(now, t) + " (in " + humanDur(t.Sub(now).Round(time.Minute)) + ")"
+}
+
+// screenLastAt is the time the user last approved a screen request for
+// (RFC 3339), on any machine: the dashboard offers it first for the next.
+func screenLastAt(d *desk.Desk) string {
+	last := ""
+	for _, e := range d.Events {
+		if e.Kind == "screen" && desk.MetaString(e, "action") == "queue" {
+			if at := desk.MetaString(e, "at"); at != "" {
+				last = at
+			}
+		}
+	}
+	return last
 }
 
 func mustTime(s string) time.Time {

@@ -327,6 +327,7 @@
  :screen
  {"y"       :screen-grant
   "a"       :screen-grant-at
+  "l"       :screen-grant-last
   "n"       :screen-deny
   "s"       :screen-ask}
 

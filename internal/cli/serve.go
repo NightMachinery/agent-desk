@@ -1697,6 +1697,9 @@ type itemResponse struct {
 	// Subtasks are the task's steps (task add --parent), finished ones too.
 	Subtasks    []desk.Task `json:"subtasks,omitempty"`
 	LaunchReady bool        `json:"launch_ready,omitempty"`
+	// ScreenLastAt, on an open screen request: the time the user last
+	// approved a request for (Approve at…), offered first for this one.
+	ScreenLastAt string `json:"screen_last_at,omitempty"`
 	// Refs resolves the id mentions in the item and its thread.
 	Refs map[string]Ref `json:"refs,omitempty"`
 }
@@ -1746,6 +1749,9 @@ func (s *server) apiItem(w http.ResponseWriter, r *http.Request) {
 			resp.LaunchReady = c.Tasks.LaunchCommand != ""
 		}
 		s.mu.Unlock()
+	}
+	if e.Kind == "ask" && desk.Meta(e)["screen"] != nil && !resp.Answered {
+		resp.ScreenLastAt = screenLastAt(d)
 	}
 	if desk.IsSlotKind(e.Kind) {
 		resp.Slot = desk.SlotName(e)

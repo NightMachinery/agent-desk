@@ -708,8 +708,12 @@ func TestScreenApprovalForLater(t *testing.T) {
 			answer = d.ByID[q.AnswerID]
 		}
 	}
-	if text := DeliveryText(d, ra, answer); !strings.Contains(text, "Approved for") || !strings.Contains(text, "is yours then") {
+	if text := DeliveryText(d, ra, answer); !strings.Contains(text, "Approved for") || !strings.Contains(text, "it is yours at") || !strings.Contains(text, "do not ask again") {
 		t.Fatalf("A hears: %s", text)
+	}
+	// The next request is offered the same time.
+	if got := screenLastAt(d); got != at.UTC().Format(time.RFC3339) {
+		t.Fatalf("last time: %q", got)
 	}
 	if out := h.ok(nil, "", "screen", "status"); !strings.Contains(out, "Approved for") {
 		t.Fatalf("status: %s", out)

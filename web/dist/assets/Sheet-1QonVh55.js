@@ -333,6 +333,7 @@ import{t as e}from"./rolldown-runtime-4tVxZq34.js";import{$ as t,B as n,L as r,P
  :screen
  {"y"       :screen-grant
   "a"       :screen-grant-at
+  "l"       :screen-grant-last
   "n"       :screen-deny
   "s"       :screen-ask}
 

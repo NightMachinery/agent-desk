@@ -693,6 +693,7 @@ C('send-menu', 'Send how? (steer, queue, interrupt)', () => click('send-menu', '
 C('attach', 'Attach a file to the message', () => click('attach'), tagged('attach', 'a message box'));
 C('screen-grant', 'Screen request: grant it', () => click('screen-grant'), tagged('screen-grant', 'an open screen request'));
 C('screen-grant-at', 'Screen request: approve it for a later time (Approve at…)', () => click('screen-grant-at'), tagged('screen-grant-at', 'an open screen request'));
+C('screen-grant-last', 'Screen request: approve it for the time you approved last', () => click('screen-grant-last', 'No time approved before'), tagged('screen-grant-last', 'an open screen request, once you have approved one for a later time'));
 C('screen-deny', 'Screen request: deny it', () => click('screen-deny'), tagged('screen-deny', 'an open screen request'));
 C('screen-ask', 'Screen request: send what the answer box holds to the agent as a question, without deciding', () => click('screen-ask'), tagged('screen-ask', 'an open screen request whose agent can be messaged'));
 C('secret-give', 'Secret asked for: give the value typed in its field', () => click('secret-give'), tagged('secret-give', 'a question asking for a secret'));

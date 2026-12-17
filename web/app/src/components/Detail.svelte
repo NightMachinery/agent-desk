@@ -634,7 +634,7 @@
       <div class="task-bar">
         <span class="faint">Asks for the screen on {e.meta.screen.host} for {e.meta.screen.minutes ? `${e.meta.screen.minutes} min` : e.meta.screen.for}</span>
         <span class="spacer"></span>
-        <ScreenApprove act={screenAct} />
+        <ScreenApprove act={screenAct} lastAt={item.screen_last_at} />
       </div>
     {/if}
     {#if isQuestion && !item.answered && !retired && e.meta?.secret_use}
@@ -873,7 +873,7 @@
 
     {#if isQuestion && !item.answered && !retired && e.meta?.screen}
       <!-- Again at the end, so a long request needs no scroll back up. -->
-      <div class="task-bar end-acts"><span class="spacer"></span><ScreenApprove act={screenAct} /></div>
+      <div class="task-bar end-acts"><span class="spacer"></span><ScreenApprove act={screenAct} lastAt={item.screen_last_at} /></div>
     {/if}
     <div class="foot">
       {#if isQuestion && !item.answered && !retired && !e.meta?.screen}
