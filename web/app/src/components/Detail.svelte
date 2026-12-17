@@ -847,6 +847,10 @@
           ondiscard={discarded}
           alongside={e.meta?.screen && item.target ? asking : []}
         />
+        {#if e.meta?.screen}
+          <!-- Again at the Answer box, where a decision is made. -->
+          <div class="task-bar end-acts"><span class="spacer"></span><ScreenApprove act={screenAct} lastAt={item.screen_last_at} /></div>
+        {/if}
       </section>
     {/if}
 
@@ -871,10 +875,6 @@
       </section>
     {/if}
 
-    {#if isQuestion && !item.answered && !retired && e.meta?.screen}
-      <!-- Again at the end, so a long request needs no scroll back up. -->
-      <div class="task-bar end-acts"><span class="spacer"></span><ScreenApprove act={screenAct} lastAt={item.screen_last_at} /></div>
-    {/if}
     <div class="foot">
       {#if isQuestion && !item.answered && !retired && !e.meta?.screen}
         {#if it.dismissed}
