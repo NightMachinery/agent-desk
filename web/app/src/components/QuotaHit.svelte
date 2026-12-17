@@ -511,11 +511,16 @@
     margin-top: 2px;
   }
   .btns {
-    /* the buttons wrap as one group, kept to the right */
+    /* the buttons go to the right of the toggles, and wrap among
+       themselves when the card is too narrow for one line */
     display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     gap: 8px;
     align-items: center;
     margin-left: auto;
+    min-width: 0;
+    max-width: 100%;
   }
   .toggle {
     display: inline-flex;
