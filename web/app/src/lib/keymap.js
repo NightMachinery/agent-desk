@@ -22,7 +22,7 @@ import {
   commands, commandItems, keysOf, keyFor, applies, describeKey, describeCommand, setVisual, syncMode, selectedField, selectField,
 } from './keys.svelte.js';
 import { failed } from './errors.svelte.js';
-import { openCodexAccounts } from './codex.svelte.js';
+import { openCodexAccounts, codexUi } from './codex.svelte.js';
 import { killBackward } from './killbackward.js';
 import { PLACES, load as loadRecent, use as useRecent, byRecent } from './recent.js';
 import { taskForm } from './taskform.js';
@@ -539,6 +539,10 @@ C('section-order', "Order the list's sections (Settings; every device)", () => o
 C('nav-criteria', 'Auto-navigation: order the criteria n and moving on go by (fewer views, kind, nearness, age; Settings; every device)', () => orderCard('nav-criteria'));
 C('nav-criteria-reset', 'Auto-navigation: put the criteria back in the default order', () => setNav({ order: null }));
 C('nav-order', 'Auto-navigation: order the kinds n and moving on go to first (Settings; every device)', () => orderCard('nav-order'));
+C('quota-reserve', 'Quota reserve: keep a share of chosen accounts (a Codex account, a Claude seat) for your own chats on the web or in the apps; Paseo agents stop short of it (Settings)', () => {
+  codexUi.open = false;
+  orderCard('quota-reserve');
+});
 C('reminders', 'Reminders to agents and the prompt templates the desk sends (Settings)', () => orderCard('reminders'));
 C('nav-order-reset', 'Auto-navigation: put the kinds back in the default order', () => setNav({ kinds: null }));
 C('nav-views', 'Auto-navigation: toggle fewer views first', () => {

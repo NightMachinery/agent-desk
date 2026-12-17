@@ -152,6 +152,7 @@
   "SPC o m" :sync
   "SPC o u" :spend
   "SPC o c" :codex-accounts
+  "SPC o q" :quota-reserve
   "SPC o k" :secrets
   "SPC o b" :bin
   "SPC o r" :recordings

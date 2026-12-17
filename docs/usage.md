@@ -1906,8 +1906,10 @@ Paseo agent.
 
 Name accounts as agent-quotas does (`agent-quotas status`). A bare name
 keeps 10% of each window (5h and weekly); `=15` keeps 15%; `/weekly=20`
-sets one window apart. The global Settings page has a field for it, and
-says which accounts are past their reserve and which agents are paused.
+sets one window apart. The global Settings page has a field for it
+(M-x `quota-reserve`, `SPC o q`, or **Set the reserve…** in the Codex
+accounts dialog, which shows the current value), and says which accounts
+are past their reserve and which agents are paused.
 
 Each machine's desk server checks once a minute:
 

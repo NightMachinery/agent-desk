@@ -158,6 +158,7 @@ import{t as e}from"./rolldown-runtime-4tVxZq34.js";import{$ as t,B as n,L as r,P
   "SPC o m" :sync
   "SPC o u" :spend
   "SPC o c" :codex-accounts
+  "SPC o q" :quota-reserve
   "SPC o k" :secrets
   "SPC o b" :bin
   "SPC o r" :recordings

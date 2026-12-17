@@ -20,6 +20,7 @@
   import { codexUi } from '../lib/codex.svelte.js';
   import { hostOrder, accountRows, loginSteps, cellState, aliasProblem, signedIn } from '../lib/codexaccounts.js';
   import Sheet from './Sheet.svelte';
+  import { runCommand } from '../lib/keys.svelte.js';
 
   const POLL_MS = 2500;
 
@@ -31,6 +32,12 @@
   let adding = $state('');
   let busy = $state('');
   let now = $state(Date.now());
+  // The quota reserve (quota.reserve), shown so it is found from here.
+  let reserveValue = $state(/** @type {string | null} */ (null));
+  $effect(() => {
+    if (!codexUi.open) return;
+    get('reserve').then((r) => (reserveValue = r?.value ?? 'off'), () => (reserveValue = 'off'));
+  });
 
   // The sign-in under way: its steps (one per account), the one shown, and
   // that step's logins, one per machine.
@@ -314,6 +321,10 @@
         <input class="input mono" bind:value={adding} placeholder="a short name for another account" autocomplete="off" autocapitalize="off" spellcheck="false" />
         <button type="submit" class="btn small" data-keys="none" {...off('Add an account to sign in', [!!aliasProblem(adding.trim(), rows), aliasProblem(adding.trim(), rows)])}>Add account</button>
       </form>
+      <p class="small reserve">
+        <span>Kept for your own chats (web, apps): {reserveValue === null ? '…' : reserveValue === 'off' || !reserveValue ? 'nothing; agents may use every account to its limit' : reserveValue}.</span>
+        <button data-cmd="quota-reserve" type="button" class="btn small ghost" title="Keep a share of chosen accounts for your own chats: Paseo agents stop short of it (the setting quota.reserve)" onclick={() => runCommand('quota-reserve')}>Set the reserve…</button>
+      </p>
       <p class="faint small">Each machine keeps its own logins: an account is signed in once per machine. Only its email, plan and quota are shown here; no login leaves its machine.</p>
     {/if}
 
@@ -497,5 +508,11 @@
     height: 96px;
     border-radius: 10px;
     background: var(--sunken);
+  }
+  .reserve {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
   }
 </style>

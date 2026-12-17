@@ -221,7 +221,7 @@
           </div>
         {:else if k.key === 'quota.reserve'}
           <div class="dest">
-            <input class="input" bind:value={reserveText} placeholder="e.g. codex:cis, claude:work=15, codex:fm/weekly=20" disabled={busy} />
+            <input class="input" data-cmd="quota-reserve" bind:value={reserveText} placeholder="e.g. codex:cis, claude:work=15, codex:fm/weekly=20" disabled={busy} />
             <button data-keys="none" class="btn small" {...off(undefined, [busy, BUSY], [(reserveText.trim() || 'off') === k.value, 'Unchanged'])} onclick={() => save(k, reserveText.trim() || 'off')}>Save</button>
           </div>
           <div class="faint small">Accounts as agent-quotas names them; a bare name keeps 10% of each window, <span class="mono">=15</span> keeps 15%, <span class="mono">/weekly=20</span> sets one window. Past it, Paseo agents on the account are paused (Codex ones move to another account when rotation is on) and resumed once it is clear.</div>
