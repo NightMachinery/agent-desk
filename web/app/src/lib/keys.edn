@@ -377,7 +377,8 @@
   "t"       :push-test
   "l"       :push-logs
   "b"       :push-brave-setting
-  "T"       :toasts-at}
+  "T"       :toasts-at
+  "m"       :animations}
 
  :verbatim
  {"m"       :verbatim-more}

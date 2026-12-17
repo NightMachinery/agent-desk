@@ -131,7 +131,7 @@
     const leave = route.all || route.hour ? [] : READ_LEAVES;
     // Rows that will leave fold away first, so the list closes up instead
     // of jumping.
-    const unfold = leave.length ? await foldAway(targets, listBody) : () => {};
+    const unfold = leave.length ? await foldAway(targets, ui.animate, listBody) : () => {};
     try {
       await act(targets, { unread: false }, leave, () => post('read', { targets }));
       requestAnimationFrame(unfold);

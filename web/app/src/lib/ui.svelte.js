@@ -78,6 +78,10 @@ export const ui = $state({
   // above the controls there; top docks them as a strip that pushes the
   // page down. A wide screen always floats them at the bottom.
   toastsAt: saved.toastsAt === 'top' ? 'top' : 'bottom',
+  // Whether the dashboard animates (rows folding away when marked read, a
+  // repeated toast's bump). The dashboard's own setting: the system's
+  // reduce-motion setting does not turn it off.
+  animate: saved.animate ?? true,
   // Sections folded away, by name: needs, pinned, responses, new, runs;
   // and run headings within a section, as group:<section>:<project>/<run>.
   collapsed: saved.collapsed ?? {},
@@ -101,6 +105,7 @@ export function saveUI() {
         nextAfterQuestion: ui.nextAfterQuestion,
         nextAfterMessage: ui.nextAfterMessage,
         toastsAt: ui.toastsAt,
+        animate: ui.animate,
         collapsed: ui.collapsed,
         deliverablesShow: ui.deliverablesShow,
         tasksShow: ui.tasksShow,

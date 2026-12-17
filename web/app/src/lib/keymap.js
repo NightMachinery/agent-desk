@@ -583,6 +583,11 @@ C('toasts-at', 'Settings: toasts on a phone at the bottom or docked at the top',
   saveUI();
   say(ui.toastsAt === 'top' ? 'Toasts on a phone: docked at the top' : 'Toasts on a phone: at the bottom');
 }, tagged('toasts-at', 'Settings'));
+C('animations', 'Settings: animations on or off (rows folding away, toasts bumping)', () => {
+  ui.animate = !ui.animate;
+  saveUI();
+  say(ui.animate ? 'Animations on' : 'Animations off');
+}, tagged('animations', 'Settings'));
 C('secrets', 'Secrets: what agents were given, who may use them, until when; revoke one', () => go({ item: '', secrets: true }));
 /** Click the button cmd of the entry (matching sel) that has focus. */
 function focusedClick(sel, cmd) {

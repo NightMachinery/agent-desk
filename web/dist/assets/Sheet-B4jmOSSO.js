@@ -383,7 +383,8 @@ import{t as e}from"./rolldown-runtime-4tVxZq34.js";import{$ as t,B as n,L as r,P
   "t"       :push-test
   "l"       :push-logs
   "b"       :push-brave-setting
-  "T"       :toasts-at}
+  "T"       :toasts-at
+  "m"       :animations}
 
  :verbatim
  {"m"       :verbatim-more}

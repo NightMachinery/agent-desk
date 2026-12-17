@@ -771,8 +771,9 @@ Pinning undefers, and deferring unpins. Tasks keep their own Defer.
 Items you mark read with a
 section's mark-all button or the selection's Mark read leave the list at
 once; if the desk refuses, they come back with the error. Those marked
-with a heading's button first fold away (a fifth of a second; none when
-the system asks for reduced motion), with a group's heading once it is
+with a heading's button first fold away (a fifth of a second; none with
+Settings, Animations off, a setting of each device that the system's
+reduce-motion setting does not change), with a group's heading once it is
 empty, so the list closes up instead of jumping.
 An item id written in any text on the desk ("see q-8tqk", or `` `q-8tqk` ``
 alone in code) links to that item; hover it for the title and state. Only
@@ -806,7 +807,10 @@ Previous and Next, the docked message box and the list's selection bar. On
 a phone (or a window up to 900 px wide) Settings, "Toasts on a phone" (`,
 T`), can dock them at the top instead, as a strip that pushes the page down
 while they show, so they cover nothing. A tap on a toast (outside its
-button) closes it.
+button) closes it. Settings, "Animations" (`, m`, per device), turns the
+dashboard's animations off: rows marked read leave at once and a repeated
+toast does not bump. It is the dashboard's own setting, so the system's
+reduce-motion setting leaves it on.
 An item the page moved you to, or that `n` or `N` opened (see
 [keyboard.md](keyboard.md)), is not marked read just by being shown: it
 becomes read once you act on it (answer, message) or move on from it (to

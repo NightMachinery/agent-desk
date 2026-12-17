@@ -6,7 +6,6 @@
 
 const FOLD_MS = 200;
 
-const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** The elements to fold for these display ids: their rows, and the heading
  * and box of any group they empty. */
@@ -28,8 +27,14 @@ export function foldTargets(root, ids) {
   return out;
 }
 
-export async function foldAway(ids, root = typeof document === 'object' ? document : null) {
-  if (!root || reduced()) return () => {};
+/**
+ * animate false (Settings, Animations off): nothing folds, the rows just leave.
+ * @param {string[]} ids
+ * @param {boolean} [animate]
+ * @param {ParentNode | null} [root]
+ */
+export async function foldAway(ids, animate = true, root = typeof document === 'object' ? document : null) {
+  if (!root || !animate) return () => {};
   const els = foldTargets(root, ids).filter((el) => typeof el.animate === 'function');
   const runs = els.map((el) => {
     const h = el.getBoundingClientRect().height;

@@ -314,6 +314,14 @@
       </select>
       <div class="origin"><span class="faint">Up to 900 px wide. At the top they never cover anything, but the page shifts while one shows. A wider screen always shows them at the bottom.</span></div>
     </div>
+    <div class="key">
+      <div class="key-head">
+        <span class="key-name">Animations</span>
+        <span class="mono faint">this device</span>
+      </div>
+      <label class="check"><input type="checkbox" data-cmd="animations" checked={ui.animate} onchange={(e) => ((ui.animate = e.currentTarget.checked), saveUI())} /> Animate the dashboard: rows marked read fold away, a repeated toast bumps</label>
+      <div class="origin"><span class="faint">Off: rows leave the list at once. The system's reduce-motion setting does not change this.</span></div>
+    </div>
     <div class="key" id="org-files">
       <div class="key-head">
         <span class="key-name">Org files</span>

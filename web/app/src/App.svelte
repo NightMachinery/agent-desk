@@ -502,7 +502,7 @@
          A tap on the toast, outside its button, closes it. -->
     {#key t.bump}
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-      <div class="toast {t.kind}" class:bumped={t.bump > 0} onclick={(ev) => { if (!(ev.target instanceof Element && ev.target.closest('button'))) close(t); }}>
+      <div class="toast {t.kind}" class:bumped={t.bump > 0 && ui.animate} onclick={(ev) => { if (!(ev.target instanceof Element && ev.target.closest('button'))) close(t); }}>
         <span>{t.text}</span>
         {#if t.action}
           <!-- action.cmd: the command whose key does the same, named on the button. -->
@@ -761,11 +761,6 @@
   @keyframes bump {
     40% {
       transform: scale(1.06);
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .toast.bumped {
-      animation: none;
     }
   }
   @keyframes rise {
