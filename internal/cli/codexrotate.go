@@ -369,6 +369,21 @@ func normalizeRotation(st *rotationState, active string, now time.Time) {
 	}
 }
 
+// dropReadBack forgets the spent marks that came from a quota reading
+// ("out of quota", "reserve reached": until the reset it gave) once a later
+// reading finds the account usable: a window that reset early (a global
+// reset) would otherwise stay spent until its old reset time. A mark made
+// because an agent stopped at its limit stays: it is evidence agent-quotas
+// may not have caught up with.
+func (st *rotationState) dropReadBack(accounts []CodexAccount) {
+	for _, acc := range accounts {
+		sp, ok := st.Spent[acc.Alias]
+		if ok && (sp.Why == "out of quota" || sp.Why == "reserve reached") && acc.Quota != nil && acc.Quota.Verdict == "usable" {
+			delete(st.Spent, acc.Alias)
+		}
+	}
+}
+
 // codexSeat reports whether a seat is an account of the default Codex home.
 func codexSeat(seat *QuotaSeat) bool {
 	if seat == nil {
@@ -454,6 +469,7 @@ func (a *App) codexRotate(ctx context.Context, stopped []QuotaAgent, dryRun bool
 	}
 	before, _ := json.Marshal(st)
 	normalizeRotation(&st, active, now)
+	st.dropReadBack(machine.Accounts)
 	agents, byID := a.rotationAgents(stopped)
 	rep := rotReport{Accounts: len(machine.Accounts), Plan: planRotation(now, machine.Accounts, agents, st)}
 	if dryRun {

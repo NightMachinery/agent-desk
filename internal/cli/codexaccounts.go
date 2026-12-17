@@ -134,6 +134,7 @@ func (a *App) codexMachine(ctx context.Context) CodexMachine {
 func (a *App) codexMachineWith(quotas map[string]CodexQuota) CodexMachine {
 	m := codexMachineOf(a.codexHome(), quotas)
 	if st, err := a.loadRotation(); err == nil {
+		st.dropReadBack(m.Accounts)
 		m.Rotation = st.view(a.Now())
 	}
 	return m

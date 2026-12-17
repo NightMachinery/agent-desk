@@ -452,3 +452,36 @@ func TestCodexLoginBackSkipsDismissed(t *testing.T) {
 		t.Fatalf("calls: %v", *f.h.calls)
 	}
 }
+
+// A window that resets early (a global reset): the account read usable
+// again is no longer spent until its old reset time; a mark from an agent
+// stopping at its limit stays.
+func TestRotationDropsReadBackMarks(t *testing.T) {
+	old := rotNow.Add(55 * time.Hour)
+	accounts := []CodexAccount{
+		rotAccount("a", true, "usable", time.Time{}),
+		rotAccount("b", false, "usable", time.Time{}),
+		rotAccount("c", false, "blocked", old),
+		rotAccount("d", false, "usable", time.Time{}),
+	}
+	st := rotState()
+	st.Spent = map[string]rotationSpent{
+		"a": {Until: old, Why: "out of quota"},
+		"b": {Until: old, Why: "reserve reached"},
+		"c": {Until: old, Why: "out of quota"},
+		"d": {Until: rotNow.Add(20 * time.Minute), Why: "an agent stopped at its usage limit"},
+	}
+	st.dropReadBack(accounts)
+	if _, ok := st.Spent["a"]; ok {
+		t.Fatalf("a read usable, still spent: %+v", st.Spent)
+	}
+	if _, ok := st.Spent["b"]; ok {
+		t.Fatalf("b read usable, still spent: %+v", st.Spent)
+	}
+	if _, ok := st.Spent["c"]; !ok {
+		t.Fatalf("c still blocked, mark dropped: %+v", st.Spent)
+	}
+	if _, ok := st.Spent["d"]; !ok {
+		t.Fatalf("an agent's stop dropped: %+v", st.Spent)
+	}
+}
