@@ -16,6 +16,8 @@
   import { parseMarkdown } from '../lib/md.js';
   import { refs } from '../lib/refs.svelte.js';
   import { openImage } from '../lib/viewer.svelte.js';
+  import { copy } from '../lib/format.js';
+  import { toast } from '../lib/toast.svelte.js';
 
   // media: the item's attachments, which the text may show inline
   // (`![caption](att:2)`, lib/md.js).
@@ -24,12 +26,26 @@
   // An inline image opens in the viewer, with the item's other images; a
   // modified click still opens a tab.
   function onclick(e) {
+    const btn = e.target.closest?.('button.code-copy');
+    if (btn) return copyCode(e, btn);
     const img = e.target.closest?.('img[data-att]');
     if (!img || !media || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
     const images = media.filter((m) => m.kind === 'image' && m.url);
     openImage(images, Math.max(0, images.indexOf(media[Number(img.dataset.att)])));
+  }
+  // A code block's Copy button (lib/md.js): copies the block's text as
+  // written, and says so on the button for a moment.
+  async function copyCode(e, btn) {
+    e.preventDefault();
+    e.stopPropagation();
+    const text = btn.parentElement?.querySelector('pre')?.textContent ?? '';
+    const ok = await copy(text);
+    if (!ok) return toast('Could not copy: select the text instead.', 'error');
+    btn.textContent = 'Copied';
+    btn.classList.add('done');
+    setTimeout(() => (btn.textContent = 'Copy', btn.classList.remove('done')), 1500);
   }
   const html = $derived(parsed.render(parsed.hasMath ? renderFormula : null));
   $effect(() => {

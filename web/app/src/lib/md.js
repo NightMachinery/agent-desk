@@ -96,6 +96,8 @@ function inlineMedia(tokens, i, opts, env) {
   return `<a class="att-inline file" href="${url}" download="${escapeHTML(m.name)}">${label}</a>`;
 }
 
+const COPY = '<button type="button" class="code-copy" data-keys="none" title="Copy the code" aria-label="Copy the code">Copy</button>';
+
 function make(links, images = false) {
   const md = new MarkdownIt({ html: false, linkify: links, breaks: false, typographer: false });
   math(md);
@@ -104,6 +106,14 @@ function make(links, images = false) {
   if (images) md.renderer.rules.image = inlineMedia;
   else md.disable(['image']);
   if (!links) md.disable(['link', 'autolink']);
+  // A code block carries a Copy button (Markdown.svelte copies the block's
+  // text). Not in the plain renderer: its text sits inside a link.
+  if (links) {
+    for (const rule of ['fence', 'code_block']) {
+      const base = md.renderer.rules[rule];
+      md.renderer.rules[rule] = (...a) => `<div class="code">${base(...a).trimEnd()}${COPY}</div>\n`;
+    }
+  }
   const open = md.renderer.rules.link_open || ((t, i, o, e, self) => self.renderToken(t, i, o));
   md.renderer.rules.link_open = (tokens, i, opts, env, self) => {
     // An id link navigates inside the dashboard; others open a new tab.

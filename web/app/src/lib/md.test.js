@@ -37,3 +37,10 @@ test('alt text is escaped', () => {
 test('inlineAttachments names what the texts show, leaving out files not here', () => {
   assert.deepEqual([...inlineAttachments(['![a](att:2)', '![](att:layouts-portrait.png) ![](att:4)', null], media)].sort(), [0, 1]);
 });
+
+test('a code block carries a Copy button; inline code and link-free text do not', () => {
+  const html = markdown('Run:\n\n```sh\necho hi\n```\n\n    indented\n\nand `x`.');
+  assert.equal(html.match(/class="code-copy"/g)?.length, 2);
+  assert.match(html, /<div class="code"><pre><code class="language-sh">echo hi\n<\/code><\/pre><button/);
+  assert.doesNotMatch(markdown('```\nx\n```', { links: false }), /code-copy/);
+});
