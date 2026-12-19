@@ -208,6 +208,20 @@ func TestPins(t *testing.T) {
 	if p := pinned(); len(p) != 2 || p[0] != s1 || p[1] != tl {
 		t.Fatalf("pinned: %v", p)
 	}
+	// It stays under its own section too, read.
+	inNew := func(id string) bool {
+		for _, g := range h.showJSON("", false)["new"].([]any) {
+			for _, x := range g.(map[string]any)["items"].([]any) {
+				if x.(map[string]any)["display_id"] == id {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	if !inNew(tl) {
+		t.Fatalf("read pinned %s left New", tl)
+	}
 	// A pinned slot follows the slot's current text, and leaves while cleared.
 	s2 := h.ok(env, "", "set", "findings", "second")
 	if p := pinned(); p[0] != s2 {
@@ -220,6 +234,9 @@ func TestPins(t *testing.T) {
 	h.ok(nil, "", "unpin", tl)
 	if p := pinned(); len(p) != 0 {
 		t.Fatalf("unpin: %v", p)
+	}
+	if inNew(tl) {
+		t.Fatalf("read %s still in New after unpin", tl)
 	}
 	h.fails(nil, "", "pin the item itself", "pin", lastOf(t, h, "pin"))
 }

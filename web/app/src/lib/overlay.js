@@ -24,12 +24,17 @@ export function patchItem(item, cs) {
 /** Whether one of cs takes id out of section. */
 export const leaves = (cs, id, section) => cs.some((c) => c.ids.includes(id) && c.leave.includes(section));
 
+/** Whether one of cs takes item (patched) out of section. Reading leaves a
+ * pinned item in its section (not Needs you): the desk lists it read too. */
+const takesOut = (cs, item, section) =>
+  cs.some((c) => c.ids.includes(item.display_id) && c.leave.includes(section) && !(item.pinned && c.patch?.unread === false && section !== 'needs'));
+
 /** groups ([{project, run, items}]) of section with cs laid over: items
  * patched, those taken out left out, groups left empty dropped. */
 export function patchGroups(groups, section, cs) {
   if (!groups) return [];
   if (!cs.length) return groups;
   return groups
-    .map((g) => ({ ...g, items: g.items.filter((it) => !leaves(cs, it.display_id, section)).map((it) => patchItem(it, cs)) }))
+    .map((g) => ({ ...g, items: g.items.map((it) => patchItem(it, cs)).filter((it) => !takesOut(cs, it, section)) }))
     .filter((g) => g.items.length);
 }

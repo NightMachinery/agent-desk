@@ -46,6 +46,13 @@ test('an answered question leaves Needs you at once, and its group goes when emp
   assert.deepEqual(patchGroups(groups(), 'pinned', cs)[1].items[0], item('q-3', { answered: true, draft: false }));
 });
 
+test('reading a pinned item leaves it in its section, but not in Needs you', () => {
+  const gs = [{ project: 'p', run: 'r', items: [item('t-1', { pinned: true }), item('t-2')] }];
+  const cs = [{ ids: ['t-1', 't-2'], patch: { unread: false }, leave: ['new', 'needs'] }];
+  assert.deepEqual(patchGroups(gs, 'new', cs)[0].items, [item('t-1', { pinned: true, unread: false })]);
+  assert.deepEqual(patchGroups(gs, 'needs', cs), []);
+});
+
 test('no changes: the same groups; no groups: an empty list', () => {
   const gs = groups();
   assert.equal(patchGroups(gs, 'needs', []), gs);

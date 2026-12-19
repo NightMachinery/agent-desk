@@ -465,7 +465,7 @@ not write anyway.
     agent-desk read t-k2m9 s-p4d1            # several at once
     agent-desk read m-4c2d                   # clear a message's "no response yet" flag
     agent-desk unread t-k2m9                 # undo a read mark or a dismissal
-    agent-desk pin t-k2m9 s-p4d1             # keep under Pinned in every view; unpin to undo
+    agent-desk pin t-k2m9 s-p4d1             # keep under Pinned, and in its section read; unpin to undo
     agent-desk defer q-7f3a b-3p7m           # fold under Deferred in their sections; undefer to undo
     agent-desk search cache
     agent-desk sets define work agent-desk private/linear-finetune   # a project set
@@ -752,7 +752,10 @@ not count; shown inside a conversation, it has its own Open and Dismiss
 buttons (`O` and `D`), and either reads it), but the row stays where it
 is, dimmed once you open another, for a minute (Settings: "Keep a read item
 in the list for", per device). The icon beside its id marks it unread
-again, and the pin icon keeps it under Pinned. A question's row stays at
+again, and the pin icon keeps it under Pinned. A pinned item also stays
+in its own section (New, Responses to you, Deliverables) when read, only
+faded a little while open, and marking it read leaves it there. A
+question's row stays at
 full strength while it waits on you, open or not; it dims only once you
 answer or dismiss it.
 

@@ -674,7 +674,8 @@ func (d *Desk) NeedsYou(f Filter) []Group {
 }
 
 // New is the unread notices, done reports and changed slots, grouped by
-// project then run, oldest first. With f.All it includes read ones.
+// project then run, oldest first. With f.All it includes read ones; a
+// pinned one stays when read, as it does under Pinned.
 // Responses and deliverables have sections of their own.
 func (d *Desk) New(f Filter) []Group {
 	var items []Item
@@ -694,7 +695,7 @@ func (d *Desk) New(f Filter) []Group {
 		default:
 			continue
 		}
-		if !d.unread[e.ID] && !f.All && !f.Linger[e.ID] && !d.Deferred(e) {
+		if !d.unread[e.ID] && !f.All && !f.Linger[e.ID] && !d.Deferred(e) && !d.Pinned(e) {
 			continue
 		}
 		items = append(items, d.item(e))
@@ -702,21 +703,21 @@ func (d *Desk) New(f Filter) []Group {
 	return group(items)
 }
 
-// ResponseGroups are the agents' unread responses to the user (all of them
-// with f.All), grouped like New. Question responses are left to NeedsYou,
+// ResponseGroups are the agents' unread and pinned responses to the user
+// (all of them with f.All), grouped like New. Question responses are left to NeedsYou,
 // and deliverables to DeliverableGroups.
 func (d *Desk) ResponseGroups(f Filter) []Group {
 	var items []Item
 	for _, e := range d.Events {
 		// A question response is a question: it is listed in Needs you.
-		if IsResponse(e) && (e.Kind == "tell" || e.Kind == "done") && f.Keep(e) && (d.unread[e.ID] || f.All || f.Linger[e.ID] || d.Deferred(e)) {
+		if IsResponse(e) && (e.Kind == "tell" || e.Kind == "done") && f.Keep(e) && (d.unread[e.ID] || f.All || f.Linger[e.ID] || d.Deferred(e) || d.Pinned(e)) {
 			items = append(items, d.item(e))
 		}
 	}
 	return group(items)
 }
 
-// DeliverableGroups are the unread deliverables (all of them with f.All),
+// DeliverableGroups are the unread and pinned deliverables (all of them with f.All),
 // grouped like New, responding or not. One superseded by a newer
 // deliverable of the same key is left out unless f.All.
 func (d *Desk) DeliverableGroups(f Filter) []Group {
@@ -733,7 +734,7 @@ func (d *Desk) DeliverableGroups(f Filter) []Group {
 			continue
 		}
 		if !f.Linger[e.ID] {
-			if mode == DeliverUnread && !d.unread[e.ID] && !d.Deferred(e) {
+			if mode == DeliverUnread && !d.unread[e.ID] && !d.Deferred(e) && !d.Pinned(e) {
 				continue
 			}
 			if mode != DeliverAll && d.SupersededBy(e) != "" {

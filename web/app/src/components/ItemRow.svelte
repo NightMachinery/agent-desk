@@ -91,9 +91,11 @@
   class:selected={route.item === item.display_id}
   class:picked
   class:unread={item.unread}
-  class:lingering={dimmed(item.event.id) && route.item !== item.display_id && !drafted}
+  class:lingering={dimmed(item.event.id) && route.item !== item.display_id && !drafted && !item.pinned}
   class:read-open={route.item === item.display_id && read && !drafted}
+  class:pinned={item.pinned}
   data-item={item.display_id}
+  data-stays={item.pinned || undefined}
   href={href({ item: item.display_id })}
   {onclick}
   {onpointerdown}
@@ -196,6 +198,10 @@
      keeps its dot. */
   .row.read-open > :global(*) {
     opacity: 0.55;
+  }
+  /* A pinned row stays listed when read, so it is only faded a little. */
+  .row.pinned.read-open > :global(*) {
+    opacity: 0.85;
   }
   .row:hover:not(:disabled) {
     border-color: var(--line-strong);
