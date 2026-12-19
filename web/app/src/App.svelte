@@ -40,7 +40,7 @@
 
   let showRecordings = $state(false);
 
-  // On a wide screen, toasts float at the bottom and rise above the controls
+  // On a wide screen, toasts float at the bottom left and rise above the controls
   // there (Previous / Next, the docked message box, the list's selection
   // bar: toastfloor.js) instead of covering them. Placed again every 120 ms
   // while one is up, since the page under it changes (an answer moves on to
@@ -496,7 +496,7 @@
 <SetEditor sets={globalView?.sets ?? []} paths={globalView?.paths ?? []} onchange={refresh} />
 <CodexAccounts />
 
-<div class="toasts" class:docked class:shown={toasts.length > 0} aria-live="polite" bind:this={toastsEl} bind:offsetHeight={toastsH} style:bottom={toastLift || null}>
+<div class="toasts" class:docked class:corner={screen.wide} class:shown={toasts.length > 0} aria-live="polite" bind:this={toastsEl} bind:offsetHeight={toastsH} style:bottom={toastLift || null}>
   {#each toasts as t (t.id)}
     <!-- A repeat of a keyed toast pulses it (bump) instead of stacking a copy.
          A tap on the toast, outside its button, closes it. -->
@@ -680,6 +680,14 @@
     width: min(520px, calc(100vw - 24px));
     transition: bottom 0.15s ease-out;
     pointer-events: none; /* the gaps between toasts pass taps through */
+  }
+  /* A wide screen: the bottom-left corner, over the sidebar's quiet foot,
+     not the middle of the window, where they would sit over what you read
+     and climb high above a tall message box. */
+  .toasts.corner {
+    left: 16px;
+    transform: none;
+    width: min(400px, calc(100vw - 32px));
   }
   /* A phone: a strip across the top that the page makes room for. */
   .toasts.docked {

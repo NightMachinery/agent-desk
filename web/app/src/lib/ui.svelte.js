@@ -76,7 +76,7 @@ export const ui = $state({
   nextAfterMessage: saved.nextAfterMessage ?? true,
   // Where toasts show on a phone (up to 900 px wide): bottom floats them
   // above the controls there; top docks them as a strip that pushes the
-  // page down. A wide screen always floats them at the bottom.
+  // page down. A wide screen always floats them at the bottom left.
   toastsAt: saved.toastsAt === 'top' ? 'top' : 'bottom',
   // Whether the dashboard animates (rows folding away when marked read, a
   // repeated toast's bump). The dashboard's own setting: the system's

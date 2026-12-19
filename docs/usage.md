@@ -802,7 +802,8 @@ back to the list. Sending a message in a conversation moves on the same way.
 The toast's Back (Undo for a dismissal or a read, also `u`) returns to it; `N` returns to it
 too, without undoing, so the Back button shows `N`. Settings, "Move to the
 next item" (per device), turns either case off, so you stay on the item.
-Toasts never cover the controls: they float at the bottom and rise above
+Toasts never cover the controls: they float at the bottom (the bottom-left
+corner on a wide screen) and rise above
 Previous and Next, the docked message box and the list's selection bar. On
 a phone (or a window up to 900 px wide) Settings, "Toasts on a phone" (`,
 T`), can dock them at the top instead, as a strip that pushes the page down
