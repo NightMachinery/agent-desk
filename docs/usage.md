@@ -360,7 +360,8 @@ named by its content hash, so the agent may delete its own copy. The inbox,
 **Files inline.** The text can show a file where it discusses it:
 `![the portrait layout](att:1)` names the first file attached, and
 `![...](att:layouts-portrait.png)` names one by its file name. This works in
-the body and in a choice's question text, option label and detail. The
+the body and in a choice's question text, option label and detail, also for
+a response shown inside a conversation and a task's brief. The
 dashboard puts the image (which opens in the viewer), the audio or video
 player, or a download link at that place, and leaves that file out of the
 list under the text. Any other image source, and an `att:` reference to no

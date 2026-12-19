@@ -9,6 +9,7 @@
   import { dispositionText, deliveryTitle, desktopText, remoteText, deliverableURL, openTarget, copy as copyText } from '../lib/format.js';
   import Markdown from './Markdown.svelte';
   import { markersAsText } from '../lib/choicemarks.js';
+  import { inlineAttachments } from '../lib/md.js';
   import Attachments from './Attachments.svelte';
   import Icon from './Icon.svelte';
   import { tip } from '../lib/shortcuts.js';
@@ -107,6 +108,13 @@
     'task-status': 'Asked where it stands',
     'velocity-report': 'Asked for a velocity report',
   };
+  // An entry's text may show its own attachments inline (`![caption](att:2)`);
+  // those leave the attachment strip under it.
+  const restMedia = (t) => {
+    const media = t.media ?? [];
+    const inlined = inlineAttachments([t.event.body], media);
+    return media.filter((_, i) => !inlined.has(i));
+  };
   const compactAuto = (t) => !fromAgent(t) && t.auto && !t.failure && !t.voice_failure;
   function copy(text) {
     navigator.clipboard?.writeText(text).then(() => toast('Copied.', 'ok'), () => toast('Could not copy.', 'error'));
@@ -126,7 +134,7 @@
           {#if t.status === 'responded'}<span class="chip response">responded</span>{:else if t.status === 'no_response'}<span class="chip blocked">no response yet</span>{/if}
           <a class="mono faint idlink" href={href({ item: t.display_id })} title={`Copy ${t.display_id}; ⌘-click or middle-click opens it`} onclick={(ev) => copyId(ev, t.display_id)}>{t.display_id}</a>
         </summary>
-        {#if t.event.body}<Markdown text={t.event.body} />{/if}
+        {#if t.event.body}<Markdown text={t.event.body} media={t.media} />{/if}
       </details>
     </li>
     {:else}
@@ -228,8 +236,8 @@
         <div class="note">Response to <a class="mono" href={'#e-' + t.re} onclick={(e) => { e.preventDefault(); document.getElementById('e-' + t.re)?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }}>{t.re}</a></div>
       {/if}
       {#if currentBody && t.display_id === current}{@render currentBody()}
-      {:else if t.event.body}<Markdown text={t.event.meta?.choices ? markersAsText(t.event.body, t.event.meta.choices.questions) : t.event.body} />{/if}
-      <Attachments media={t.media} />
+      {:else if t.event.body}<Markdown text={t.event.meta?.choices ? markersAsText(t.event.body, t.event.meta.choices.questions) : t.event.body} media={t.media} />{/if}
+      <Attachments media={restMedia(t)} />
     </li>
     {/if}
   {/each}

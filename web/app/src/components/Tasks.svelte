@@ -15,6 +15,7 @@
   import { chooseSendCache } from '../lib/cache.svelte.js';
   import { tip } from '../lib/shortcuts.js';
   import Markdown from './Markdown.svelte';
+  import { inlineAttachments } from '../lib/md.js';
   import Attachments from './Attachments.svelte';
   import { openImage } from '../lib/viewer.svelte.js';
   import { askStatus, noteLabel, toldText, stateLabel, deferOff, DEFER_WHY, QUOTA_WHY } from '../lib/taskstatus.js';
@@ -28,6 +29,14 @@
   import { listDrafts, loadDraft, saveDraft, clearDraft, discardDrafts } from '../lib/drafts.js';
   import { untrack } from 'svelte';
   import { failed } from '../lib/errors.svelte.js';
+
+  // A brief may show its attachments inline (`![caption](att:2)`); the
+  // thumbnail strip keeps the rest.
+  function stripMedia(t) {
+    const media = t.media ?? [];
+    const inlined = inlineAttachments([t.event.body], media);
+    return media.filter((_, i) => !inlined.has(i));
+  }
 
   let { path = '', stamp = '', runs = [], adding = $bindable(false) } = $props();
 
@@ -659,8 +668,8 @@
       {/if}
       {#if expanded[t.event.id]}
         <div class="more">
-          {#if t.event.body}<Markdown text={t.event.body} />{/if}
-          <Attachments media={t.media ?? []} compact />
+          {#if t.event.body}<Markdown text={t.event.body} media={t.media} />{/if}
+          <Attachments media={stripMedia(t)} compact />
           {#if t.note}<div class="task-note"><span class="faint">{noteLabel(t.state)}:</span> {t.note}</div>{/if}
           {#if t.agent}<div class="faint">Agent: <span class="mono">{t.agent}</span></div>{/if}
           <form class="tag-edit" onsubmit={(e) => (e.preventDefault(), saveTags(t))}>
