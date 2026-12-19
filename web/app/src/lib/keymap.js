@@ -527,7 +527,9 @@ function orderCard(cmd) {
   go({ path: '', settings: true, item: '', session: '' });
   let tries = 0;
   const focus = () => {
+    // Not a button for the same command in a sheet still closing.
     const el = cmdEl(cmd);
+    if (el?.closest('[role="dialog"]') && ++tries < 40) return setTimeout(focus, 50);
     if (el) {
       el.scrollIntoView({ block: 'center' });
       el.focus();
@@ -542,7 +544,7 @@ C('nav-order', 'Auto-navigation: order the kinds n and moving on go to first (Se
 C('quota-reserve', 'Quota reserve: keep a share of chosen accounts (a Codex account, a Claude seat) for your own chats on the web or in the apps; Paseo agents stop short of it (Settings)', () => {
   codexUi.open = false;
   orderCard('quota-reserve');
-});
+}, { anywhere: true }); // also from the Codex accounts sheet's button
 C('reminders', 'Reminders to agents and the prompt templates the desk sends (Settings)', () => orderCard('reminders'));
 C('nav-order-reset', 'Auto-navigation: put the kinds back in the default order', () => setNav({ kinds: null }));
 C('nav-views', 'Auto-navigation: toggle fewer views first', () => {
