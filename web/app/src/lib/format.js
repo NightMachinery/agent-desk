@@ -168,7 +168,24 @@ export async function copy(text) {
     await navigator.clipboard.writeText(text);
     return true;
   } catch {
-    return false;
+    // The clipboard API is missing (plain HTTP) or refused: the older copy
+    // command, from a hidden text box, still works inside a click.
+    const box = document.createElement('textarea');
+    box.value = text;
+    box.setAttribute('readonly', '');
+    box.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none';
+    const focused = /** @type {HTMLElement | null} */ (document.activeElement);
+    document.body.append(box);
+    box.select();
+    let ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch {
+      // stays false
+    }
+    box.remove();
+    focused?.focus?.({ preventScroll: true });
+    return ok;
   }
 }
 
