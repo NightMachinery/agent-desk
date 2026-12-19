@@ -96,13 +96,74 @@ function inlineMedia(tokens, i, opts, env) {
   return `<a class="att-inline file" href="${url}" download="${escapeHTML(m.name)}">${label}</a>`;
 }
 
+// A link to a file on disk, `[Appendix B](file:///Users/x/paper.pdf#page=7)`.
+// No browser opens file: links from a page, and markdown-it refuses them, so
+// they showed as their raw source. A PDF under a home folder becomes a
+// sioyek:// link to that page, opened in sioyek on either Mac (the
+// agent-desk-deliver-pdf skill's scheme, which opens only an existing PDF
+// under ~). Any other file shows its link text, with the path on hover and a
+// click that copies it (Markdown.svelte).
+const pctStrict = (s) => encodeURIComponent(s).replace(/%2F/g, '/').replace(/[!'()*]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+
+/** What a file: link becomes: { path, sioyek } for a PDF under /Users/<name>/,
+ * { path } for any other file; null for a link that is not file:. */
+export function fileLink(href) {
+  let u;
+  try {
+    u = new URL(String(href ?? ''));
+  } catch {
+    return null;
+  }
+  if (u.protocol !== 'file:') return null;
+  let path = u.pathname;
+  try {
+    path = decodeURIComponent(path);
+  } catch {
+    // keep it encoded
+  }
+  const home = /^\/Users\/[^/]+\/(.+)$/.exec(path);
+  if (!home || !/\.pdf$/i.test(path)) return { path };
+  const page = /(?:^|&)page=(\d+)/.exec(u.hash.slice(1))?.[1];
+  return { path, sioyek: `sioyek://open?path=~/${pctStrict(home[1])}` + (page ? `&page=${page}` : '') };
+}
+
+function fileLinks(state) {
+  for (const block of state.tokens) {
+    if (block.type !== 'inline' || !block.children) continue;
+    let inert = false;
+    for (const t of block.children) {
+      if (t.type === 'link_close' && inert) {
+        t.tag = 'span';
+        inert = false;
+      }
+      if (t.type !== 'link_open') continue;
+      const f = fileLink(t.attrGet('href'));
+      if (!f) continue;
+      t.meta = { ...t.meta, fileLink: true };
+      if (f.sioyek) {
+        t.attrSet('href', f.sioyek);
+        t.attrSet('title', `Open in sioyek: ${f.path}`);
+      } else {
+        t.tag = 'span';
+        t.attrs = [['class', 'file-link'], ['title', `${f.path} (click to copy)`], ['data-copy-path', f.path]];
+        inert = true;
+      }
+    }
+  }
+}
+
 const COPY = '<button type="button" class="code-copy" data-keys="none" title="Copy the code" aria-label="Copy the code">Copy</button>';
 
 function make(links, images = false) {
   const md = new MarkdownIt({ html: false, linkify: links, breaks: false, typographer: false });
   math(md);
   md.core.ruler.push('smart_breaks', smartBreaks);
-  if (links) md.core.ruler.push('id_links', idLinks);
+  if (links) {
+    const valid = md.validateLink.bind(md);
+    md.validateLink = (url) => /^file:/i.test(url.trim()) || valid(url);
+    md.core.ruler.push('file_links', fileLinks);
+    md.core.ruler.push('id_links', idLinks);
+  }
   if (images) md.renderer.rules.image = inlineMedia;
   else md.disable(['image']);
   if (!links) md.disable(['link', 'autolink']);
@@ -116,8 +177,9 @@ function make(links, images = false) {
   }
   const open = md.renderer.rules.link_open || ((t, i, o, e, self) => self.renderToken(t, i, o));
   md.renderer.rules.link_open = (tokens, i, opts, env, self) => {
-    // An id link navigates inside the dashboard; others open a new tab.
-    if (!tokens[i].meta?.deskId) {
+    // An id link navigates inside the dashboard; a file link opens sioyek
+    // (a new tab would stay empty) or is no link; others open a new tab.
+    if (!tokens[i].meta?.deskId && !tokens[i].meta?.fileLink) {
       tokens[i].attrSet('target', '_blank');
       tokens[i].attrSet('rel', 'noopener noreferrer');
     }

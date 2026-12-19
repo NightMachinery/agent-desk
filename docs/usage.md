@@ -946,6 +946,11 @@ Markdown; raw HTML shows as text, and images are not loaded. A single line
 break inside a sentence flows as a soft wrap, so hard-wrapped text reads
 well on a phone; any other line break is kept. A code block has a Copy
 button at its top right (shown on hover with a mouse, always on a phone).
+A link to a file on disk (`[Appendix B](file:///Users/you/paper.pdf#page=7)`),
+which no browser opens from a page, is rewritten: a PDF under a home folder
+becomes a `sioyek://` link that opens it in sioyek at that page, on either
+Mac, where the PDF is at the same path under `~`. Any other file shows its
+link text, with the path on hover; a click copies the path.
 Served over HTTPS (or on localhost), it can be installed as an
 app: "Install" or "Add to Home screen" in the browser's menu.
 

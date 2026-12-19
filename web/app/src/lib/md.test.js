@@ -44,3 +44,22 @@ test('a code block carries a Copy button; inline code and link-free text do not'
   assert.match(html, /<div class="code"><pre><code class="language-sh">echo hi\n<\/code><\/pre><button/);
   assert.doesNotMatch(markdown('```\nx\n```', { links: false }), /code-copy/);
 });
+
+test('a file: link to a PDF under a home folder opens sioyek at its page', () => {
+  const html = markdown('See [Appendix B](file:///Users/someone/code/my%20paper/Lin_ICML.pdf#page=7).');
+  assert.match(html, /<a href="sioyek:\/\/open\?path=~\/code\/my%20paper\/Lin_ICML\.pdf&amp;page=7" title="Open in sioyek: \/Users\/someone\/code\/my paper\/Lin_ICML\.pdf">Appendix B<\/a>/);
+  assert.doesNotMatch(html, /target=|file:/);
+  assert.match(markdown('[p](file:///Users/x/a.PDF)'), /href="sioyek:\/\/open\?path=~\/a\.PDF"/);
+});
+
+test('any other file: link is its text, with the path to copy', () => {
+  for (const src of ['[notes](file:///Users/x/notes.org)', '[p](file:///tmp/a.pdf#page=2)']) {
+    const html = markdown(src);
+    assert.match(html, /<span class="file-link" title="[^"]+ \(click to copy\)" data-copy-path="\/[^"]+">(notes|p)<\/span>/);
+    assert.doesNotMatch(html, /<a |file:/);
+  }
+});
+
+test('javascript: and data: links are still refused', () => {
+  assert.doesNotMatch(markdown('[x](javascript:alert(1)) [y](data:text/html,hi)'), /<a /);
+});

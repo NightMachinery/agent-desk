@@ -397,6 +397,12 @@ textarea.input {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+/* A link to a file the browser cannot open: click copies its path (lib/md.js). */
+.md .file-link {
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+  cursor: copy;
+}
 .md code {
   font: 0.9em var(--mono);
   background: var(--sunken);

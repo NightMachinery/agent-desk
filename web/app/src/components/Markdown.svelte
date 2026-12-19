@@ -28,6 +28,8 @@
   function onclick(e) {
     const btn = e.target.closest?.('button.code-copy');
     if (btn) return copyCode(e, btn);
+    const file = e.target.closest?.('[data-copy-path]');
+    if (file) return copyPath(e, file.dataset.copyPath);
     const img = e.target.closest?.('img[data-att]');
     if (!img || !media || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
@@ -46,6 +48,13 @@
     btn.textContent = 'Copied';
     btn.classList.add('done');
     setTimeout(() => (btn.textContent = 'Copy', btn.classList.remove('done')), 1500);
+  }
+  // A link to a file the browser cannot open (lib/md.js): copies its path.
+  async function copyPath(e, path) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (await copy(path)) toast(`Copied ${path}`);
+    else toast('Could not copy: select the text instead.', 'error');
   }
   const html = $derived(parsed.render(parsed.hasMath ? renderFormula : null));
   $effect(() => {
