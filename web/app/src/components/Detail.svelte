@@ -18,6 +18,7 @@
   import { desk } from '../lib/desk.svelte.js';
   import { agentName, senderName, copy, deliverableURL, openLabel, openTarget, kindLabel, kindOf, sessionOf, short, slotName, titleOf, viaText } from '../lib/format.js';
   import Composer from './Composer.svelte';
+  import FrozenDraft from './FrozenDraft.svelte';
   import Markdown from './Markdown.svelte';
   import Attachments from './Attachments.svelte';
   import { inlineAttachments } from '../lib/md.js';
@@ -812,6 +813,7 @@
         <span>Nothing is sent to this question’s session any more: answer the newer one.</span>
         <a data-cmd="open-replacement" class="btn small primary" href={href({ item: it.superseded_by })}>Open {it.superseded_by}</a>
       </section>
+      <FrozenDraft id={it.display_id} questions={e.meta?.choices?.questions ?? null} />
     {:else if isQuestion && !item.answered && !answerQueued}
       {#if e.meta?.secret}
         <section class="act">

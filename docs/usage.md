@@ -108,7 +108,11 @@ notifications, and stays readable, marked superseded and naming the newer
 one, which links back to it ("Replaces q-ex52"). Nothing is delivered to its session any more: `agent-desk answer` and
 messages about it are refused with the newer question's id, and only
 `answer --from-chat` (an answer given in chat, never delivered) is
-recorded. A question already answered keeps its answer. The command prints
+recorded. A question already answered keeps its answer. What you had
+started on the dashboard (picks, notes, the answer and message boxes) stays
+on its page, frozen under "Your unsent answer": tap a line to copy it,
+**Copy all** (`SPC b c`) copies the answer as it would have gone, and
+**Discard** drops it, after which the question can leave the list. The command prints
 what it retired:
 
     agent-desk: retires q-ex52 (same key ypaseo-merge)

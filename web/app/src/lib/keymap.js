@@ -639,6 +639,8 @@ C('open-node', "Open the item's node", () => click('open-node', 'Nothing open'),
 C('session', 'Show everything its session wrote', () => click('session', 'No session'), tagged('session', 'an item from a session'));
 C('thread-root', 'Go to the item this conversation is about', () => click('thread-root'), tagged('thread-root', 'a reply in a conversation'));
 C('open-replacement', 'Open the newer item of the same key that replaced this one', () => click('open-replacement'), tagged('open-replacement', 'a superseded item'));
+C('frozen-copy', 'Copy your unsent answer to a replaced question, as it would have gone', () => click('frozen-copy'), tagged('frozen-copy', 'a replaced question with your unsent answer'));
+C('frozen-discard', 'Discard your unsent answer to a replaced question', () => click('frozen-discard'), tagged('frozen-discard', 'a replaced question with your unsent answer'));
 
 // Toggles.
 C('toggle-all', 'Toggle show all (read items, finished runs)', () => go({ ...showOver(route.all ? 'unread' : 'all'), item: '' }));

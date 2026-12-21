@@ -100,6 +100,7 @@
   "SPC b R" :reply-entry
   "SPC b O" :open-entry
   "SPC b D" :dismiss-entry
+  "SPC b c" :frozen-copy
   "SPC b f" :fold-entry
   "SPC b F" :fold-entries
   "SPC b U" :unfold-entries
@@ -416,4 +417,5 @@
            :codex-login-all :codex-login-open :codex-rotation-toggle ; the same, in the Codex accounts dialog
            :deliverable-telegram                    ; by name only, beside the download
            :secret-revoke                           ; cannot be undone: by name only, and it confirms
+           :frozen-discard                          ; by name only, beside Copy all
            :bin-restore :bin-purge]}                ; the same, on the Bin page

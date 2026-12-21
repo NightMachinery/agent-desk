@@ -14,6 +14,7 @@
   import { loadDraft, onDraftChange, saveDraft, watchDraft } from '../lib/drafts.js';
   import VoiceArea from './VoiceArea.svelte';
   import { splitChoices } from '../lib/choicemarks.js';
+  import { answerLine, answered as answeredAt } from '../lib/answerlines.js';
 
   // draft names the question ("choices:q-7f3a"): picks and notes are saved
   // until sent, and another question starts from its own.
@@ -79,17 +80,8 @@
     if (s.picked.includes(key)) s.picked = s.picked.filter((k) => k !== key);
     else s.picked = qs[i].multi ? [...s.picked, key] : [key];
   }
-  const answered = (i) => ans[i] && (ans[i].picked.length > 0 || ans[i].text.trim() !== '');
-
-  function line(i) {
-    const q = qs[i];
-    const s = ans[i];
-    const text = s?.text.trim() ?? '';
-    if (!s?.picked.length) return `${i + 1}. ${text ? 'Other: ' + text : '(no answer)'}`;
-    const os = q.options.filter((o) => s.picked.includes(o.key));
-    let out = `${i + 1}. ${os.map((o) => o.key).join(', ')}: ${os.map((o) => o.label).join('; ')}`;
-    return text ? `${out}. Note: ${text}` : out;
-  }
+  const answered = (i) => answeredAt(ans[i]);
+  const line = (i) => answerLine(qs[i], ans[i], i);
   $effect(() => {
     count = qs.filter((_, i) => answered(i)).length;
     lines = qs.map((_, i) => line(i)).join('\n');
