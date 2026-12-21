@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 )
@@ -178,5 +179,86 @@ func TestTaskDraftsListed(t *testing.T) {
 	}
 	if code, _, _ := do(t, hd, "GET", "/api/drafts?box=Task!", "", nil); code != 400 {
 		t.Fatalf("bad box: %d", code)
+	}
+}
+
+// A question replaced by a newer one of the same key hands its draft to
+// the newer one: picks matched by option label, notes kept, the old box
+// dropped when all of it moved; a box the newer one already used is left.
+func TestDraftCarriedToReplacement(t *testing.T) {
+	h := newHarness(t)
+	const uuid = "22222222-0000-4000-8000-0000000000e2"
+	writePaseoRecord(t, h.paseo, uuid, sessA, "", "App coordinator")
+	env := map[string]string{"AI_AGENT": "claude-code", "CLAUDE_CODE_SESSION_ID": sessA, "PASEO_AGENT_ID": uuid}
+	h.ok(env, "", "join", "app/coord")
+	dir := t.TempDir()
+	write := func(name, body string) string {
+		p := dir + "/" + name
+		must(t, os.WriteFile(p, []byte(body), 0o644))
+		return p
+	}
+	one := write("one.json", `{"questions":[{"text":"Which split?","options":["Reuse","Regenerate"]},{"text":"Which seeds?","options":["1-3","all"]}]}`)
+	// The newer one asks the seeds first and lists Regenerate first.
+	two := write("two.json", `{"questions":[{"text":"Which seeds?","options":["1-3","all"]},{"text":"Which split?","options":["Regenerate","Reuse"]}]}`)
+	old := h.ok(env, "Pick.", "ask", "--blocked", "--key", "split", "--title", "Split?", "--choices", one)
+	_, hd := testServer(t, h)
+	put := func(key, draft string) {
+		t.Helper()
+		if code, body, _ := do(t, hd, "POST", "/api/draft", `{"key":"`+key+`","draft":`+draft+`}`, dashboard); code != 200 {
+			t.Fatalf("save %s: %d %s", key, code, body)
+		}
+	}
+	get := func(key string) string {
+		t.Helper()
+		_, body, _ := do(t, hd, "GET", "/api/draft?key="+key, "", nil)
+		var m struct {
+			Value json.RawMessage `json:"value"`
+		}
+		must(t, json.Unmarshal([]byte(body), &m))
+		return string(m.Value)
+	}
+	put("choices:"+old, `[{"picked":["B"],"text":"line one\nline two"},{"picked":[],"text":""}]`)
+	put("answer:"+old, `"and rerun tonight"`)
+	newer := h.ok(env, "Pick again.", "ask", "--blocked", "--key", "split", "--title", "Split?", "--choices", two)
+	do(t, hd, "GET", "/api/view", "", nil) // loads the desk, which moves drafts
+	if got := get("choices:" + newer); got != `[{"picked":[],"text":""},{"picked":["A"],"text":"line one\nline two"}]` {
+		t.Fatalf("carried choices: %s", got)
+	}
+	if got := get("answer:" + newer); got != `"and rerun tonight"` {
+		t.Fatalf("carried answer: %s", got)
+	}
+	if get("choices:"+old) != "null" || get("answer:"+old) != "null" {
+		t.Fatal("the old question keeps a draft that moved")
+	}
+	// A third question whose message box the user typed in and whose
+	// answer box they typed in and emptied: the reply stays theirs, the
+	// emptied box takes the older answer.
+	put("answer:"+newer, `"typed again"`)
+	put("reply:"+newer, `"hi"`)
+	third := h.ok(env, "Once more.", "ask", "--blocked", "--key", "split", "--title", "Split?", "--choices", two)
+	put("reply:"+third, `"already mine"`)
+	put("answer:"+third, `"x"`)
+	put("answer:"+third, `null`)
+	do(t, hd, "GET", "/api/view", "", nil)
+	if get("answer:"+third) != `"typed again"` || get("reply:"+third) != `"already mine"` || get("reply:"+newer) != `"hi"` {
+		t.Fatalf("third: answer %s, reply %s, old reply %s", get("answer:"+third), get("reply:"+third), get("reply:"+newer))
+	}
+	// A pick the newer question has no option for keeps the old draft,
+	// frozen, and it moves only once: emptied, the box stays empty.
+	three := write("three.json", `{"questions":[{"text":"Which split?","options":["Reuse only","Skip"]}]}`)
+	put("choices:"+third, `[{"picked":[],"text":""},{"picked":["A"],"text":"keep"}]`)
+	fourth := h.ok(env, "Last.", "ask", "--blocked", "--key", "split", "--title", "Split?", "--choices", three)
+	do(t, hd, "GET", "/api/view", "", nil)
+	if got := get("choices:" + fourth); got != `[{"picked":[],"text":"keep"}]` {
+		t.Fatalf("part carried: %s", got)
+	}
+	if get("choices:"+third) == "null" {
+		t.Fatal("a draft that moved in part left the old question")
+	}
+	put("choices:"+fourth, `null`)
+	h.ok(env, "", "tell", "--title", "nudge") // a new event: the desk loads again
+	do(t, hd, "GET", "/api/view", "", nil)
+	if got := get("choices:" + fourth); got != "null" {
+		t.Fatalf("moved again: %s", got)
 	}
 }

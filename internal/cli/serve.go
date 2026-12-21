@@ -774,6 +774,8 @@ func (s *server) storedDesk() (*desk.Desk, string, error) {
 		s.readMu.Lock()
 		s.readDesk, s.readStamp, s.readWrites = d, stamp, writes
 		s.readMu.Unlock()
+		// A newer question may have replaced one with a draft (draftcarry.go).
+		s.carryDrafts(d)
 	}
 	return d, stamp, err
 }
