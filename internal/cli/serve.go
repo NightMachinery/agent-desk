@@ -257,6 +257,8 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /api/cache", s.apiCache)
 	mux.HandleFunc("GET /api/spend", s.apiSpend)
 	mux.HandleFunc("GET /api/reserve", s.apiReserve)
+	mux.HandleFunc("GET /api/paseo-send", s.apiPaseoSend)
+	mux.HandleFunc("POST /api/paseo-send", s.write(s.apiPaseoSendPut))
 	mux.HandleFunc("GET /api/bin", s.apiBin)
 	mux.HandleFunc("POST /api/delete", s.write(s.apiDelete))
 	mux.HandleFunc("POST /api/bin", s.write(s.apiBinAct))

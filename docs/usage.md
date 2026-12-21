@@ -1204,6 +1204,12 @@ The settings:
 - `deliver.behavior`: `steer` or `queue`, the behaviour of a message sent
   without `--behavior`. `interrupt` is refused here: it cancels the agent's
   work in progress, so it is only ever chosen for one message.
+  It covers only what the desk delivers. Messages agents send each other
+  through Paseo follow Paseo's own `agents.defaultSendBehavior` (unset:
+  `queue`); the global Settings page shows it under this one, as
+  **Messages from other agents**, and sets it on the machine serving the
+  dashboard with `paseo daemon config set` (or `unset` for `queue`), which
+  reloads the running daemon. `interrupt` is refused there too.
 - `notify.desktop`: `none`, `origin` (the machine the event was written
   on), `all`, or host names separated by commas.
 - `notify.remote`: `off`, `away` or `always`, for a channel that reaches you

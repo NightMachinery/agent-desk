@@ -118,6 +118,9 @@
   let reserveText = $state('');
   /** What the reserve stands at on this machine (api/reserve), or null before it is read. */
   let reserveNow = $state(null);
+  /** Paseo's agents.defaultSendBehavior on this machine (api/paseo-send):
+   * how a message from another agent reaches a busy one. null before it is read. */
+  let paseoSend = $state(null);
 
   const classNames = {
     '*': 'All kinds',
@@ -149,6 +152,7 @@
       const rv = view.keys.find((k) => k.key === 'quota.reserve')?.value ?? 'off';
       reserveText = rv === 'off' ? '' : rv;
       if (!path) get('reserve').then((r) => (reserveNow = r), () => (reserveNow = null));
+      if (!path) get('paseo-send').then((r) => (paseoSend = r), (e) => (paseoSend = { error: e.message }));
       error = '';
     } catch (e) {
       error = e.message;
@@ -173,6 +177,18 @@
     if (k.key === 'notify.desktop') for (const h of view.hosts) if (!out.includes(h)) out.push(h);
     if (k.value && !out.includes(k.value)) out.unshift(k.value);
     return out;
+  }
+  async function savePaseoSend(value) {
+    busy = true;
+    try {
+      const res = await post('paseo-send', { value });
+      toast(res.note || 'Saved.', 'ok');
+      paseoSend = await get('paseo-send');
+    } catch (e) {
+      failed(e);
+    } finally {
+      busy = false;
+    }
   }
   async function save(k, value) {
     busy = true;
@@ -246,6 +262,25 @@
         {#if k.differs?.length}
           <div class="differs faint">
             Differs for {k.differs.map((d) => `${(classNames[d.class] || d.class).toLowerCase()} (${valueText(k.key, d.value)})`).join(', ')}.
+          </div>
+        {/if}
+        <!-- Paseo's own setting, for messages agents send each other: a machine's daemon, so global only. -->
+        {#if k.key === 'deliver.behavior' && !path && paseoSend}
+          <div class="sub">
+            <div class="key-head">
+              <span class="key-name">Messages from other agents</span>
+              <span class="mono faint">paseo agents.defaultSendBehavior</span>
+            </div>
+            {#if paseoSend.error}
+              <div class="note faint">Paseo on {paseoSend.host || 'this machine'}: {paseoSend.error}</div>
+            {:else}
+              <select class="input" value={paseoSend.value} disabled={busy} onchange={(e) => savePaseoSend(e.currentTarget.value)}>
+                {#each ['steer', 'queue'].includes(paseoSend.value) ? ['steer', 'queue'] : [paseoSend.value, 'steer', 'queue'] as v (v)}<option value={v}>{valueText('deliver.behavior', v, true)}</option>{/each}
+              </select>
+              <div class="note faint">
+                What a message one agent sends another through Paseo on {paseoSend.host} does when the sender names no behaviour{paseoSend.unset ? " (unset: Paseo's default)" : ''}. The setting above covers messages from the desk.
+              </div>
+            {/if}
           </div>
         {/if}
       </div>
@@ -505,6 +540,17 @@
     font-size: 12px;
   }
   .differs {
+    font-size: 12px;
+  }
+  .sub {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin-top: 4px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+  }
+  .sub .note {
     font-size: 12px;
   }
   .dest {
