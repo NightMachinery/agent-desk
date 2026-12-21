@@ -753,8 +753,10 @@ buttons (`O` and `D`), and either reads it), but the row stays where it
 is, dimmed once you open another, for a minute (Settings: "Keep a read item
 in the list for", per device). The icon beside its id marks it unread
 again, and the pin icon keeps it under Pinned. A pinned item also stays
-in its own section (New, Responses to you, Deliverables) when read, only
-faded a little while open, and marking it read leaves it there. A
+in its own section (New, Responses to you, Deliverables) when read, and
+marking it read leaves it there. A read pinned row is not faded but sits
+flat on the page with a grey title, where an unread row is a white card
+with a bold title and a blue dot. A
 question's row stays at
 full strength while it waits on you, open or not; it dims only once you
 answer or dismiss it.

@@ -94,6 +94,7 @@
   class:lingering={dimmed(item.event.id) && route.item !== item.display_id && !drafted && !item.pinned}
   class:read-open={route.item === item.display_id && read && !drafted}
   class:pinned={item.pinned}
+  class:read-pinned={item.pinned && read && !drafted}
   data-item={item.display_id}
   data-stays={item.pinned || undefined}
   href={href({ item: item.display_id })}
@@ -199,9 +200,18 @@
   .row.read-open > :global(*) {
     opacity: 0.55;
   }
-  /* A pinned row stays listed when read, so it is only faded a little. */
+  /* A pinned row stays listed when read, so it is not faded: it sits flat on
+     the page, with a lighter title, where an unread row is a white card with
+     a bold title and a dot. */
+  .row.read-pinned {
+    background: transparent;
+  }
+  .row.read-pinned .title {
+    font-weight: 500;
+    color: var(--muted);
+  }
   .row.pinned.read-open > :global(*) {
-    opacity: 0.85;
+    opacity: 1;
   }
   .row:hover:not(:disabled) {
     border-color: var(--line-strong);
