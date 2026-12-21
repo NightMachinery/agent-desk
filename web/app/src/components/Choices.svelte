@@ -15,6 +15,8 @@
   import VoiceArea from './VoiceArea.svelte';
   import { splitChoices } from '../lib/choicemarks.js';
   import { answerLine, answered as answeredAt } from '../lib/answerlines.js';
+  import { copy } from '../lib/format.js';
+  import { toast } from '../lib/toast.svelte.js';
 
   // draft names the question ("choices:q-7f3a"): picks and notes are saved
   // until sent, and another question starts from its own.
@@ -25,7 +27,9 @@
   // places question N there (lib/choicemarks.js), and the others follow it.
   // inView (bindable) says whether any question shows on screen, for the
   // answer box's "Back to the options".
-  let { choices, body = null, media = null, draft = '', voiceNode = '', lines = $bindable(''), count = $bindable(0), waiting = $bindable(false), inView = $bindable(true), onsubmit = null, onfiles = null } = $props();
+  // frozen shows the picks and notes of a question a newer one replaced:
+  // nothing can change and nothing is saved, and a note copies on a tap.
+  let { choices, frozen = false, body = null, media = null, draft = '', voiceNode = '', lines = $bindable(''), count = $bindable(0), waiting = $bindable(false), inView = $bindable(true), onsubmit = null, onfiles = null } = $props();
   // Files pasted or dropped into a note join the answer's own attachments
   // (onfiles: the answer box's), so the answer carries them all.
   function noteFiles(e, list) {
@@ -71,10 +75,12 @@
       });
       return;
     }
+    if (frozen) return;
     saveDraft(draft, now, now.every((a) => !a.picked.length && !a.text.trim()));
   });
 
   function pick(i, key) {
+    if (frozen) return;
     last = i;
     const s = ans[i];
     if (s.picked.includes(key)) s.picked = s.picked.filter((k) => k !== key);
@@ -87,6 +93,7 @@
     lines = qs.map((_, i) => line(i)).join('\n');
   });
   $effect(() => {
+    if (frozen) return;
     // Capture, so the dashboard's own keys never see it.
     const onkey = (e) => {
       if (e.key !== 'Enter' || !(e.metaKey || e.ctrlKey) || e.isComposing || e.defaultPrevented) return;
@@ -112,6 +119,9 @@
     if (!box) return;
     box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     box.querySelector('textarea')?.focus({ preventScroll: true });
+  }
+  async function copyNote(text) {
+    toast((await copy(text)) ? 'Note copied.' : 'Could not copy: select the text instead.', 'ok');
   }
   function takeAll() {
     qs.forEach((q, i) => q.recommended && (ans[i].picked = [q.recommended]));
@@ -149,6 +159,7 @@
             type={q.multi ? 'checkbox' : 'radio'}
             name={'cq' + i}
             checked={s.picked.includes(o.key)}
+            disabled={frozen}
             onclick={() => pick(i, o.key)}
           />
           <span class="key">{o.key}</span>
@@ -159,6 +170,11 @@
           </span>
         </label>
       {/each}
+      {#if frozen}
+        {#if s.text.trim()}
+          <button data-keys="none" class="frozen-note" title="Copy this note" onclick={() => copyNote(s.text.trim())}>{s.text.trim()}</button>
+        {/if}
+      {:else}
       <VoiceArea
         inline
         node={voiceNode}
@@ -171,6 +187,7 @@
         ondrop={(e) => noteFiles(e, e.dataTransfer?.files)}
         placeholder={s.picked.length ? 'A note on your pick (optional; paste a file to attach it)' : 'Or your own answer, with nothing picked'}
       />
+      {/if}
     </fieldset>
   {/if}
 {/snippet}
@@ -182,10 +199,14 @@
     {/each}
   {/if}
   {#each rest as i (i)}{@render question(i)}{/each}
+  {#if frozen}
+    <div class="bar"><span class="faint">{count ? `Frozen: ${count} of ${qs.length} answered here, never sent. Tap a note to copy it.` : 'This question no longer takes answers.'}</span></div>
+  {:else}
   <div class="bar">
     {#if anyRec}<button class="btn small" data-cmd="quick" title={tip('Pick every recommendation; you can still change them', 'quick')} onclick={takeAll}>Pick the recommendations</button>{/if}
     <span class="faint">{count} of {qs.length} answered; unanswered ones are sent as "(no answer)"<span class="kbd-hint">. ⌘/Ctrl+Enter goes to the next open question, then answers.</span></span>
   </div>
+  {/if}
 </div>
 
 <style>
@@ -265,6 +286,22 @@
     margin: 4px 0 0;
     min-height: 0;
     field-sizing: content;
+  }
+  .opt:has(input:disabled) {
+    cursor: default;
+  }
+  .frozen-note {
+    margin-top: 4px;
+    padding: 7px 9px;
+    border: 1px dashed var(--line-strong);
+    border-radius: 8px;
+    background: var(--sunken);
+    text-align: left;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    cursor: copy;
+    font: inherit;
+    color: inherit;
   }
   .bar {
     display: flex;

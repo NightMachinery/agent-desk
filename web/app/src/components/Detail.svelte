@@ -69,6 +69,9 @@
   // to the options while none shows.
   let choicesBox = $state(/** @type {any} */ (null));
   let choicesInView = $state(true);
+  // A retired question still shows its options where they were, frozen
+  // with the user's picks and notes (Choices frozen).
+  const choicesShown = $derived(!!e?.meta?.choices && isQuestion && retired && !item?.answered);
   const choicesOpen = $derived(!!e?.meta?.choices && isQuestion && !retired && !item?.answered && !answerQueued);
   const marked = $derived(!!e?.meta?.choices && splitChoices(e.body ?? '', e.meta.choices.questions.length).placed.size > 0);
   /** A question's body as text: its markers name their questions. */
@@ -746,7 +749,7 @@
       </div>
     {/if}
     {#if !inThread}
-      {#if choicesOpen && marked}{@render choicesHere(true)}
+      {#if (choicesOpen || choicesShown) && marked}{@render choicesHere(true)}
       {:else if e.body}<Markdown class="body" text={bodyText(e)} media={allMedia} />{/if}
       <Attachments media={shownMedia} />
     {/if}
@@ -804,7 +807,7 @@
         {:else}
           <div class="section-title">Conversation</div>
         {/if}
-        <Thread entries={item.thread} {pending} current={item.thread_of ? it.display_id : ''} currentBody={choicesOpen && inThread ? threadQuestion : null} remoteLabel={item.target?.remote_label} replyingTo={replyingTo?.display ?? ''} onreply={item.target ? replyToEntry : null} onread={readEntry} />
+        <Thread entries={item.thread} {pending} current={item.thread_of ? it.display_id : ''} currentBody={(choicesOpen || choicesShown) && inThread ? threadQuestion : null} remoteLabel={item.target?.remote_label} replyingTo={replyingTo?.display ?? ''} onreply={item.target ? replyToEntry : null} onread={readEntry} />
       </div>
     {/if}
 
@@ -813,6 +816,9 @@
         <span>Nothing is sent to this question’s session any more: answer the newer one.</span>
         <a data-cmd="open-replacement" class="btn small primary" href={href({ item: it.superseded_by })}>Open {it.superseded_by}</a>
       </section>
+      {#if choicesShown && !inThread && !marked}
+        <section class="act">{@render choicesHere(false)}</section>
+      {/if}
       <FrozenDraft id={it.display_id} questions={e.meta?.choices?.questions ?? null} />
     {:else if isQuestion && !item.answered && !answerQueued}
       {#if e.meta?.secret}
@@ -905,7 +911,7 @@
 {/if}
 
 {#snippet choicesHere(withBody)}
-  <Choices bind:this={choicesBox} choices={e.meta.choices} body={withBody ? (e.body ?? '') : null} draft={'choices:' + it.display_id} voiceNode={e.path} media={allMedia}
+  <Choices bind:this={choicesBox} frozen={retired} choices={e.meta.choices} body={withBody ? (e.body ?? '') : null} draft={'choices:' + it.display_id} voiceNode={e.path} media={allMedia}
     bind:lines={choiceLines} bind:count={choiceCount} bind:waiting={choiceWaits} bind:inView={choicesInView} onsubmit={() => answerBox?.sendNow()}
     onfiles={(list) => answerBox?.attach(list)} />
 {/snippet}

@@ -2,9 +2,10 @@
   // What the user had written for a question a newer one replaced (ask
   // --key): its picks and notes, its answer box and its message box. Nothing
   // goes to the old question's session any more, so they are kept but
-  // frozen: each line copies on a tap, Copy all copies the answer as it
-  // would have gone, and Discard drops them (with Undo), which lets the item
-  // leave the list.
+  // frozen. The picks and notes show in place, in the frozen options
+  // (Choices frozen); here are the texts, each copied on a tap, Copy all,
+  // which copies the answer as it would have gone, and Discard, which drops
+  // them (with Undo) and lets the item leave the list.
   import { onDestroy } from 'svelte';
   import { loadDraft, watchDraft, onDraftChange, discardDrafts, itemDraftKeys } from '../lib/drafts.js';
   import { answerLine, answered } from '../lib/answerlines.js';
@@ -63,14 +64,8 @@
   <section class="frozen" aria-label="Your unsent answer">
     <div class="frozen-head">
       <strong>Your unsent answer</strong>
-      <span class="faint">Frozen: tap a line to copy it.</span>
+      <span class="faint">{lines.length ? 'Your picks and notes are frozen in the options above. ' : ''}{answer.trim() || reply.trim() ? 'Tap a text to copy it.' : ''}</span>
     </div>
-    {#each lines as l (l.line)}
-      <button data-keys="none" class="frozen-line" title="Copy this answer" onclick={() => copyOut(l.line, 'Answer')}>
-        <span class="q faint">{l.q.text}</span>
-        <span>{l.line}</span>
-      </button>
-    {/each}
     {#if answer.trim()}
       <button data-keys="none" class="frozen-line text" title="Copy this text" onclick={() => copyOut(answer.trim(), 'Text')}>
         {#if lines.length}<span class="q faint">With your answers</span>{/if}
