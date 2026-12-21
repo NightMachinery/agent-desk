@@ -155,6 +155,7 @@ Agent side (only coordinators write; workers report to their parent):
   agent-desk ask --default 'what you will do' --title T <<'Q' ... Q
       ask also takes --choices FILE: multiple-choice questions as JSON,
       {"questions": [{"text": "...", "options": ["...", "..."], "recommended": "B"}]}
+      ("markdown": true on a question shows ~~cut~~ **added** in its options)
       and --on-answer CMD: run CMD (answer on stdin) when the user answers;
       exit 0 means it handled the answer, anything else passes it on
       ask, done and deliverable take --key K: a question or report filed

@@ -12,3 +12,9 @@ test('answer lines: pick, pick with note, own text, none', () => {
   assert.equal(answered({ picked: [], text: ' ' }), false);
   assert.equal(answered({ picked: ['A'], text: '' }), true);
 });
+
+test('a Markdown label is quoted by its plain form', () => {
+  const md = { markdown: true, options: [{ key: 'A', label: 'Say ~~five~~ **six**', plain: 'Say six' }, { key: 'B', label: 'Keep' }] };
+  assert.equal(answerLine(md, { picked: ['A'], text: 'yes' }, 0), '1. A: Say six. Note: yes');
+  assert.equal(answerLine(md, { picked: ['B'], text: '' }, 1), '2. B: Keep');
+});

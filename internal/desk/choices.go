@@ -16,6 +16,9 @@ import (
 // any agent can read it.
 type Choices struct {
 	Questions []ChoiceQ `json:"questions"`
+	// Markdown in a choices file marks every question; ParseChoices moves it
+	// onto them, so a stored set has it on questions only.
+	Markdown bool `json:"markdown,omitempty"`
 }
 
 // ChoiceQ is one question of a set.
@@ -24,13 +27,28 @@ type ChoiceQ struct {
 	Options     []Option `json:"options"`
 	Recommended string   `json:"recommended,omitempty"` // an option's key
 	Multi       bool     `json:"multi,omitempty"`       // several options may be picked
+	// Markdown renders the options' labels and details as Markdown, so an
+	// edit reads in place: ~~cut~~ **added**. Without it they are literal
+	// text, which keeps paths and globs as written.
+	Markdown bool `json:"markdown,omitempty"`
 }
 
 // Option is one choice. Key is what the answer names it by (A, B, ...).
+// Plain is a Markdown label as the answer writes it (plainLabel), set only
+// where it differs from Label.
 type Option struct {
 	Key    string `json:"key"`
 	Label  string `json:"label"`
 	Detail string `json:"detail,omitempty"`
+	Plain  string `json:"plain,omitempty"`
+}
+
+// Name is the label as an answer writes it.
+func (o Option) Name() string {
+	if o.Plain != "" {
+		return o.Plain
+	}
+	return o.Label
 }
 
 // UnmarshalJSON takes an option as an object or as a bare label.
@@ -54,6 +72,7 @@ const (
 	MaxChoiceQuestions = 30
 	MaxChoiceOptions   = 12
 	maxChoiceText      = 4000
+	maxOptionText      = 12000 // label and detail: a diff holds both versions
 )
 
 // ParseChoices reads and checks a set, giving each option without a key the
@@ -64,13 +83,14 @@ func ParseChoices(b []byte) (Choices, error) {
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&c); err != nil {
 		return c, fmt.Errorf("choices: %w; the form is "+
-			`{"questions": [{"text": "...", "options": ["...", {"key": "B", "label": "...", "detail": "..."}], "recommended": "B", "multi": false}]}`, err)
+			`{"questions": [{"text": "...", "options": ["...", {"key": "B", "label": "...", "detail": "..."}], "recommended": "B", "multi": false, "markdown": false}]}`, err)
 	}
 	if len(c.Questions) == 0 || len(c.Questions) > MaxChoiceQuestions {
 		return c, fmt.Errorf("choices: give 1 to %d questions, not %d", MaxChoiceQuestions, len(c.Questions))
 	}
 	for i := range c.Questions {
 		q := &c.Questions[i]
+		q.Markdown = q.Markdown || c.Markdown
 		q.Text = strings.TrimSpace(q.Text)
 		if q.Text == "" || len(q.Text) > maxChoiceText {
 			return c, fmt.Errorf("choices: question %d needs a text of at most %d bytes", i+1, maxChoiceText)
@@ -82,8 +102,25 @@ func ParseChoices(b []byte) (Choices, error) {
 		for j := range q.Options {
 			o := &q.Options[j]
 			o.Label, o.Key = strings.TrimSpace(o.Label), strings.TrimSpace(o.Key)
-			if o.Label == "" || len(o.Label)+len(o.Detail) > maxChoiceText {
+			if o.Label == "" {
 				return c, fmt.Errorf("choices: question %d, option %d needs a label", i+1, j+1)
+			}
+			if n := len(o.Label) + len(o.Detail); n > maxOptionText {
+				return c, fmt.Errorf("choices: question %d, option %d is %d bytes; its label and detail may take %d", i+1, j+1, n, maxOptionText)
+			}
+			o.Plain = ""
+			if q.Markdown {
+				o.Detail = strings.TrimSpace(o.Detail)
+				for _, t := range []string{o.Label, o.Detail} {
+					if m := strayMark(t); m != "" {
+						return c, fmt.Errorf("choices: question %d, option %d: a %s marks nothing and would show as written; "+
+							"put the pair right against its text (~~cut~~ **added**, no space inside), both in one paragraph, "+
+							"and write a literal one in `code`", i+1, j+1, m)
+					}
+				}
+				if p := plainLabel(o.Label); p != o.Label {
+					o.Plain = p
+				}
 			}
 			if o.Key == "" {
 				o.Key = string(rune('A' + j))
@@ -96,7 +133,7 @@ func ParseChoices(b []byte) (Choices, error) {
 		if r := strings.TrimSpace(q.Recommended); r != "" {
 			q.Recommended = ""
 			for _, o := range q.Options {
-				if strings.EqualFold(o.Key, r) || strings.EqualFold(o.Label, r) {
+				if strings.EqualFold(o.Key, r) || strings.EqualFold(o.Label, r) || strings.EqualFold(o.Name(), r) {
 					q.Recommended = o.Key
 				}
 			}
@@ -105,6 +142,7 @@ func ParseChoices(b []byte) (Choices, error) {
 			}
 		}
 	}
+	c.Markdown = false
 	return c, nil
 }
 
@@ -207,7 +245,7 @@ func (c Choices) Recommendations() (string, bool) {
 		}
 		for _, o := range q.Options {
 			if o.Key == q.Recommended {
-				lines = append(lines, fmt.Sprintf("%d. %s: %s", i+1, o.Key, o.Label))
+				lines = append(lines, fmt.Sprintf("%d. %s: %s", i+1, o.Key, o.Name()))
 			}
 		}
 	}

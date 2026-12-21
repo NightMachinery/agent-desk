@@ -154,6 +154,21 @@ the body places question N there, so the user picks while reading instead
 of recalling the context afterwards. Keep the body's other text for the
 overall picture; unmarked questions follow the body.
 
+**Proposed edits** go in the options as a diff, so the user reads the
+original and the change beside the radio button; do not repeat them in the
+body. Options are literal text unless the question (or the whole file, beside
+`"questions"`) has `"markdown": true`:
+
+    {"text": "Which first sentence?", "markdown": true, "options": [
+      {"label": "Keep it", "detail": "We ran it on five seeds."},
+      {"label": "Tighten it", "detail": "We ran it on ~~five~~ **six** seeds**,** twice."}]}
+
+Keep the unchanged words around an edit. `~~cut~~` is struck, `**added**`
+bold; the marks touch their text (no `~~cut ~~`) and close in the same
+paragraph, so mark each paragraph of a rewrite on its own. Put literal
+paths, globs and stars in backticks. The answer names a label as it reads
+with the edits made.
+
 ## Notices and files
 
 A notice is for what the user should know but need not answer: a result, a

@@ -180,6 +180,31 @@ message, not after later ones; the answer box stays at the bottom, with
 are not shown beside it (the org files, `agent-desk show`, an answered
 question), a marker reads "→ Question N: its text".
 
+**Edits inside the options.** An option's label and detail are literal text,
+so paths and globs show as written. `"markdown": true` on a question, or
+beside `"questions"` for all of them, renders its options as Markdown
+instead, so the user reads an edit right beside its radio button:
+
+    {"markdown": true, "questions": [
+      {"text": "Which first sentence?", "options": [
+        {"label": "Keep it", "detail": "We ran it on five seeds."},
+        {"label": "Tighten it", "detail": "We ran it on ~~five~~ **six** seeds**,** twice."}]}]}
+
+- `~~cut~~` shows struck and red, `**added**` bold; what has no marks is
+  unchanged. *Emphasis*, `code`, links, lists and paragraphs work in a
+  detail. A label stays on one line. Raw HTML stays text, and an image can
+  only be one of the item's own files, as in a body.
+- Put the marks right against the text, `~~cut~~` and not `~~cut ~~`, also
+  beside punctuation (`word**,** next`) and inside a word. Mark each
+  paragraph of a longer rewrite on its own: the old one struck, the new one
+  bold under it.
+- Put literal paths, globs and stars in backticks. `ask` refuses a `~~` or
+  `**` that marks nothing, since it would show as written.
+- The answer names the option as it reads with the edits made: the label
+  `Say ~~five~~ **six**` comes back as `1. B: Say six`. The terminal and the
+  org files show the marks as typed.
+- A label and its detail may take 12,000 bytes together.
+
 **A script that acts on the answer itself.** `--on-answer CMD` stores a
 command with the question. The question is still filed from an agent
 session (a script the agent runs, as daily-sync does), but the answer need

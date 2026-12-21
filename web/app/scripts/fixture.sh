@@ -102,6 +102,41 @@ Dropping it simplifies the build. I will keep it a month unless told otherwise.
 Q
 s 4 ${B} tell --title 'deploy ok' </dev/null >/dev/null
 cd ${root}/paper-figs
+# Edits to pick from: Markdown options (a diff in place) beside their context,
+# and a question left in literal text.
+cat > ${dir}/edits.json <<'J'
+{"questions": [
+  {"text": "Which wording for the **first sentence**?", "markdown": true, "recommended": "B", "options": [
+    {"label": "Keep it", "detail": "The bridge was closed in March because the inspectors found cracks in two of its cables, and it stayed closed until autumn."},
+    {"label": "Tighten it", "detail": "The bridge ~~was~~ closed in March ~~because the~~ **after** inspectors found cracks in two ~~of its~~ cables**,** and ~~it~~ stayed closed until autumn."},
+    {"label": "Say *when* it ~~closed~~ **reopened**", "detail": "The bridge was closed in March because the inspectors found cracks in two of its cables, and it ~~stayed closed until autumn~~ **reopened on 4 October**. Dates: `logs/bridge_*_~~v2~~.csv`, [the notice](https://example.org/notice)."}]},
+  {"text": "Replace the second paragraph?", "markdown": true, "options": [
+    {"label": "Keep it", "detail": "Unchanged."},
+    {"label": "Rewrite it", "detail": "The town has one other crossing.\n\n~~It is worth noting that the closure had a number of effects on the town, some of which were expected and some of which were not. Shops on the east bank reported fewer visitors, the ferry ran more often than it ever had, and the school moved its opening hour so that children who came from the west bank would have the time to make the longer trip.~~\n\n**The closure cut the town in two. Shops on the east bank lost a third of their visitors. The ferry doubled its runs, and the school opened an hour later so that children from the west bank could make the longer trip.**\n\nThe council met twice that summer."}]},
+  {"text": "Which files does the next pass cover?", "multi": true, "options": [
+    "drafts/*_v2.md and drafts/**/notes.md", {"label": "~/plans/~~old~~.md", "detail": "the name has the tildes in it"}]}]}
+J
+s 1 ${B} ask --blocked --title 'Three edits to the bridge article' --choices ${dir}/edits.json >/dev/null <<'Q'
+Struck text goes, **bold** text is new, the rest is unchanged.
+
+## First sentence
+
+It is long, and the reader learns why only at the end.
+
+[[choice 1]]
+
+## Second paragraph
+
+It lists effects without saying which mattered.
+
+[[choice 2]]
+
+## Next pass
+
+[[choice 3]]
+
+Nothing changes until you answer.
+Q
 s 5 ${B} join figs-oct/coord >/dev/null
 s 5 ${B} set status 'Finished; see report.' >/dev/null
 # A done report, an old quiet run and another host's run, as raw events.

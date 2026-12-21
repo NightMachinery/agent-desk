@@ -193,6 +193,30 @@ const fullMedia = make(true, true);
 // For text shown inside a link (a slot card): nested links are invalid HTML.
 const plain = make(false);
 
+// Edits: the Markdown of a choice's options (a question with `markdown`),
+// where a diff is written as ~~cut~~ **added**. CommonMark leaves a marker as
+// text between a word and punctuation (`word**,** next`), which is what a
+// one-comma edit looks like, so here a double marker only has to touch its
+// text. A cut is a <del>.
+function makeEdits(images) {
+  const md = make(true, images);
+  const Base = /** @type {any} */ (md.inline.State);
+  md.inline.State = class extends Base {
+    scanDelims(start, canSplitWord) {
+      const d = super.scanDelims(start, canSplitWord);
+      const mark = this.src[start];
+      if (d.length < 2 || (mark !== '*' && mark !== '~')) return d;
+      const touches = (c) => c !== undefined && !/\s/.test(c);
+      return { ...d, can_open: touches(this.src[start + d.length]), can_close: touches(this.src[start - 1]) };
+    }
+  };
+  md.renderer.rules.s_open = () => '<del>';
+  md.renderer.rules.s_close = () => '</del>';
+  return md;
+}
+const edits = makeEdits(false);
+const editsMedia = makeEdits(true);
+
 // Choice labels and captions keep their plain-text formatting.
 const literal = new MarkdownIt('zero', { html: false });
 math(literal, { literal: true });
@@ -202,11 +226,13 @@ math(literalMedia, { literal: true });
 literalMedia.enable(['image']);
 literalMedia.renderer.rules.image = inlineMedia;
 
-export function parseMarkdown(text, { links = true, refs = null, literalText = false, media = null } = {}) {
+/** mode: 'edits' for a choice's detail, 'edits-inline' for its label (one
+ * line: no lists or headings). */
+export function parseMarkdown(text, { links = true, refs = null, literalText = false, mode = '', media = null } = {}) {
   const withMedia = !!media?.length;
-  const md = literalText ? (withMedia ? literalMedia : literal) : links ? (withMedia ? fullMedia : full) : plain;
+  const md = mode ? (withMedia ? editsMedia : edits) : literalText ? (withMedia ? literalMedia : literal) : links ? (withMedia ? fullMedia : full) : plain;
   const env = { refs, hasMath: false, media };
-  const tokens = literalText ? md.parseInline(text || '', env) : md.parse(text || '', env);
+  const tokens = literalText || mode === 'edits-inline' ? md.parseInline(text || '', env) : md.parse(text || '', env);
   return {
     hasMath: env.hasMath,
     render: (renderMath = null) => md.renderer.render(tokens, md.options, { ...env, renderMath }),

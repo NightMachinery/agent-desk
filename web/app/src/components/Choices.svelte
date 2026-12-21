@@ -45,6 +45,7 @@
   let boxes = $state([]);
   let last = -1; // the question picked in or typed in last
 
+  const uid = $props.id();
   const qs = $derived(choices?.questions ?? []);
   // Per question: the picked keys and the text field.
   let ans = $state([]);
@@ -153,20 +154,26 @@
   {#if s}
     <fieldset class="cq" class:done={answered(i)} bind:this={boxes[i]}>
       <legend><span class="num">{i + 1}</span><Markdown text={q.text} {media} /></legend>
-      {#each q.options as o (o.key)}
+      {#each q.options as o, j (o.key)}
         <label class="opt" class:on={s.picked.includes(o.key)}>
           <input
             type={q.multi ? 'checkbox' : 'radio'}
             name={'cq' + i}
             checked={s.picked.includes(o.key)}
             disabled={frozen}
+            aria-labelledby={`${uid}-k${i}-${j} ${uid}-l${i}-${j}`}
+            aria-describedby={o.detail ? `${uid}-d${i}-${j}` : undefined}
             onclick={() => pick(i, o.key)}
           />
-          <span class="key">{o.key}</span>
-          <span class="lbl">
-            <Markdown text={o.label} literalText {media} />
-            {#if o.key === q.recommended}<span class="chip ok rec">recommended</span>{/if}
-            {#if o.detail}<Markdown text={o.detail} literalText {media} class="detail" />{/if}
+          <span class="key" id={`${uid}-k${i}-${j}`}>{o.key}</span>
+          <span class="lbl" class:edits={q.markdown}>
+            <span id={`${uid}-l${i}-${j}`}>
+              <Markdown text={o.label} literalText={!q.markdown} mode={q.markdown ? 'edits-inline' : ''} {media} />
+              {#if o.key === q.recommended}<span class="chip ok rec">recommended</span>{/if}
+            </span>
+            {#if o.detail}
+              <span class="more" id={`${uid}-d${i}-${j}`}><Markdown text={o.detail} literalText={!q.markdown} mode={q.markdown ? 'edits' : ''} {media} class="detail" /></span>
+            {/if}
           </span>
         </label>
       {/each}
@@ -277,6 +284,39 @@
     color: var(--muted);
     font-size: 13px;
     margin-top: 2px;
+  }
+  .more {
+    display: block;
+  }
+  /* Markdown options (lib/md.js's edits): the detail is text to read, not an
+     aside, so it has the body's size and colour. A cut is struck and tinted;
+     an addition is bold. */
+  .edits :global(.detail) {
+    color: var(--text);
+    font-size: inherit;
+    margin-top: 4px;
+  }
+  .edits :global(del) {
+    color: var(--blocked);
+    text-decoration: line-through;
+    text-decoration-thickness: 1px;
+  }
+  .edits :global(strong) {
+    font-weight: 700;
+  }
+  /* Few screen readers announce <del>. */
+  .edits :global(del::before),
+  .edits :global(del::after) {
+    content: ' [cut: ';
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .edits :global(del::after) {
+    content: '] ';
   }
   .rec {
     margin-left: 6px;

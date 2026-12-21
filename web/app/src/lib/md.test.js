@@ -63,3 +63,27 @@ test('any other file: link is its text, with the path to copy', () => {
 test('javascript: and data: links are still refused', () => {
   assert.doesNotMatch(markdown('[x](javascript:alert(1)) [y](data:text/html,hi)'), /<a /);
 });
+
+test('a Markdown option shows cuts and additions in place', () => {
+  const o = { mode: 'edits' };
+  assert.equal(markdown('We ran ~~five~~ **six** seeds.', o), '<p>We ran <del>five</del> <strong>six</strong> seeds.</p>\n');
+  // Beside punctuation and inside a word, where CommonMark gives up.
+  assert.equal(markdown('However**,** it~~, too,~~ ran~~s~~ f~~(x)~~**[y]**z', o), '<p>However<strong>,</strong> it<del>, too,</del> ran<del>s</del> f<del>(x)</del><strong>[y]</strong>z</p>\n');
+  assert.equal(markdown('~~One **bold** cut.~~\n\n**New *text*.**', o), '<p><del>One <strong>bold</strong> cut.</del></p>\n<p><strong>New <em>text</em>.</strong></p>\n');
+  // Code and a lone marker stay as written.
+  assert.match(markdown('`a/**/~~b~~.py` ~/x 2 ** 3', o), /<code>a\/\*\*\/~~b~~\.py<\/code> ~\/x 2 \*\* 3/);
+});
+
+test('a Markdown option takes no HTML, script link or outside image', () => {
+  for (const mode of ['edits', 'edits-inline']) {
+    const html = markdown('<img src=x onerror=alert(1)> [x](javascript:alert(1)) ![y](https://example.com/y.png)', { mode, media });
+    assert.doesNotMatch(html, /<img|<a |src="http/);
+    assert.match(markdown('**new** ![p](att:1)', { mode, media }), /<strong>new<\/strong> <a class="att-inline"[^>]*><img src="\.\/media\/a\.png"/);
+    assert.match(markdown('[t](https://e.org)', { mode }), /<a href="https:\/\/e\.org" target="_blank" rel="noopener noreferrer">t<\/a>/);
+  }
+});
+
+test('a Markdown label stays on one line; a plain one keeps its marks', () => {
+  assert.equal(markdown('# Keep ~~five~~ **six**', { mode: 'edits-inline' }), '# Keep <del>five</del> <strong>six</strong>');
+  assert.equal(markdown('~~a~~ **b** `c` *.py', { literalText: true }), '~~a~~ **b** `c` *.py');
+});

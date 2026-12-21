@@ -20,9 +20,10 @@
   import { toast } from '../lib/toast.svelte.js';
 
   // media: the item's attachments, which the text may show inline
-  // (`![caption](att:2)`, lib/md.js).
-  let { text = '', links = true, literalText = false, media = null, class: cls = '' } = $props();
-  const parsed = $derived(parseMarkdown(text, { links, refs, literalText, media }));
+  // (`![caption](att:2)`, lib/md.js). mode: how a Markdown choice option
+  // reads, 'edits' or 'edits-inline' (parseMarkdown).
+  let { text = '', links = true, literalText = false, mode = '', media = null, class: cls = '' } = $props();
+  const parsed = $derived(parseMarkdown(text, { links, refs, literalText, mode, media }));
   // An inline image opens in the viewer, with the item's other images; a
   // modified click still opens a tab.
   function onclick(e) {
@@ -66,7 +67,7 @@
      with trust-requiring commands blocked (the math rule escapes its source
      and errors), and from the item's own attachments shown inline. -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<svelte:element this={literalText ? 'span' : 'div'} class="md {cls}" class:md-literal={literalText} {onclick}>{@html html}</svelte:element>
+<svelte:element this={literalText || mode === 'edits-inline' ? 'span' : 'div'} class="md {cls}" class:md-literal={literalText} {onclick}>{@html html}</svelte:element>
 
 <style>
   .md :global(.att-inline:is(img, video)),
