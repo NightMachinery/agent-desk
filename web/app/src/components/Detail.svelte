@@ -578,7 +578,7 @@
       </button>
       <span class="chip {kind}">{kind === 'slot' ? `Slot · ${item.slot}` : kindLabel[kind]}</span>
       {#if isQuestion && item.answered}<span class="chip ok">Answered</span>{/if}
-      {#if it.superseded_by}<span class="chip">Superseded</span>{/if}
+      {#if it.superseded_by}<a class="chip chip-link" data-cmd="open-replacement" href={href({ item: it.superseded_by })} title={`Superseded: open the newest version, ${it.superseded_by}`}>Superseded →</a>{/if}
       {#if it.dismissed}<span class="chip">Dismissed</span>{/if}
       {#if it.deferred}<span class="chip">Deferred</span>{/if}
       {#if it.unread}<span class="chip default">Unread</span>{/if}
@@ -1172,6 +1172,14 @@
   .replaced {
     margin: 8px 0;
     font-size: 13px;
+  }
+  a.chip-link {
+    text-decoration: none;
+    color: inherit;
+  }
+  a.chip-link:hover {
+    border-color: var(--line-strong);
+    color: var(--text);
   }
   .replaced-act {
     display: flex;

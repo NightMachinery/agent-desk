@@ -104,8 +104,9 @@ whose every run files the same question takes `--key K`:
 The newest question of a key in the project supersedes the older
 unanswered ones, whichever node filed them (each run may join a new node).
 A superseded question is closed: it leaves Needs you, the counts and the
-notifications, and stays readable, marked superseded and naming the newer
-one, which links back to it ("Replaces q-ex52"). Nothing is delivered to its session any more: `agent-desk answer` and
+notifications, and stays readable, marked superseded (the **Superseded →**
+pill opens the newer one) and naming the newer one, which links back to it
+("Replaces q-ex52"). Nothing is delivered to its session any more: `agent-desk answer` and
 messages about it are refused with the newer question's id, and only
 `answer --from-chat` (an answer given in chat, never delivered) is
 recorded. A question already answered keeps its answer. What you had
