@@ -190,7 +190,7 @@ instead, so the user reads an edit right beside its radio button:
         {"label": "Keep it", "detail": "We ran it on five seeds."},
         {"label": "Tighten it", "detail": "We ran it on ~~five~~ **six** seeds**,** twice."}]}]}
 
-- `~~cut~~` shows struck and red, `**added**` bold; what has no marks is
+- `~~cut~~` shows struck and grey, `**added**` bold; what has no marks is
   unchanged. *Emphasis*, `code`, links, lists and paragraphs work in a
   detail. A label stays on one line. Raw HTML stays text, and an image can
   only be one of the item's own files, as in a body.

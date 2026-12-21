@@ -289,7 +289,7 @@
     display: block;
   }
   /* Markdown options (lib/md.js's edits): the detail is text to read, not an
-     aside, so it has the body's size and colour. A cut is struck and tinted;
+     aside, so it has the body's size and colour. A cut is struck and muted;
      an addition is bold. */
   .edits :global(.detail) {
     color: var(--text);
@@ -297,7 +297,7 @@
     margin-top: 4px;
   }
   .edits :global(del) {
-    color: var(--blocked);
+    color: var(--muted);
     text-decoration: line-through;
     text-decoration-thickness: 1px;
   }
