@@ -289,6 +289,7 @@ func prefsView(d *desk.Desk, r *settings.Resolver, path, class string) PrefsView
 		"auto-continue.main":      {"on", "off"},
 		"auto-continue.subagents": {"on", "off"},
 		"codex.rotation":          {"on", "off"},
+		"paseo.share":             {"on", "off"},
 	}
 	for _, k := range settings.Keys {
 		c := class

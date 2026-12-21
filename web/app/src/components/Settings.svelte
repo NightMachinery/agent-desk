@@ -121,6 +121,9 @@
   /** Paseo's agents.defaultSendBehavior on this machine (api/paseo-send):
    * how a message from another agent reaches a busy one. null before it is read. */
   let paseoSend = $state(null);
+  /** Whether the other machines copy this one's Paseo settings, and how
+   * each stands (api/paseo-share). null before it is read. */
+  let paseoShare = $state(null);
 
   const classNames = {
     '*': 'All kinds',
@@ -143,6 +146,7 @@
     'auto-continue.subagents': 'Auto-continue for subagents',
     'codex.rotation': 'Codex rotation (switch account when one runs out)',
     'quota.reserve': 'Quota kept for your own chats (agents stop short of it)',
+    'paseo.share': "Other machines copy this one's Paseo settings",
   };
 
   async function load() {
@@ -153,6 +157,7 @@
       reserveText = rv === 'off' ? '' : rv;
       if (!path) get('reserve').then((r) => (reserveNow = r), () => (reserveNow = null));
       if (!path) get('paseo-send').then((r) => (paseoSend = r), (e) => (paseoSend = { error: e.message }));
+      if (!path) get('paseo-share').then((r) => (paseoShare = r), (e) => (paseoShare = { error: e.message }));
       error = '';
     } catch (e) {
       error = e.message;
@@ -224,7 +229,7 @@
     <div class="empty">{error}</div>
   {:else if view}
     <!-- codex.rotation is read at the global scope only (a machine's accounts are not a project's), so a project's page leaves it out. -->
-    {#each view.keys.filter((k) => (k.key !== 'codex.rotation' && k.key !== 'quota.reserve') || !path) as k (k.key)}
+    {#each view.keys.filter((k) => !['codex.rotation', 'quota.reserve', 'paseo.share'].includes(k.key) || !path) as k (k.key)}
       <div class="key">
         <div class="key-head">
           <span class="key-name">{view.remote_label ? (keyNames[k.key] || k.key).replace('Phone', view.remote_label) : keyNames[k.key] || k.key}</span>
@@ -263,6 +268,9 @@
           <div class="differs faint">
             Differs for {k.differs.map((d) => `${(classNames[d.class] || d.class).toLowerCase()} (${valueText(k.key, d.value)})`).join(', ')}.
           </div>
+        {/if}
+        {#if k.key === 'paseo.share' && paseoShare}
+          {@render shareState(k.value === 'on')}
         {/if}
         <!-- Paseo's own setting, for messages agents send each other: a machine's daemon, so global only. -->
         {#if k.key === 'deliver.behavior' && !path && paseoSend}
@@ -448,6 +456,34 @@
     {/if}
   {/if}
 </div>
+
+{#snippet shareState(on)}
+  <div class="paseo-sub">
+    {#if paseoShare.error}
+      <div class="note faint">{paseoShare.error}</div>
+    {:else if paseoShare.hub && paseoShare.hub !== paseoShare.host}
+      <div class="note faint">Read on the hub, {paseoShare.hub}: turn it on in {paseoShare.hub}'s Settings. This machine copies {paseoShare.hub}'s Paseo settings while it is on there.</div>
+    {:else}
+      <div class="note faint">
+        Copied from {paseoShare.host}: how agents behave and which tools they get ({paseoShare.paths.length} settings, <span class="mono">agents.defaultSendBehavior</span> among them); never listen addresses, providers, profiles or plugins.
+        {#if !paseoShare.hub}No sync hub is set, so no machine copies them.{/if}
+      </div>
+      {#each paseoShare.machines as m (m.host)}
+        {@const pass = m.pass}
+        <div class="small share-row">
+          <strong>{m.host}</strong>
+          {#if m.error}<span class="faint">its Paseo settings could not be read: {m.error}</span>
+          {:else if pass?.error}<span class="bad">not in step: {pass.error}</span>
+          {:else if !m.differ?.length}<span class="ok">in step</span>
+          {:else}<span class="faint">differs in {m.differ.join(', ')}{on ? '; copies them on its next exchange' : ''}</span>{/if}
+          {#if pass?.changed?.length && !pass.error}<span class="faint">· last set {pass.changed.length} at {new Date(pass.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>{/if}
+        </div>
+      {:else}
+        <div class="small faint">No other machine has been in touch in the last few minutes.</div>
+      {/each}
+    {/if}
+  </div>
+{/snippet}
 
 <style>
   .org-acts {

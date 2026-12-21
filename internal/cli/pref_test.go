@@ -39,8 +39,9 @@ func TestPref(t *testing.T) {
 	var v SettingsView
 	must(t, json.Unmarshal([]byte(h.ok(nil, "", "pref", "show", "example-proj/r1/coord", "--class", "ask-blocked", "--format", "json")), &v))
 	// deliver.behavior, the three notify keys for the class, the two
-	// auto-continue keys, codex.rotation and quota.reserve.
-	if len(v.Settings) != 9 || len(v.Overrides) != 2 || v.Settings[2].Origin.Scope != "example-proj/r1" {
+	// auto-continue keys, codex.rotation, quota.reserve, bin.days and
+	// paseo.share.
+	if len(v.Settings) != 10 || len(v.Overrides) != 2 || v.Settings[2].Origin.Scope != "example-proj/r1" {
 		t.Fatalf("json: %+v", v)
 	}
 

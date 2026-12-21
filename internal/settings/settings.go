@@ -23,7 +23,7 @@ import (
 
 // Keys are the settings there are, in display order.
 var Keys = []string{"deliver.behavior", "notify.desktop", "notify.remote", "notify.remote.dest", "notify.push",
-	"auto-continue.main", "auto-continue.subagents", "codex.rotation", "quota.reserve", "bin.days"}
+	"auto-continue.main", "auto-continue.subagents", "codex.rotation", "quota.reserve", "bin.days", "paseo.share"}
 
 // Classes are the kinds of event a setting can be set for, besides Any.
 var Classes = []string{"ask-blocked", "stopped", "ask-default", "response", "deliverable", "tell-notify", "tell", "done"}
@@ -33,10 +33,11 @@ const Any = "*"
 
 // Classless reports whether key ignores the class: deliver.behavior is about
 // messages, which have no class, auto-continue about agents, and
-// codex.rotation and quota.reserve about accounts, bin.days about the desk.
+// codex.rotation and quota.reserve about accounts, bin.days about the desk,
+// paseo.share about the machines' Paseo daemons.
 func Classless(key string) bool {
 	return key == "deliver.behavior" || strings.HasPrefix(key, "auto-continue.") || key == "codex.rotation" || key == "quota.reserve" ||
-		key == "bin.days"
+		key == "bin.days" || key == "paseo.share"
 }
 
 var hostName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
@@ -70,7 +71,7 @@ func Check(key, value string) error {
 			return nil
 		}
 		return fmt.Errorf("%s is off, away or always, not %q", key, value)
-	case "auto-continue.main", "auto-continue.subagents", "codex.rotation":
+	case "auto-continue.main", "auto-continue.subagents", "codex.rotation", "paseo.share":
 		if value == "on" || value == "off" {
 			return nil
 		}
@@ -135,6 +136,9 @@ func BuiltIn(key, class string) string {
 	case "codex.rotation":
 		// Switching Codex to another account's quota is the user's to
 		// turn on. It is read globally: the accounts are a machine's.
+		return "off"
+	case "paseo.share":
+		// Peers copying the hub's Paseo settings is the user's to turn on.
 		return "off"
 	case "notify.desktop":
 		if class == "tell" {

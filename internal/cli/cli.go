@@ -288,7 +288,8 @@ User side:
   agent-desk pref unset <key> [--scope PATH] [--class C]
   agent-desk pref show [<path>] [--class C] [--format json]
                                       settings: deliver.behavior, notify.desktop,
-                                      notify.remote, notify.remote.dest, notify.push, bin.days
+                                      notify.remote, notify.remote.dest, notify.push, bin.days,
+                                      paseo.share
   agent-desk sets [--format json]     project sets; * marks the focused one
   agent-desk sets define NAME PREFIX...   create or replace a set of path prefixes
   agent-desk sets delete NAME

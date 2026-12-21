@@ -1239,6 +1239,9 @@ The settings:
 - `bin.days`: how many days the recycle bin keeps what you delete before
   erasing it, 1 to 365 (7, the built-in value). It is read globally only;
   see Deleting from the desk.
+- `paseo.share`: `on` or `off` (the built-in value), whether the other
+  machines copy the sync hub's Paseo settings. It is read globally, on the
+  hub; see Paseo settings on every machine under Desk sync.
 
 For one event, the first match wins:
 
@@ -2610,6 +2613,36 @@ changing `[sync]`. What it does:
 - Each machine's stopped agents (Out of quota, Stopped by an error) go to
   the others' dashboards, and their buttons work from any of them (see
   "Every machine's stopped agents").
+
+#### Paseo settings on every machine
+
+Each machine's Paseo daemon has its own `config.json`, so a Paseo setting
+changed on the hub (from Settings, or with `paseo daemon config`) leaves
+the others as they were. Turn on **Other machines copy this one's Paseo
+settings** (`paseo.share`) in the hub's global Settings, and each machine
+that syncs with the hub copies them within about a minute, and again
+on its first exchange after being away:
+
+- What is copied: how agents behave and which tools they get:
+  `agents.defaultSendBehavior`, `agents.resumeOnStartup`,
+  `agents.resumePrompt`, `agents.idleRuntimeCleanup`,
+  `agents.metadataGeneration`, `agents.catalogRefreshTimeoutMs`,
+  `daemon.appendSystemPrompt`, `daemon.mcp.*`, `daemon.tools.*`,
+  `daemon.browserTools.enabled`, `daemon.usage.enabled`,
+  `daemon.autoArchiveAfterMerge`, `daemon.enableTerminalAgentHooks` and
+  `daemon.workspaceSplitSync`. A setting the hub leaves unset is unset on
+  the others too, back to Paseo's default.
+- What is not: listen addresses, relay, CORS, host names, provider
+  commands, agent and terminal profiles, plugins and git limits. They hold
+  paths or suit one machine.
+- How: the hub sends its values with its stopped agents list; a machine
+  whose values differ sets them with `paseo daemon config set` or `unset`,
+  which saves its `config.json` and reloads its daemon. A setting its Paseo
+  refuses (too old to know it) is reported, and the same values are tried
+  again after 30 minutes.
+- Under the switch, Settings shows each machine: in step, which settings
+  differ, or what failed. Only hub mode copies: with `mode = "peers"` there
+  is no machine to copy from.
 - In hub mode, the optional agent-quotas keys of the Spend page's Connect
   dialogs are kept on the hub; the other desks forward them there in a
   direct request, never as events, and show the hub's account-wide spend
