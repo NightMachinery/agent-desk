@@ -24,6 +24,7 @@ import {
 import { failed } from './errors.svelte.js';
 import { openCodexAccounts, codexUi } from './codex.svelte.js';
 import { killBackward } from './killbackward.js';
+import { foldEntries } from './entryfold.svelte.js';
 import { PLACES, load as loadRecent, use as useRecent, byRecent } from './recent.js';
 import { taskForm } from './taskform.js';
 import { layout, screen, reachable, setHidden, setFull, setSide, setListWidth, saveLayout, resetLayout, paneLabel } from './layout.svelte.js';
@@ -507,6 +508,15 @@ C('reply-entry', 'Reply to an entry of the conversation (hints on the reply butt
 C('focus-item', 'Scroll to the open item: in a conversation, its entry to the top', () => (open() ? requestFocus() : say('Nothing open')));
 C('open-entry', 'Open a deliverable or done report of the conversation (hints on its Open buttons)', () => startHints('.open-entry-btn'), { when: () => !!document.querySelector('.open-entry-btn') });
 C('dismiss-entry', 'Dismiss a deliverable in the conversation without opening it (hints on its Dismiss buttons)', () => startHints('.dismiss-entry-btn'), { when: () => !!document.querySelector('.dismiss-entry-btn') });
+// The conversations on screen: every entry with a fold chevron.
+function foldThread(open) {
+  const ids = [...document.querySelectorAll('.thread [data-event]:has(> .head .entry-fold)')].map((el) => el.dataset.event);
+  foldEntries(ids, open);
+  say(open ? 'Unfolded every entry' : 'Folded every entry');
+}
+C('fold-entry', 'Fold an entry of the conversation to one line, or unfold it (hints on the fold chevrons)', () => startHints('.entry-fold'), { when: () => !!document.querySelector('.entry-fold') });
+C('fold-entries', 'Fold every entry of the conversation to one line', () => foldThread(false), { when: () => !!document.querySelector('.entry-fold') });
+C('unfold-entries', 'Unfold every entry of the conversation', () => foldThread(true), { when: () => !!document.querySelector('.entry-fold') });
 C('next-open', 'Forward to where Previous (N) left, read or not; else the next open item: the open question or unread item opened least, by kind, then newest (Settings: Auto-navigation), never one already read', () => openOpen(1));
 C('prev-open', 'Back along the items you visited, read or not (else the item before in the list)', () => openOpen(-1));
 C('search', 'Search', search);

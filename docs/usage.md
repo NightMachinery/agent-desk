@@ -903,7 +903,10 @@ its page). Every entry in a
 conversation has a reply button (an arrow beside its id): the message box
 then says "Replying to t-hk1t" and sends about that entry, so the message
 stays in the same conversation and goes to the agent that wrote it; the ✕
-beside it goes back to the open item. While you write, the box docks at
+beside it goes back to the open item. The chevron before an entry's name folds it
+to its heading and first line (or title); click the chevron or that line to
+unfold it. This browser remembers what you folded, through reloads, and
+opening a folded entry's item unfolds it. While you write, the box docks at
 the bottom of the item's page, above Previous and Next, so it stays in
 view as you scroll up to reread: it docks while it has focus, holds a
 draft (text, files or a recording) or replies to an entry, and an empty

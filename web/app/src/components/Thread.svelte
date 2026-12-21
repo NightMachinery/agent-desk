@@ -18,6 +18,7 @@
   import { acknowledgeMessages, retryPost } from '../lib/outbox.svelte.js';
   import { off } from '../lib/why.js';
   import { failed } from '../lib/errors.svelte.js';
+  import { isFolded, foldEntries, foldLine } from '../lib/entryfold.svelte.js';
 
   // onread(display) marks an entry read: a deliverable in the conversation
   // is read when its Open is used or it is dismissed, as on its own page.
@@ -45,9 +46,11 @@
   // Opening an item of the conversation puts its entry at the top, once the
   // page has laid out: a smooth scroll started earlier stops short when the
   // entries above it grow.
+  // A folded entry unfolds when its item is opened.
   $effect(() => {
     const id = current;
     if (!id) return;
+    untrack(() => foldEntries([id], true));
     tick().then(() => requestAnimationFrame(() => focusItem(id, 'instant')));
   });
 
@@ -138,17 +141,25 @@
       </details>
     </li>
     {:else}
-    <li id={'e-' + t.display_id} data-event={t.display_id} class="entry {t.kind}" class:has-default={t.kind === 'question' && t.event.level !== 'blocked'} class:current={t.display_id === current}>
+    {@const shut = isFolded(t.display_id)}
+    <li id={'e-' + t.display_id} data-event={t.display_id} class="entry {t.kind}" class:has-default={t.kind === 'question' && t.event.level !== 'blocked'} class:current={t.display_id === current} class:shut>
       <div class="head">
+        <button data-keys="none" class="entry-fold" aria-expanded={!shut} aria-label={`${shut ? 'Unfold' : 'Fold'} ${t.display_id}`} title={tip(shut ? 'Unfold this entry' : 'Fold this entry to one line', 'fold-entry')} onclick={() => foldEntries([t.display_id])}>
+          <svg class="chev" width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        </button>
         <strong>{label(t)}</strong>
         {#if !fromAgent(t) && t.by}<span class="faint">to {t.by}</span>{/if}
         {#if fromAgent(t) && t.unread}<span class="dot" title="Unread"></span>{/if}
         <span class="faint">{t.age} ago</span>
+        {#if shut}
+          <button data-keys="none" class="fold-line" title="Unfold this entry" onclick={() => foldEntries([t.display_id], true)}>{foldLine(t.event.title, t.event.body)}</button>
+        {/if}
         <a class="mono faint idlink" href={href({ item: t.display_id })} title={`Copy ${t.display_id}; ⌘-click or middle-click opens it`} onclick={(ev) => copyId(ev, t.display_id)}>{t.display_id}</a>
         {#if onreply}
           <button data-keys="none" class="reply-btn" class:on={replyingTo === t.display_id} title={tip('Reply', 'reply-entry')} aria-label={`Reply to ${t.display_id}`} onclick={() => onreply(t)}><Icon name="reply" size={14} /></button>
         {/if}
       </div>
+      {#if !shut}
       {#if t.kind === 'question'}
         <div class="chips">
           {#if t.open}
@@ -238,6 +249,7 @@
       {#if currentBody && t.display_id === current}{@render currentBody()}
       {:else if t.event.body}<Markdown text={t.event.meta?.choices ? markersAsText(t.event.body, t.event.meta.choices.questions) : t.event.body} media={t.media} />{/if}
       <Attachments media={restMedia(t)} />
+      {/if}
     </li>
     {/if}
   {/each}
@@ -376,6 +388,49 @@
   }
   .idlink {
     margin-left: auto;
+  }
+  /* The fold chevron: a finger-sized target on a phone. */
+  .entry-fold {
+    display: inline-grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    margin: -4px -4px -4px -6px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .entry-fold:hover {
+    background: var(--sunken);
+    color: var(--text);
+  }
+  .entry-fold .chev {
+    transition: transform 0.12s;
+  }
+  .entry.shut .entry-fold .chev {
+    transform: rotate(-90deg);
+  }
+  /* A folded entry's first line: a row of its own under the heading. */
+  .fold-line {
+    order: 1;
+    flex: 1 0 100%;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+  }
+  .entry.shut {
+    padding-top: 6px;
+    padding-bottom: 6px;
   }
   .reply-btn {
     display: inline-grid;

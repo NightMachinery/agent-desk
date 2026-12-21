@@ -97,13 +97,13 @@ test('overlay: replace, add, remove; and what a user file may not do', () => {
 });
 
 test('effective map: precedence, prefix shadowing, contexts, sheets and text boxes', () => {
-  const km = build('{:normal {"q" :pin, "h" :top, "z z" :top} :detail {"z" :close}, :task {"s" :task-status, "v" "defer", "v v" :task-defer}}');
+  const km = build('{:normal {"q" :pin, "h" :top, "Q Q" :top} :detail {"Q" :close}, :task {"s" :task-status, "v" "defer", "v v" :task-defer}}');
   const at = (state, chord) => lookup(effective(km, state), chord.split(' '));
   assert.equal(at({ pane: 'detail' }, 'q').hit.cmd, 'close', 'a pane map hides :normal');
   assert.equal(at({ pane: 'list' }, 'q').hit.cmd, 'pin');
-  assert.equal(at({ pane: 'detail' }, 'z').hit.cmd, 'close', 'a pane command hides a :normal prefix');
-  assert.equal(at({ pane: 'detail' }, 'z').more, false);
-  assert.equal(at({ pane: 'list' }, 'z').more, true);
+  assert.equal(at({ pane: 'detail' }, 'Q').hit.cmd, 'close', 'a pane command hides a :normal prefix');
+  assert.equal(at({ pane: 'detail' }, 'Q').more, false);
+  assert.equal(at({ pane: 'list' }, 'Q').more, true);
   assert.equal(at({ pane: 'list' }, 'h').hit.cmd, 'pane-side');
   assert.equal(at({ pane: 'side' }, 'h').hit.cmd, 'top');
   assert.equal(at({ pane: 'list' }, ', s').hit, null, 'no context, no localleader');

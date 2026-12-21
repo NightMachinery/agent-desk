@@ -134,6 +134,10 @@ On a phone, or a window under 900 pixels wide, there is one pane at a time
   send or press the ✕ beside "Replying to" (`SPC i c`). `O` and `D`: open
   or dismiss a deliverable shown in its conversation (hints label the
   buttons when there are several).
+- `z a` (or `SPC b f`): fold an entry of its conversation to its first line, or
+  unfold it (hints label the chevrons when there are several). `z M` and
+  `z R` (`SPC b F`, `SPC b U`) fold or unfold every entry. The `z` keys
+  work with the item's pane focused; in the list they fold sections.
 - `d`: mark read (on a question, dismiss it) and move on as after an
   answer, as Settings say; an item a draft keeps unread stays, and its toast
   asks. On an item already read, go to the next open one, as `n` does. `U`: mark unread; on a dismissed

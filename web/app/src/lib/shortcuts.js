@@ -76,6 +76,7 @@ const cheatsheet = [
       [[LL], 'What only it has: a task, a deliverable, Settings…'],
       [[k('reply-entry')], 'Reply to an entry of its conversation'],
       [[k('open-entry'), k('dismiss-entry')], 'Open or dismiss a deliverable in its conversation'],
+      [[k('fold-entry'), k('fold-entries'), k('unfold-entries')], 'Fold an entry of its conversation to one line; fold or unfold them all'],
       [[k('focus-item')], 'Scroll back to it (in a conversation, to the top)'],
       [[k('message')], 'Message its agent'],
       [[k('read'), k('unread')], 'Read (dismiss) or unread'],

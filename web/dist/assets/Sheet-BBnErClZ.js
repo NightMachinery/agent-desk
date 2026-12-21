@@ -106,6 +106,9 @@ import{t as e}from"./rolldown-runtime-4tVxZq34.js";import{$ as t,B as n,L as r,P
   "SPC b R" :reply-entry
   "SPC b O" :open-entry
   "SPC b D" :dismiss-entry
+  "SPC b f" :fold-entry
+  "SPC b F" :fold-entries
+  "SPC b U" :unfold-entries
   "SPC b d" :read
   "SPC b u" :unread
   "SPC b p" :pin
@@ -256,7 +259,8 @@ import{t as e}from"./rolldown-runtime-4tVxZq34.js";import{$ as t,B as n,L as r,P
   "h"       :pane-side}
 
  :detail
- {"j"       :scroll-down
+ {"z"       "fold"
+  "j"       :scroll-down
   "k"       :scroll-up
   "<down>"  :scroll-down
   "<up>"    :scroll-up
@@ -266,6 +270,9 @@ import{t as e}from"./rolldown-runtime-4tVxZq34.js";import{$ as t,B as n,L as r,P
   "C-b"     :page-up
   "g g"     :scroll-top
   "G"       :scroll-bottom
+  "z a"     :fold-entry
+  "z M"     :fold-entries
+  "z R"     :unfold-entries
   "h"       :back-to-list
   "q"       :close}
 
