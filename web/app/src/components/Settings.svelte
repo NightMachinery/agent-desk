@@ -266,7 +266,7 @@
         {/if}
         <!-- Paseo's own setting, for messages agents send each other: a machine's daemon, so global only. -->
         {#if k.key === 'deliver.behavior' && !path && paseoSend}
-          <div class="sub">
+          <div class="paseo-sub">
             <div class="key-head">
               <span class="key-name">Messages from other agents</span>
               <span class="mono faint">paseo agents.defaultSendBehavior</span>
@@ -542,7 +542,7 @@
   .differs {
     font-size: 12px;
   }
-  .sub {
+  .paseo-sub {
     display: flex;
     flex-direction: column;
     gap: 5px;
@@ -550,7 +550,19 @@
     padding-top: 8px;
     border-top: 1px solid var(--line);
   }
-  .sub .note {
+  .share-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 12.5px;
+  }
+  .share-row .ok {
+    color: var(--ok);
+  }
+  .share-row .bad {
+    color: var(--blocked);
+  }
+  .paseo-sub .note {
     font-size: 12px;
   }
   .dest {
