@@ -10,8 +10,35 @@
 // pending: the open arrival is one opening would have read (not a question,
 // which reading would dismiss, and still unread). Only then does settling
 // mark it read. event: its full id, set with pending, for keeping its row.
+//
+// An item is read by its page (Detail), which first has to load. glimpse is
+// the open item until then, when opening it will read it (readsOnOpen, told
+// from its row): leaving it sooner, as J J J pressed fast does, reads it all
+// the same.
 
 export const arrival = { id: '', pending: false, event: '', stepped: false };
+let glimpse = { id: '', event: '' };
+
+/** Whether opening a list row's item reads it, as its page would decide
+ * (Detail): not a question, a deferred item, one with a draft, or a
+ * deliverable with something to open. When a deliverable's text may hold a
+ * link, no: only its page can tell for sure.
+ * @param {any} row */
+export function readsOnOpen(row) {
+  const e = row?.event;
+  if (!e || !row.unread || row.deferred || row.draft || e.kind === 'ask') return false;
+  return e.kind !== 'deliverable' || !(e.meta?.url || row.attachments || /:\/\/|www\.|mailto:/i.test(e.body ?? ''));
+}
+
+/** The item id was opened; event is its full id if opening it reads it, else ''. */
+export function opened(id, event) {
+  glimpse = event ? { id, event } : { id: '', event: '' };
+}
+
+/** The page of id has it (or could not load it), and decides from here on. */
+export function pageHas(id) {
+  if (glimpse.id === id) opened('', '');
+}
 
 // The app sets the request (App.svelte); this module stays free of the API
 // so node tests can load it.
@@ -44,14 +71,18 @@ export const isAutoArrival = (id) => !!id && arrival.id === id;
 
 /** Back, Undo, or an explicit read/unread: forget it without reading. */
 export function cancelArrival(id = arrival.id) {
+  pageHas(id);
   if (arrival.id === id) arrivedAuto('');
 }
 
 /** The user acted on id or moved on from it: read it if opening would have. */
 export function settleArrival(id) {
-  if (!isAutoArrival(id)) return;
-  const { pending, event } = arrival;
-  arrivedAuto('');
+  const early = !!id && glimpse.id === id;
+  if (!early && !isAutoArrival(id)) return;
+  const pending = early || arrival.pending;
+  const event = early ? glimpse.event : arrival.event;
+  pageHas(id);
+  if (isAutoArrival(id)) arrivedAuto('');
   if (!pending || held(id)) return;
   if (event) keep(event, id);
   send(id).then(() => after(), () => {});
@@ -63,7 +94,7 @@ export function settleArrival(id) {
  * stepped arrival itself. Settled before id is set: there is one arrival. */
 export function stepArrival(here, id, forward) {
   if (forward || (isAutoArrival(here) && arrival.stepped)) settleArrival(here);
-  else cancelArrival(here);
+  else if (isAutoArrival(here)) cancelArrival(here);
   arrivedAuto(id);
   arrival.stepped = !!id;
 }

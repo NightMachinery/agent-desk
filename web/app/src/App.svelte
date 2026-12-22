@@ -3,19 +3,19 @@
   import { route, go, pageOpen } from './lib/route.svelte.js';
   import { get, watch } from './lib/api.js';
   import { preloader } from './lib/preload.js';
-  import { nav, navNext } from './lib/nav.svelte.js';
+  import { autoRead, countOpen, nav, navNext } from './lib/nav.svelte.js';
   import { back, peekNext } from './lib/steps.js';
   import { sawBuild } from './lib/build.svelte.js';
   import { ui, loadSharedUI } from './lib/ui.svelte.js';
   import { hasDraft, onDraftChange, onItemDraftDropped } from './lib/drafts.js';
-  import { act, change, onTaken, patchedPage, shown, ticket } from './lib/pending.svelte.js';
+  import { act, change, onTaken, patched, patchedPage, shown, ticket } from './lib/pending.svelte.js';
   import { startOutbox } from './lib/outbox.svelte.js';
   import { toasts, press, close } from './lib/toast.svelte.js';
   import { floorRects, toastBottom } from './lib/toastfloor.js';
   import { desk } from './lib/desk.svelte.js';
   import { untrack } from 'svelte';
   import { hold, lingerIds, moved, onLingerEnd } from './lib/linger.svelte.js';
-  import { arrivalHooks, cancelArrival, routeMoved } from './lib/arrival.js';
+  import { arrivalHooks, cancelArrival, opened, pageHas, readsOnOpen, routeMoved } from './lib/arrival.js';
   import { post } from './lib/api.js';
   import { keys, ctx, pane, onkeydown, loadUserKeys, keyFor } from './lib/keys.svelte.js';
   import './lib/keymap.js';
@@ -163,9 +163,11 @@
       item = it;
       itemKey = id;
       itemError = '';
+      if (loadingRow?.display_id === id) loadingRow = null;
     },
     fail: (id, e) => {
       if (e?.name === 'AbortError') return;
+      pageHas(id); // not shown, so leaving it reads nothing
       item = null;
       itemKey = id;
       itemError = e.message;
@@ -209,13 +211,22 @@
       preloadedFor = v;
     });
   });
+  /** The list's row for id: the view's sections hold rows (Pinned) or
+   * groups of them. */
+  function rowOf(v, id) {
+    for (const pool of Object.values(v?.view ?? {})) {
+      if (!Array.isArray(pool)) continue;
+      for (const x of pool) {
+        const hit = x?.display_id === id ? x : Array.isArray(x?.items) && x.items.find((y) => y?.display_id === id);
+        if (hit?.event) return hit;
+      }
+    }
+    return null;
+  }
   // The clicked row's title, for the item pane while the item loads.
   function rowTitle(v, id) {
-    for (const pool of Object.values(v?.view ?? {})) {
-      const hit = Array.isArray(pool) && pool.find((x) => x?.display_id === id);
-      if (hit) return titleOf(hit);
-    }
-    return '';
+    const row = rowOf(v, id);
+    return row ? titleOf(row) : '';
   }
   const itemLoading = $derived(itemStale ? { id: route.item, title: rowTitle(view, route.item) } : null);
 
@@ -265,12 +276,23 @@
   // draft stays listed): look again once it has reached the desk.
   $effect(() => onDraftChange(() => setTimeout(() => loadView(), 1600)));
   let lastItem = route.item;
+  // The open item's row until its page loads. The page counts the open
+  // (Detail); an item left sooner is counted here, or n pressed fast would
+  // go back and forth between the two items opened least.
+  let loadingRow = /** @type {any} */ (null);
   $effect(() => {
     const cur = route.item;
     untrack(() => {
       // Moving in visual mode selects; it is not moving on, so it reads nothing.
       if (keys.anchor) cancelArrival(lastItem);
       else routeMoved(lastItem, cur);
+      if (cur !== lastItem) {
+        if (loadingRow && loadingRow.display_id === lastItem) countOpen(loadingRow.event.id, lastItem);
+        loadingRow = cur && itemKey !== cur ? rowOf(view, cur) : null;
+        // Its row says whether leaving it before it loads reads it.
+        const row = loadingRow && !keys.anchor ? patched(loadingRow) : null;
+        opened(cur, row && readsOnOpen(row) && !autoRead.has(row.event.id) ? row.event.id : '');
+      }
       lastItem = cur;
     });
   });

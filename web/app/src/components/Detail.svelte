@@ -29,7 +29,7 @@
   import { autoRead, countOpen, nav, navNext, notePath, position } from '../lib/nav.svelte.js';
   import { deliversSomething, opensDelivery } from '../lib/opens.js';
   import { ALL_CLEAR, ALL_CLEAR_KEY } from '../lib/moveon.js';
-  import { arrival, arrivedAuto, cancelArrival, settleArrival } from '../lib/arrival.js';
+  import { arrival, arrivedAuto, cancelArrival, pageHas, settleArrival } from '../lib/arrival.js';
   import { back, movedOnFrom, peekNext } from '../lib/steps.js';
   import { ui } from '../lib/ui.svelte.js';
   import { keys, runCommand, syncMode } from '../lib/keys.svelte.js';
@@ -105,10 +105,12 @@
   // or discarded, and is read then. Nor one the cursor reached in visual mode: that selects rows
   // to act on, so they stay as they were until the action (not tracked, so
   // leaving visual mode reads nothing either).
+  // Left before it loads, it never gets here: arrival.js reads it (pageHas).
   let draftTick = $state(0);
   $effect(() => onDraftChange(() => draftTick++));
   $effect(() => {
     void draftTick;
+    if (it) pageHas(it.display_id);
     if (!it || isQuestion || !it.unread || it.deferred || autoRead.has(e.id)) return;
     if (untrack(() => keys.anchor)) return;
     if (hasDraft(it.display_id) || (it.draft && draftTick === 0)) return;
