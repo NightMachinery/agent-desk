@@ -3,6 +3,11 @@
   import { stateClass } from '../lib/format.js';
   import { editSets, focusOn, hiddenText } from '../lib/sets.svelte.js';
 
+  import { layout, screen } from '../lib/layout.svelte.js';
+  import { runCommand } from '../lib/keys.svelte.js';
+  import { tip } from '../lib/shortcuts.js';
+  import PaneIcon from './PaneIcon.svelte';
+
   let { view, live, onchange } = $props();
 
   const sets = $derived(view?.sets ?? []);
@@ -26,6 +31,9 @@
     {#if view}
       <a class="host" class:on={route.sync} data-cmd="sync" href={href({ item: '', sync: true })} aria-label={`${view.host}: sync status`}
         title={`This machine, ${view.host}: how its desk syncs with your other machines`}>{view.host}</a>
+    {/if}
+    {#if screen.wide && !layout.full}
+      <button class="hide" data-cmd="toggle-sidebar" aria-label="Hide the sidebar" title={tip('Hide the sidebar', 'toggle-sidebar')} onclick={() => runCommand('toggle-sidebar')}><PaneIcon pane="side" /></button>
     {/if}
   </div>
 
@@ -142,6 +150,31 @@
   }
   .host:hover,
   .host.on {
+    background: var(--sunken);
+    color: var(--text);
+  }
+  /* Hides the sidebar on a wide screen; its rail has the same icon. */
+  .hide {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 26px;
+    height: 26px;
+    margin: -4px -6px -4px 0;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--faint);
+    cursor: pointer;
+  }
+  .host + .hide {
+    margin-left: 2px;
+  }
+  .home + .hide {
+    margin-left: auto;
+  }
+  .hide:hover:not(:disabled) {
     background: var(--sunken);
     color: var(--text);
   }

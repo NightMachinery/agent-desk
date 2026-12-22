@@ -7,6 +7,7 @@
   import { layout, screen } from '../lib/layout.svelte.js';
   import { keys, runCommand } from '../lib/keys.svelte.js';
   import { tip } from '../lib/shortcuts.js';
+  import PaneIcon from './PaneIcon.svelte';
 
   // A press must not take focus from the pane, or the keys would follow it.
   const keep = (e) => e.preventDefault();
@@ -20,10 +21,10 @@
       <button data-cmd="pane-detail" tabindex="-1" class="tab" class:on={keys.pane === 'detail'} title={tip('Show the detail', 'pane-detail')} onpointerdown={keep} onclick={() => runCommand('pane-detail')}>Detail</button>
     {:else}
       <button data-cmd="toggle-sidebar" tabindex="-1" class="icon" class:on={!layout.hidden.side} aria-pressed={!layout.hidden.side} title={tip(layout.hidden.side ? 'Show the sidebar' : 'Hide the sidebar', 'toggle-sidebar')} onpointerdown={keep} onclick={() => runCommand('toggle-sidebar')}
-        ><svg width="15" height="12" viewBox="0 0 15 12" aria-hidden="true"><rect x="0.75" y="0.75" width="13.5" height="10.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.3" /><rect x="1.5" y="1.5" width="3.5" height="9" fill="currentColor" /></svg></button
+        ><PaneIcon pane="side" /></button
       >
       <button data-cmd="toggle-list" tabindex="-1" class="icon" class:on={!layout.hidden.list} aria-pressed={!layout.hidden.list} title={tip(layout.hidden.list ? 'Show the list' : 'Hide the list', 'toggle-list')} onpointerdown={keep} onclick={() => runCommand('toggle-list')}
-        ><svg width="15" height="12" viewBox="0 0 15 12" aria-hidden="true"><rect x="0.75" y="0.75" width="13.5" height="10.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.3" /><rect x="5" y="1.5" width="4" height="9" fill="currentColor" /></svg></button
+        ><PaneIcon pane="list" /></button
       >
     {/if}
     <button data-cmd="pane-fullscreen" tabindex="-1" class="icon" class:on={layout.full} aria-pressed={layout.full} title={tip(layout.full ? 'Leave fullscreen: every pane again' : 'Fullscreen: only the focused pane; the pane keys switch it', 'pane-fullscreen')} onpointerdown={keep} onclick={() => runCommand('pane-fullscreen')}

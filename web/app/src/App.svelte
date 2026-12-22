@@ -22,6 +22,7 @@
   import Keys from './components/Keys.svelte';
   import ImageViewer from './components/ImageViewer.svelte';
   import Tooltip from './components/Tooltip.svelte';
+  import PaneIcon from './components/PaneIcon.svelte';
   import Sidebar from './components/Sidebar.svelte';
   import ListPane from './components/ListPane.svelte';
   import ColdCacheDialog from './components/ColdCacheDialog.svelte';
@@ -31,7 +32,8 @@
   import SetEditor from './components/SetEditor.svelte';
   import CodexAccounts from './components/CodexAccounts.svelte';
   import { setsUi } from './lib/sets.svelte.js';
-  import { layout, screen, shows, columns, setHidden, setSide, setListWidth, saveLayout, HIDE_AT, SIDE_DEFAULT, SPLIT_DEFAULT } from './lib/layout.svelte.js';
+  import { layout, screen, shows, columns, setHidden, setSide, setListWidth, saveLayout, SIDE_MIN, SIDE_MAX, SIDE_DEFAULT, LIST_MIN, DETAIL_MIN, SPLIT_DEFAULT, RAIL } from './lib/layout.svelte.js';
+  import { snapPane } from './lib/panesnap.js';
   import { selecting } from './lib/select.svelte.js';
   import { loader } from './lib/loader.js';
   import { titleOf } from './lib/format.js';
@@ -367,47 +369,78 @@
 
   // Wide screens: the panes' layout (layout.svelte.js).
   const full = $derived(screen.wide && layout.full);
-  // Dragging a grip: which one, and whether letting go now hides its pane.
+  // Dragging a grip: which one.
   let dragging = $state('');
-  let hiding = $state('');
   /** Drags the grip right of the sidebar (which = 'side') or of the list
-   * ('list'); closer than HIDE_AT to the pane's left edge hides it. */
+   * ('list'). The pane snaps as it is dragged (panesnap.js): shut near its
+   * left edge, open again on the way back or from its rail, and onto its
+   * default width. Esc puts everything back as it was. */
   function drag(e, which) {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || dragging) return;
     e.preventDefault();
     const grip = e.currentTarget;
     const shell = grip.parentElement;
     grip.setPointerCapture(e.pointerId);
-    const list = shell.querySelector('.list').getBoundingClientRect();
-    const right = shell.querySelector('.detail').getBoundingClientRect().right;
-    const left = which === 'side' ? shell.getBoundingClientRect().left : list.left;
-    // A pane dragged out of sight comes back at the width it had.
-    const before = { side: layout.side, split: layout.split };
+    const edge = shell.getBoundingClientRect();
+    const boxOf = (p) => shell.querySelector(layout.hidden[p] ? `.rail-${p}` : `.${p}`).getBoundingClientRect();
+    const box = boxOf(which);
+    const total = edge.right - box.left;
+    // Where on the grip it was taken, so the line does not jump to the pointer.
+    const held = e.clientX - box.right;
+    const before = { side: layout.side, split: layout.split, hidden: layout.hidden[which], pane: keys.pane };
+    const limits =
+      which === 'side'
+        ? { min: SIDE_MIN, max: Math.min(SIDE_MAX, edge.width - (layout.hidden.list ? RAIL : LIST_MIN) - DETAIL_MIN), def: SIDE_DEFAULT }
+        : { min: LIST_MIN, max: total - DETAIL_MIN, def: total * SPLIT_DEFAULT };
+    const width = () => Object.assign(layout, { side: before.side, split: before.split });
     dragging = which;
     const move = (ev) => {
-      const x = ev.clientX - left;
-      hiding = x < HIDE_AT[which] ? which : '';
-      if (which === 'side') setSide(x);
-      else setListWidth(x, right - left);
+      const to = snapPane(ev.clientX - held - box.left, { ...limits, shut: layout.hidden[which] });
+      if (to.hide !== layout.hidden[which]) {
+        setHidden(which, to.hide);
+        // Out and back in one drag leaves the keys where they were.
+        if (!to.hide) keys.pane = before.pane;
+      }
+      // Shut, a pane keeps the width it had, to come back at.
+      if (to.hide) width();
+      else if (which === 'side') setSide(to.width);
+      else setListWidth(to.width, total);
+    };
+    const up = (ev) => {
+      // A plain click on the line beside a rail opens it, as on the rail.
+      if (before.hidden && Math.abs(ev.clientX - e.clientX) < 3) setHidden(which, false);
+      end();
     };
     const end = () => {
       grip.removeEventListener('pointermove', move);
-      grip.removeEventListener('pointerup', end);
-      grip.removeEventListener('pointercancel', end);
-      if (hiding) {
-        Object.assign(layout, before);
-        setHidden(hiding, true);
-      } else saveLayout();
-      dragging = hiding = '';
+      grip.removeEventListener('pointerup', up);
+      grip.removeEventListener('pointercancel', undo);
+      window.removeEventListener('keydown', esc, true);
+      saveLayout();
+      dragging = '';
+    };
+    const undo = () => {
+      width();
+      setHidden(which, before.hidden);
+      keys.pane = before.pane;
+      if (grip.hasPointerCapture(e.pointerId)) grip.releasePointerCapture(e.pointerId);
+      end();
+    };
+    const esc = (ev) => {
+      if (ev.key !== 'Escape') return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      undo();
     };
     grip.addEventListener('pointermove', move);
-    grip.addEventListener('pointerup', end);
-    grip.addEventListener('pointercancel', end);
+    grip.addEventListener('pointerup', up);
+    grip.addEventListener('pointercancel', undo);
+    window.addEventListener('keydown', esc, true);
   }
   function resetWidth(which) {
     if (which === 'side') setSide(SIDE_DEFAULT);
     else layout.split = SPLIT_DEFAULT;
-    saveLayout();
+    setHidden(which, false);
   }
   // In fullscreen a click that opens something shows the pane it opens in,
   // as on a phone: from the sidebar or the list, an item or a page opens in
@@ -434,33 +467,31 @@
 
 <div class="shell" class:has-item={!!route.item || pageOpen()} class:full class:dragging={!!dragging} style:--cols={columns()}>
   {#if layout.hidden.side}
-    <button class="rail rail-side" data-cmd="toggle-sidebar" aria-label="Show the sidebar" title={tip('Show the sidebar', 'toggle-sidebar')} onclick={() => setHidden('side', false)}><span>Sidebar</span></button>
+    <button class="rail rail-side" data-cmd="toggle-sidebar" aria-label="Show the sidebar" title={tip('Show the sidebar', 'toggle-sidebar')} onclick={() => setHidden('side', false)}><PaneIcon pane="side" /><span>Sidebar</span></button>
   {/if}
   <div class="side" class:open={drawer} class:gone={!shows('side')} data-pane="side" class:focused={focused === 'side'}>
     <Sidebar view={globalView} {live} onchange={refresh} />
   </div>
-  {#if !layout.hidden.side}
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="grip grip-side" class:active={dragging === 'side'} class:hiding={hiding === 'side'} aria-hidden="true"
-      title="Drag to resize the sidebar, to the edge to hide it; double-click for its default width"
-      onpointerdown={(e) => drag(e, 'side')} ondblclick={() => resetWidth('side')}></div>
-  {/if}
+  <!-- The grip stays when its pane is hidden: it drags the pane out of its
+       rail, and a drag that shuts the pane still holds it. -->
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="grip grip-side" class:active={dragging === 'side'} class:shut={layout.hidden.side} aria-hidden="true"
+    title={dragging ? undefined : layout.hidden.side ? 'Drag out to show the sidebar' : 'Drag to resize the sidebar, to the edge to hide it; double-click for its default width'}
+    onpointerdown={(e) => drag(e, 'side')} ondblclick={() => resetWidth('side')}></div>
   {#if drawer}
     <button class="scrim" aria-label="Close menu" onclick={() => (drawer = false)}></button>
   {/if}
 
   {#if layout.hidden.list}
-    <button class="rail rail-list" data-cmd="toggle-list" aria-label="Show the list" title={tip('Show the list', 'toggle-list')} onclick={() => setHidden('list', false)}><span>List</span></button>
+    <button class="rail rail-list" data-cmd="toggle-list" aria-label="Show the list" title={tip('Show the list', 'toggle-list')} onclick={() => setHidden('list', false)}><PaneIcon pane="list" /><span>List</span></button>
   {/if}
   <main class="list" class:gone={!shows('list')} data-pane="list" class:focused={focused === 'list'}>
     <ListPane {view} {error} stale={viewStale} onmenu={() => (drawer = true)} onchange={refresh} />
   </main>
-  {#if !layout.hidden.list}
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="grip grip-list" class:active={dragging === 'list'} class:hiding={hiding === 'list'} aria-hidden="true"
-      title="Drag to resize the list and the detail, to the edge to hide the list; double-click for the default split"
-      onpointerdown={(e) => drag(e, 'list')} ondblclick={() => resetWidth('list')}></div>
-  {/if}
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="grip grip-list" class:active={dragging === 'list'} class:shut={layout.hidden.list} aria-hidden="true"
+    title={dragging ? undefined : layout.hidden.list ? 'Drag out to show the list' : 'Drag to resize the list and the detail, to the edge to hide the list; double-click for the default split'}
+    onpointerdown={(e) => drag(e, 'list')} ondblclick={() => resetWidth('list')}></div>
 
   <aside class="detail" class:gone={!shows('detail')} data-pane="detail" class:focused={focused === 'detail'}>
     {#if route.item}
@@ -599,9 +630,8 @@
   .grip.active::after {
     opacity: 0.55;
   }
-  .grip.hiding::after {
-    background: var(--blocked);
-    opacity: 0.8;
+  .grip.shut {
+    cursor: e-resize;
   }
   .shell.dragging {
     cursor: col-resize;
@@ -609,8 +639,9 @@
   }
   .rail {
     display: flex;
-    justify-content: center;
-    padding: 12px 0;
+    flex-direction: column;
+    align-items: center;
+    padding: 18px 0 12px;
     border: 0;
     border-right: 1px solid var(--line);
     background: var(--panel);
@@ -623,6 +654,7 @@
     cursor: pointer;
   }
   .rail span {
+    margin: auto 0;
     writing-mode: vertical-rl;
   }
   .rail:hover {

@@ -122,7 +122,7 @@
     </div>
   {/if}
   {#if kind === 'deliverable' && deliverableWhere(item.event)}
-    <div class="where" title={item.event.meta?.url || ''}><Icon name={item.event.meta?.url ? 'link' : 'download'} size={12} /> {deliverableWhere(item.event)}{#if item.superseded_by}<span class="faint"> · superseded by {item.superseded_by}</span>{/if}</div>
+    <div class="where" title={item.event.meta?.url || ''}><Icon name={item.event.meta?.url ? 'link' : 'download'} size={12} /> <span class="addr">{deliverableWhere(item.event)}</span>{#if item.superseded_by}<span class="faint"> · superseded by {item.superseded_by}</span>{/if}</div>
   {/if}
   {#if preview && kind !== 'slot'}
     <div class="preview">{preview}</div>
@@ -253,8 +253,15 @@
     margin-top: 3px;
     font-size: 12.5px;
     color: var(--deliverable);
-    overflow: hidden;
     white-space: nowrap;
+  }
+  .where > :global(*) {
+    flex: none;
+  }
+  .where .addr {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
     text-overflow: ellipsis;
   }
   .pin .n {
@@ -311,6 +318,7 @@
     font-size: 12px;
     color: var(--muted);
     min-width: 0;
+    white-space: nowrap;
   }
   .meta span:first-child {
     overflow: hidden;

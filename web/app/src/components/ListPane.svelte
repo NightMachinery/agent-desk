@@ -246,35 +246,37 @@
       <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.6" /><path d="m11 11 3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
       <input id="search" type="search" placeholder="Search items and runs  (/)" bind:value={q} oninput={onsearch} autocomplete="off" />
     </label>
-    <!-- One pill, two menus: which items the list shows, and their order. -->
-    <div class="listpick" class:wide={showMode() !== 'unread'} role="group" aria-label="What the list shows, and in what order">
-      <label class="seg" title={tip('Which items to list: the unread; the unread and those you read in the last hour; or every one, finished runs too', 'toggle-all')}>
-        <select data-cmd="list-show" aria-label="Which items to list" value={showMode()} onchange={(e) => go({ ...showOver(e.currentTarget.value), item: '' })}>
-          <option value="unread">Unread</option>
-          <option value="hour">+ Last hour</option>
-          <option value="all">All</option>
-        </select>
-        <svg class="chev-down" width="9" height="9" viewBox="0 0 10 10" aria-hidden="true"><path d="m2 3.5 3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
-      </label>
-      <span class="seg-line" aria-hidden="true"></span>
-      <label class="seg" title={tip(showMode() === 'unread' ? 'Order: newest or oldest first. Sorting by read time needs read items listed (+ Last hour or All)' : 'Order: newest or oldest first, or most recently read first (the unread on top)', 'toggle-old')}>
-        <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"
-          ><path d={sortMode() === 'old' ? 'M5 13V3M2.5 5.5 5 3l2.5 2.5' : 'M5 3v10M2.5 10.5 5 13l2.5-2.5'} fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /><path
-            d="M9.5 4.5h4M9.5 8h3M9.5 11.5h2"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linecap="round"
-          /></svg
-        >
-        <select data-cmd="list-sort" aria-label="Order of the list" value={sortMode()} onchange={(e) => go({ sort: e.currentTarget.value }, { replace: true })}>
-          <option value="">Newest</option>
-          <option value="old">Oldest</option>
-          <option value="read" disabled={showMode() === 'unread'}>Last read</option>
-        </select>
-        <svg class="chev-down" width="9" height="9" viewBox="0 0 10 10" aria-hidden="true"><path d="m2 3.5 3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
-      </label>
+    <div class="controls">
+      <!-- One pill, two menus: which items the list shows, and their order. -->
+      <div class="listpick" class:wide={showMode() !== 'unread'} role="group" aria-label="What the list shows, and in what order">
+        <label class="seg" title={tip('Which items to list: the unread; the unread and those you read in the last hour; or every one, finished runs too', 'toggle-all')}>
+          <select data-cmd="list-show" aria-label="Which items to list" value={showMode()} onchange={(e) => go({ ...showOver(e.currentTarget.value), item: '' })}>
+            <option value="unread">Unread</option>
+            <option value="hour">+ Last hour</option>
+            <option value="all">All</option>
+          </select>
+          <svg class="chev-down" width="9" height="9" viewBox="0 0 10 10" aria-hidden="true"><path d="m2 3.5 3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        </label>
+        <span class="seg-line" aria-hidden="true"></span>
+        <label class="seg" title={tip(showMode() === 'unread' ? 'Order: newest or oldest first. Sorting by read time needs read items listed (+ Last hour or All)' : 'Order: newest or oldest first, or most recently read first (the unread on top)', 'toggle-old')}>
+          <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"
+            ><path d={sortMode() === 'old' ? 'M5 13V3M2.5 5.5 5 3l2.5 2.5' : 'M5 3v10M2.5 10.5 5 13l2.5-2.5'} fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /><path
+              d="M9.5 4.5h4M9.5 8h3M9.5 11.5h2"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+            /></svg
+          >
+          <select data-cmd="list-sort" aria-label="Order of the list" value={sortMode()} onchange={(e) => go({ sort: e.currentTarget.value }, { replace: true })}>
+            <option value="">Newest</option>
+            <option value="old">Oldest</option>
+            <option value="read" disabled={showMode() === 'unread'}>Last read</option>
+          </select>
+          <svg class="chev-down" width="9" height="9" viewBox="0 0 10 10" aria-hidden="true"><path d="m2 3.5 3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        </label>
+      </div>
+      <button data-cmd="select-mode" title={tip('Select items', 'select-mode')} class="btn small" class:on={selecting()} onclick={() => (selecting() ? clear() : (sel.mode = true))}>{selecting() ? 'Done' : 'Select'}</button>
     </div>
-    <button data-cmd="select-mode" title={tip('Select items', 'select-mode')} class="btn small" class:on={selecting()} onclick={() => (selecting() ? clear() : (sel.mode = true))}>{selecting() ? 'Done' : 'Select'}</button>
   </div>
   {#if route.session}
     {@const s = view?.session}
@@ -583,6 +585,7 @@
     letter-spacing: inherit;
   }
   header {
+    container: listhead / inline-size;
     position: sticky;
     top: 0;
     z-index: 5;
@@ -664,13 +667,26 @@
   .sep {
     color: var(--faint);
   }
+  /* The search and the controls share a line while the search keeps a usable
+     width; in a narrower pane, or on a phone, the controls go below it. */
   .filters {
     display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     gap: 8px;
     margin-top: 8px;
   }
+  .controls {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    min-width: 0;
+    max-width: 100%;
+  }
   .search {
-    flex: 1;
+    flex: 1 1 150px;
+    min-width: 0;
     display: flex;
     align-items: center;
     gap: 7px;
@@ -794,6 +810,12 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
+    padding: 12px 0 6px;
+  }
+  /* Taller than the name, but no taller line for it. */
+  .group-line :is(.pick, .mark-all) {
+    flex: none;
+    margin-block: -4px;
   }
   /* The Deliverables section's "show" menu: a quiet pill that reads as part
      of the heading until hovered. */
@@ -983,19 +1005,33 @@
     height: 32px;
   }
   @media (max-width: 600px) {
-    .filters {
-      flex-wrap: wrap;
-      justify-content: flex-end;
-    }
     .search {
       flex-basis: 100%;
+    }
+  }
+  /* Too narrow for both menus' names: the order keeps its icon only, with
+     the menu, unseen, still over it. */
+  @container listhead (max-width: 310px) {
+    .listpick .seg:last-child {
+      padding: 0 11px 0 9px;
+    }
+    .listpick .seg:last-child select {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      opacity: 0;
+    }
+    .listpick .seg:last-child .chev-down {
+      display: none;
     }
   }
   .group {
     display: flex;
     align-items: center;
     gap: 4px;
-    margin: 12px 2px 6px;
+    min-width: 0;
+    margin: 0 2px;
+    overflow-wrap: anywhere;
     font-size: 12.5px;
     font-weight: 600;
     color: var(--muted);

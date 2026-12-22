@@ -50,14 +50,17 @@ keyboard marks with a line along its top.
 
 The layout is kept per device, in the browser:
 
-- **Resize:** drag the line between two panes; double-click it for the
-  default width. `C-w <` / `C-w >` make the focused pane 40 pixels narrower or
+- **Resize:** drag the line between two panes; it settles on the default
+  width when close to it, and a double-click goes straight there. `Esc`
+  during a drag puts everything back as it was. `C-w <` / `C-w >` make the focused pane 40 pixels narrower or
   wider (`5 C-w >` five times that); the detail gives to or takes from the
   list.
 - **Hide:** `C-w c` hides the focused pane, the sidebar or the list (the
   detail stays); `SPC t b` and `SPC t l` hide or show the sidebar and the
-  list from anywhere. Dragging the line almost to the pane's left edge hides
-  it too. A hidden pane leaves a thin rail: click it to bring the pane back.
+  list from anywhere. The button at the top right of the sidebar hides it with
+  a click. Dragging the line towards the pane's left edge snaps the pane shut
+  as you go, and dragging back out snaps it open again. A hidden pane leaves a
+  thin rail: click it, or drag its edge out, to bring the pane back.
   `C-w h` / `C-w l` pass a hidden pane by, but going to it by name (`h` from
   the list, `M-1`) shows it again.
 - **Fullscreen:** `C-w o` (or `SPC t f`) shows only the focused pane, across

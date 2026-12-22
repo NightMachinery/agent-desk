@@ -14,14 +14,12 @@ const KEY = 'agent-desk.layout';
 export const SIDE_MIN = 160;
 export const SIDE_MAX = 560;
 export const SIDE_DEFAULT = 248;
-export const LIST_MIN = 240;
+export const LIST_MIN = 280;
 export const DETAIL_MIN = 320;
 /** The list's share of the room beside the sidebar by default: list to detail as 1 to 1.15. */
 export const SPLIT_DEFAULT = 1 / 2.15;
 /** A hidden pane leaves a rail this wide, to bring it back with a click. */
 export const RAIL = 22;
-/** A grip dragged closer than this to the pane's left edge hides the pane. */
-export const HIDE_AT = { side: SIDE_MIN / 2, list: LIST_MIN / 2 };
 export const PANES = ['side', 'list', 'detail'];
 export const paneLabel = { side: 'Sidebar', list: 'List', detail: 'Detail' };
 
