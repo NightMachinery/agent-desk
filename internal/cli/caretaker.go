@@ -18,6 +18,7 @@ import (
 	"github.com/NightMachinery/agent-desk/internal/config"
 	"github.com/NightMachinery/agent-desk/internal/desk"
 	"github.com/NightMachinery/agent-desk/internal/ident"
+	"github.com/NightMachinery/agent-desk/internal/keeper"
 	"github.com/NightMachinery/agent-desk/internal/prompts"
 	"github.com/NightMachinery/agent-desk/internal/store"
 )
@@ -293,6 +294,12 @@ func (a *App) seats(ctx context.Context) (map[string]QuotaSeat, error) {
 	if err != nil {
 		return nil, err
 	}
+	return seatsOf(list.Agents, accounts), nil
+}
+
+// seatsOf is the seat of each of agents that has one, with its account's
+// windows and reset.
+func seatsOf(agents []keeper.Agent, accounts []keeper.Account) map[string]QuotaSeat {
 	until, fetched, label := map[string]*float64{}, map[string]*float64{}, map[string]string{}
 	windows := map[string][]SeatWindow{}
 	for _, acc := range accounts {
@@ -305,7 +312,7 @@ func (a *App) seats(ctx context.Context) (map[string]QuotaSeat, error) {
 		sort.SliceStable(windows[acc.ID], func(i, j int) bool { return windows[acc.ID][i].Used > windows[acc.ID][j].Used })
 	}
 	seats := map[string]QuotaSeat{}
-	for _, ag := range list.Agents {
+	for _, ag := range agents {
 		if ag.Seat == nil || ag.Seat.Account == "" {
 			continue
 		}
@@ -319,7 +326,7 @@ func (a *App) seats(ctx context.Context) (map[string]QuotaSeat, error) {
 		}
 		seats[ag.ID] = seat
 	}
-	return seats, nil
+	return seats
 }
 
 // --- starting one ------------------------------------------------------------

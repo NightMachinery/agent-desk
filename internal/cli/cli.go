@@ -314,6 +314,10 @@ User side:
                                       does this every minute), then rotation: switch when the active
                                       account ran out, restart the stopped agents (every minute while
                                       the setting codex.rotation is on)
+  agent-desk codex status <paseo-id> [--format json]
+                                      what the desk does about a Codex agent that stopped at a
+                                      usage limit. Exit 0: nothing to do; 3: it restarts it within a
+                                      minute; 4: no account has quota yet; 5: it will not, and why
   agent-desk cache                     show this Paseo agent's cache state
   agent-desk cache warm|compact|off [--warm-hours N] [<paseo-id>]
   agent-desk standby [<paseo-id>]       end warming and switch to compact

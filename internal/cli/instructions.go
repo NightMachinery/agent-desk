@@ -36,6 +36,8 @@ var automated = []*regexp.Regexp{
 	regexp.MustCompile(`^Schedule ".*" fired \(id=`),
 	regexp.MustCompile(`^(?i:continue)\.?$`),
 	regexp.MustCompile(`^/compact\b`),
+	// Codex rotation to a parent (codex-child.md).
+	regexp.MustCompile(`^\[agent-desk\] `),
 	// agent-quotas' keeper: cache keepalive pings carry this marker.
 	regexp.MustCompile(`^\[agent-quotas keepalive\]`),
 	regexp.MustCompile(`^/[\w:.-]+$`),

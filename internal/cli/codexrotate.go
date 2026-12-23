@@ -68,6 +68,9 @@ type rotationState struct {
 	// Reloaded: when rotation last restarted each agent's process.
 	Reloaded map[string]time.Time `json:"reloaded,omitempty"`
 	Swaps    []rotationSwap       `json:"swaps,omitempty"` // newest last
+	// Agents: what rotation did with each agent lately, and what its parent
+	// was told (codexchild.go).
+	Agents map[string]rotationAgent `json:"agents,omitempty"`
 	// Note says what rotation waits for ("" when nothing).
 	Note string `json:"note,omitempty"`
 }
@@ -184,13 +187,40 @@ func (st *rotationState) swapped(from, alias string, now time.Time, why string) 
 type rotAgent struct {
 	ID    string
 	Title string
-	// Created is when the agent was created, and Turn when the prompt of
-	// its failed turn arrived; zero when the record does not say.
+	// Created is when the agent was created, and Turn when its failed turn
+	// began or ended (stoppedTurn); zero when the record does not say.
 	Created time.Time
 	Turn    time.Time
+	// ParentLive: it has a Paseo parent here that is not archived.
+	ParentLive bool
 	// Login: it stopped with a login error, not at a usage limit.
 	Login        bool
 	AutoContinue bool
+}
+
+// recheck reports whether the agent, resumed now, asks its parent before
+// going on: it stopped a while ago, and the parent may have moved on.
+func (ag rotAgent) recheck(now time.Time) bool {
+	return ag.Turn.IsZero() || now.Sub(ag.Turn) > rotationResumeWithin
+}
+
+// stoppedTurn is the time of an agent's failed turn. Paseo keeps when the
+// user last prompted an agent, not when another agent did, so a child's
+// record often lacks that or has an older one: the failure Paseo flags
+// counts too, and the last activity stands in where neither is known.
+func stoppedTurn(r ident.PaseoAgent) time.Time {
+	parse := func(s string) time.Time {
+		t, _ := time.Parse(time.RFC3339Nano, s)
+		return t
+	}
+	turn := parse(r.LastUserMessageAt)
+	if failed := parse(r.AttentionAt); r.AttentionReason == "error" && failed.After(turn) {
+		turn = failed
+	}
+	if turn.IsZero() {
+		turn = parse(r.LastActive)
+	}
+	return turn
 }
 
 // rotPlan is what one pass of rotation would do.
@@ -208,6 +238,8 @@ type rotPlan struct {
 	SwapTo string `json:"swap_to,omitempty"`
 	// Note: why nothing is switched though the active account is spent.
 	Note string `json:"note,omitempty"`
+	// BackAt: when the first account has quota again, where Note says so.
+	BackAt *time.Time `json:"back_at,omitempty"`
 }
 
 func unixOf(p *float64) time.Time {
@@ -340,6 +372,7 @@ func planRotation(now time.Time, accounts []CodexAccount, agents []rotAgent, st 
 		plan.Note = "Every Codex account here is out of quota."
 		if first != "" {
 			plan.Note = fmt.Sprintf("Every Codex account here is out of quota. %s is back first, %s.", first, when.In(now.Location()).Format("Mon 15:04"))
+			plan.BackAt = &when
 		}
 	case recent >= rotationMaxPerHour:
 		plan.Note = fmt.Sprintf("Rotation paused: %d switches within an hour did not help. Check the accounts, then switch by hand.", recent)
@@ -365,6 +398,11 @@ func normalizeRotation(st *rotationState, active string, now time.Time) {
 	for id, at := range st.Reloaded {
 		if at.Before(st.Since) {
 			delete(st.Reloaded, id)
+		}
+	}
+	for id, ag := range st.Agents {
+		if now.Sub(ag.At) > rotationKeepAgents {
+			delete(st.Agents, id)
 		}
 	}
 }
@@ -401,10 +439,6 @@ func (a *App) rotationAgents(stopped []QuotaAgent) ([]rotAgent, map[string]Quota
 	for _, r := range ident.PaseoRecords(a.paseoHome()) {
 		recs[r.ID] = r
 	}
-	parse := func(s string) time.Time {
-		t, _ := time.Parse(time.RFC3339Nano, s)
-		return t
-	}
 	var out []rotAgent
 	byID := map[string]QuotaAgent{}
 	for _, q := range stopped {
@@ -418,7 +452,9 @@ func (a *App) rotationAgents(stopped []QuotaAgent) ([]rotAgent, map[string]Quota
 		if !ok {
 			continue // archived since the list was made
 		}
-		out = append(out, rotAgent{ID: q.Paseo, Title: q.Title, Created: parse(r.CreatedAt), Turn: parse(r.LastUserMessageAt),
+		_, parentLive := recs[r.Parent()]
+		created, _ := time.Parse(time.RFC3339Nano, r.CreatedAt)
+		out = append(out, rotAgent{ID: q.Paseo, Title: q.Title, Created: created, Turn: stoppedTurn(r), ParentLive: parentLive,
 			Login: q.Why == StoppedError, AutoContinue: q.AutoContinue})
 		byID[q.Paseo] = q
 	}
@@ -434,7 +470,9 @@ type rotReport struct {
 	Swapped  bool     `json:"swapped"`
 	Reloaded []string `json:"reloaded,omitempty"`
 	Resumed  []string `json:"resumed,omitempty"`
-	Errors   []string `json:"errors,omitempty"`
+	// Told: the parents sent a message about a child.
+	Told   []string `json:"told,omitempty"`
+	Errors []string `json:"errors,omitempty"`
 }
 
 // codexRotate runs one pass of rotation over this machine's stopped agents
@@ -503,21 +541,27 @@ func (a *App) codexRotate(ctx context.Context, stopped []QuotaAgent, dryRun bool
 			return rep, err
 		}
 	}
+	changed := false
 	for _, id := range reload {
 		rctx, cancel := context.WithTimeout(ctx, rotationReloadWait)
 		out, err := a.runExt(rctx, nil, "paseo", "agent", "reload", id)
 		cancel()
 		if err != nil {
 			rep.Errors = append(rep.Errors, fmt.Sprintf("restarting %s: %v: %s", id, err, clipLine(out, 200)))
+			why := fmt.Sprintf("%v: %s", err, clipLine(out, 200))
+			st.note(id, a.Now(), func(x *rotationAgent) { x.Error = why })
+			changed = true
 			continue
 		}
 		if st.Reloaded == nil {
 			st.Reloaded = map[string]time.Time{}
 		}
 		st.Reloaded[id] = a.Now()
+		st.note(id, a.Now(), func(x *rotationAgent) { x.Restarted, x.Resumed, x.Error = a.Now(), false, "" })
+		changed = true
 		rep.Reloaded = append(rep.Reloaded, id)
 	}
-	if len(rep.Reloaded) > 0 {
+	if changed {
 		if err := a.saveRotation(st); err != nil {
 			return rep, err
 		}
@@ -539,16 +583,35 @@ func (a *App) codexRotate(ctx context.Context, stopped []QuotaAgent, dryRun bool
 		data := promptData(byID[ag.ID])
 		data.Login = false // nobody logged in: the account changed
 		data.Auto = true
-		data.Recheck = data.Parent != "" && (ag.Turn.IsZero() || now.Sub(ag.Turn) > rotationResumeWithin)
+		data.Recheck = data.Parent != "" && ag.recheck(now)
 		text, err := prompts.Render(a.promptsDir(), "resume-agent.md", data)
 		if err == nil {
 			err = a.paseoSend(ctx, ag.ID, text)
 		}
 		if err != nil {
 			rep.Errors = append(rep.Errors, fmt.Sprintf("resuming %s: %v", ag.ID, err))
+			why := err.Error()
+			st.note(ag.ID, a.Now(), func(x *rotationAgent) { x.Error = why })
 			continue
 		}
+		st.note(ag.ID, a.Now(), func(x *rotationAgent) { x.Resumed = true })
 		rep.Resumed = append(rep.Resumed, ag.ID)
+	}
+	news, errs := a.parentNewsOf(now, &st, plan, rep, agents, byID)
+	rep.Errors = append(rep.Errors, errs...)
+	// Saved before the messages go out: one that fails is not repeated
+	// every minute.
+	if len(news) > 0 || len(rep.Reloaded) > 0 {
+		if err := a.saveRotation(st); err != nil {
+			return rep, err
+		}
+	}
+	for _, n := range news {
+		if err := a.paseoSend(ctx, n.parent, n.text); err != nil {
+			rep.Errors = append(rep.Errors, fmt.Sprintf("telling %s about %s: %v", n.parent, n.child, err))
+			continue
+		}
+		rep.Told = append(rep.Told, n.parent)
 	}
 	return rep, nil
 }
@@ -645,6 +708,7 @@ func (s *server) rotateCodex(ctx context.Context) {
 	if err != nil {
 		return // no stopped list (no stopped_command, or it failed): nothing to go by
 	}
+	list.Agents = app.codexSeatsOf(ctx, list.Agents)
 	back, err := app.codexLoginBack(ctx, list.Agents, false)
 	if err != nil {
 		fmt.Fprintf(s.logger, "agent-desk: Codex login back: %v\n", err)
@@ -686,6 +750,20 @@ func (s *server) rotateCodex(ctx context.Context) {
 	}
 }
 
+// withSeats is the stopped agents with the account each is on.
+func (a *App) withSeats(ctx context.Context, stopped []QuotaAgent) ([]QuotaAgent, error) {
+	seats, err := a.seats(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for i := range stopped {
+		if seat, ok := seatFor(seats, stopped[i].Paseo, stopped[i].LastActive); ok {
+			stopped[i].Seat = &seat
+		}
+	}
+	return a.codexSeatsOf(ctx, stopped), nil
+}
+
 // cmdCodexRotate is `agent-desk codex rotate [--dry-run] [--format json]`:
 // one pass now, whatever the setting says.
 func (a *App) cmdCodexRotate(args []string) error {
@@ -699,14 +777,8 @@ func (a *App) cmdCodexRotate(args []string) error {
 	if err != nil {
 		return err
 	}
-	seats, err := a.seats(ctx)
-	if err != nil {
+	if stopped, err = a.withSeats(ctx, stopped); err != nil {
 		return fmt.Errorf("rotation needs agent-quotas, to know which account each stopped agent is on: %v", err)
-	}
-	for i := range stopped {
-		if seat, ok := seatFor(seats, stopped[i].Paseo, stopped[i].LastActive); ok {
-			stopped[i].Seat = &seat
-		}
 	}
 	back, err := a.codexLoginBack(ctx, stopped, o.bools["dry-run"])
 	if err != nil {

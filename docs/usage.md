@@ -2060,8 +2060,8 @@ The same from a terminal:
     agent-desk quota caretaker <paseo-id>... [--profile claude/opus@high] [--note TEXT]   # see Care-takers
     agent-desk quota dismiss|undismiss <paseo-id>
 
-The prompts are `internal/prompts/reassign-role.md`, `replace-agent.md`
-and `resume-agent.md` (Go templates); a file of the same name in
+The prompts are `internal/prompts/reassign-role.md`, `replace-agent.md`,
+`resume-agent.md` and `codex-child.md` (Go templates); a file of the same name in
 `~/.config/agent-desk/prompts/` replaces any of them. For an agent stopped
 by an error they also get `.Error`, what its failed turn said, and `.Login`,
 whether that is a login error. They get `.Nodes`, the
@@ -2183,6 +2183,7 @@ it, whatever starts it (a Paseo agent, a schedule, a terminal).
     agent-desk codex use <alias>                # make it the active account
     agent-desk codex forget <alias>             # drop its stored login
     agent-desk codex rotate [--dry-run]         # one pass of rotation now (below)
+    agent-desk codex status <paseo-id>          # what the desk does about one stopped agent (below)
 
 An alias is a short name you choose (`a`, `plus-2`): lower-case letters,
 digits and hyphens.
@@ -2316,6 +2317,28 @@ One pass does this:
    since the parent may have moved on. An agent with auto-continue off stays
    stopped, now on an account with quota: press Resume. A dismissed agent
    is never restarted.
+
+5. **Tell the parent.** The live parent of a child that stopped within the
+   last hour gets one message per outcome (the prompt `codex-child.md`): the
+   child was restarted and told to carry on, or no account has quota until a
+   time. A child that asks its parent itself (step 4) is not announced too.
+
+Agents in Paseo's background workspaces are covered like any other. For an
+agent that agent-quotas' listing (minutes old) does not have yet, the desk
+asks agent-quotas about that agent alone, and an agent nobody decided
+auto-continue for follows its inherited default.
+
+`agent-desk codex status <paseo-id> [--format json]` says where one agent
+stands and changes nothing. The first word is the state, and the exit status
+matches it:
+
+- 0: `running`, `restarted` or `fine`. Nothing to repair.
+- 3: `handling`. The desk restarts it within about a minute.
+- 4: `no-quota`. No account has quota; it says when one does, and the desk
+  restarts the agent then.
+- 5: `unhandled`. The desk will not restart it, and the text says why: it is
+  archived or dismissed, rotation is off or paused, the desk server is not
+  running, it stopped for another reason, or its auto-continue is off.
 
 When every account is out, nothing is switched: `agent-desk codex accounts`
 and the dashboard say which account is back first, and the pass that sees it

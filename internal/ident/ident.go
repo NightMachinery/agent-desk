@@ -198,7 +198,11 @@ type paseoRecord struct {
 	// LastError, it names one failed turn (lastActivityAt also moves for
 	// incidental events).
 	LastUserMessageAt string `json:"lastUserMessageAt"`
-	Persistence       struct {
+	// AttentionReason says why Paseo flags the agent ("error" after a failed
+	// turn), and AttentionAt since when; both are cleared once it is seen.
+	AttentionReason string `json:"attentionReason"`
+	AttentionAt     string `json:"attentionTimestamp"`
+	Persistence     struct {
 		NativeHandle string `json:"nativeHandle"`
 	} `json:"persistence"`
 	// Config is what the agent was started with, or last switched to.
