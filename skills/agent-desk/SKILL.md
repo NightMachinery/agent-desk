@@ -364,6 +364,15 @@ never in chat or a temp file:
   one whose every use they approve): you get their answer as a message, then
   run the same command again. `secret forget NAME` when you are done.
 
+## A Codex child that stops at a usage limit
+
+Leave it to the desk, which restarts the child on another login, tells it to
+carry on, and messages you with the outcome. Do not reload, prompt or replace
+the child, or switch logins, unless `agent-desk codex status <paseo-id>` says
+`unhandled` (exit 5) and why. On `no-quota` (exit 4) you may give the work
+elsewhere: archive the child first, so that two agents never write in one
+worktree.
+
 ## While you wait: the prompt cache
 
 Inside Paseo, when you expect to be woken within a few hours (a child
