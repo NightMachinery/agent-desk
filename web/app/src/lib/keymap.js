@@ -555,6 +555,7 @@ C('quota-reserve', 'Quota reserve: keep a share of chosen accounts (a Codex acco
   codexUi.open = false;
   orderCard('quota-reserve');
 }, { anywhere: true }); // also from the Codex accounts sheet's button
+C('settings-share', 'Settings the other machines copy from this one: Paseo, Codex, Claude Code (Settings)', () => orderCard('settings-share'));
 C('reminders', 'Reminders to agents and the prompt templates the desk sends (Settings)', () => orderCard('reminders'));
 C('nav-order-reset', 'Auto-navigation: put the kinds back in the default order', () => setNav({ kinds: null }));
 C('nav-views', 'Auto-navigation: toggle fewer views first', () => {

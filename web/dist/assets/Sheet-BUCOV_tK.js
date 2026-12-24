@@ -169,6 +169,7 @@ import{t as e}from"./rolldown-runtime-4tVxZq34.js";import{$ as t,B as n,Ct as r,
   "SPC o o" :section-order
   "SPC o n" :nav-criteria
   "SPC o a" :reminders
+  "SPC o p" :settings-share
   "SPC o f" :edit-sets
 
   ; SPC q: the session.

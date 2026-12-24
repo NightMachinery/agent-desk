@@ -1274,9 +1274,10 @@ The settings:
 - `bin.days`: how many days the recycle bin keeps what you delete before
   erasing it, 1 to 365 (7, the built-in value). It is read globally only;
   see Deleting from the desk.
-- `paseo.share`: `on` or `off` (the built-in value), whether the other
-  machines copy the sync hub's Paseo settings. It is read globally, on the
-  hub; see Paseo settings on every machine under Desk sync.
+- `paseo.share`, `codex.share` and `claude.share`: `on` or `off` (the
+  built-in value), whether the other machines copy the sync hub's Paseo,
+  Codex or Claude Code settings. They are read globally, on the hub; see
+  The hub's settings on every machine under Desk sync.
 
 For one event, the first match wins:
 
@@ -2672,39 +2673,85 @@ changing `[sync]`. What it does:
   the others' dashboards, and their buttons work from any of them (see
   "Every machine's stopped agents").
 
-#### Paseo settings on every machine
+#### The hub's settings on every machine
 
-Each machine's Paseo daemon has its own `config.json`, so a Paseo setting
-changed on the hub (from Settings, or with `paseo daemon config`) leaves
-the others as they were. Turn on **Other machines copy this one's Paseo
-settings** (`paseo.share`) in the hub's global Settings, and each machine
-that syncs with the hub copies them within about a minute, and again
-on its first exchange after being away:
+Each machine has its own Paseo `config.json`, Codex `config.toml` and Claude
+Code `settings.json`, so a setting changed on the hub leaves the others as
+they were. Three switches in the hub's global Settings (`SPC o p`), one per
+program, make each machine that syncs with the hub copy a fixed list of
+settings: within about a minute of a change, and again on its first exchange
+after being away. **Other machines copy this one's ... settings** are
+`paseo.share`, `codex.share` and `claude.share`; all are off until you turn
+them on.
 
-- What is copied: how agents behave and which tools they get:
+What is copied:
+
+- **Paseo:** how agents behave and which tools they get:
   `agents.defaultSendBehavior`, `agents.resumeOnStartup`,
   `agents.resumePrompt`, `agents.idleRuntimeCleanup`,
   `agents.metadataGeneration`, `agents.catalogRefreshTimeoutMs`,
   `daemon.appendSystemPrompt`, `daemon.mcp.*`, `daemon.tools.*`,
   `daemon.browserTools.enabled`, `daemon.usage.enabled`,
   `daemon.autoArchiveAfterMerge`, `daemon.enableTerminalAgentHooks` and
-  `daemon.workspaceSplitSync`. A setting the hub leaves unset is unset on
-  the others too, back to Paseo's default.
-- What is not: listen addresses, relay, CORS, host names, provider
-  commands, agent and terminal profiles, plugins and git limits. They hold
-  paths or suit one machine.
-- How: the hub sends its values with its stopped agents list; a machine
-  whose values differ sets them with `paseo daemon config set` or `unset`,
-  which saves its `config.json` and reloads its daemon. A setting its Paseo
-  refuses (too old to know it) is reported, and the same values are tried
-  again after 30 minutes.
-- Under the switch, Settings shows each machine: in step, which settings
-  differ, or what failed. Only hub mode copies: with `mode = "peers"` there
-  is no machine to copy from.
-- In hub mode, the optional agent-quotas keys of the Spend page's Connect
-  dialogs are kept on the hub; the other desks forward them there in a
-  direct request, never as events, and show the hub's account-wide spend
-  figures (see "Connecting keys").
+  `daemon.workspaceSplitSync`.
+- **Codex:** `model`, `model_reasoning_effort`,
+  `plan_mode_reasoning_effort`, `model_reasoning_summary`,
+  `model_verbosity`, `model_context_window`,
+  `model_auto_compact_token_limit`, `service_tier`, `personality`,
+  `project_doc_max_bytes`, `agents.max_concurrent_threads_per_session`,
+  `features.instant_interrupt`, `features.steer`, `features.unified_exec`,
+  `notice.fast_default_opt_out`, `notice.hide_rate_limit_model_nudge`,
+  `tui.status_line`, `tui.session_picker_view`,
+  `desktop.show-context-window-usage` and `desktop.followUpQueueMode`.
+- **Claude Code:** `model`, `modelSettings`, `effortLevel`,
+  `alwaysThinkingEnabled`, `switchModelsOnFlag`, `autoCompactEnabled`,
+  `autoCompactWindow`, `outputStyle`, `language`, `editorMode`,
+  `preferredNotifChannel`, `agentPushNotifEnabled`,
+  `inputNeededNotifEnabled`, `skipWorkflowUsageWarning`,
+  `feedbackSurveyRate` and `autoUpdatesChannel`.
+
+A listed setting the hub leaves unset is unset on the others too, back to
+the program's default. A hub with none of them set, or whose file cannot be
+read, changes nothing.
+
+What is never copied, because it holds paths, suits one machine or decides
+what agents may do:
+
+- Paseo's listen addresses, relay, CORS, host names, provider commands,
+  agent and terminal profiles, plugins and git limits;
+- Codex's approvals, sandbox, web search, project trust, hooks, `notify`,
+  MCP servers, plugins, shell environment, `features.multi_agent`, themes
+  and font sizes;
+- Claude Code's permissions and auto mode, remote control, hooks, `env`,
+  status line, plugins, theme and transcript retention;
+- any login.
+
+A machine goes by its own list, so the hub cannot make it set anything else.
+
+How it writes them:
+
+- **Paseo** through `paseo daemon config set` or `unset`, which saves its
+  `config.json` and reloads its daemon.
+- **Codex** through Codex's own config call (`config/value/write` of `codex
+  app-server`), which checks each value and keeps comments and layout. That
+  app-server runs in an empty temporary Codex home whose `config.toml` links
+  to the real one, so it never sees a login. All of a machine's Codex accounts
+  share that file. New sessions use the settings; running ones keep theirs.
+- **Claude Code** by editing `~/.claude/settings.json` in place, only the
+  listed keys. Settings of other config homes (seats) are left alone.
+- A Codex or Claude Code settings file, or Paseo's, that is **a link is
+  never written**: what it links to, such as a dotfiles repository, keeps
+  it. Settings still says where it differs.
+
+Under each switch, Settings shows each machine: in step, which settings
+differ, or what failed. What a program refuses is tried again after 30
+minutes. Only hub mode copies: with `mode = "peers"` there is no machine to
+copy from.
+
+In hub mode, the optional agent-quotas keys of the Spend page's Connect
+dialogs are kept on the hub too; the other desks forward them there in a
+direct request, never as events, and show the hub's account-wide spend
+figures (see "Connecting keys").
 
     agent-desk sync                 # mode, peers, last exchange, why one fails
     agent-desk sync now [<host>]    # exchange once from the command line, with no server

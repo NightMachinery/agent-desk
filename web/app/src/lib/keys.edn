@@ -163,6 +163,7 @@
   "SPC o o" :section-order
   "SPC o n" :nav-criteria
   "SPC o a" :reminders
+  "SPC o p" :settings-share
   "SPC o f" :edit-sets
 
   ; SPC q: the session.

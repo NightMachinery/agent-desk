@@ -89,10 +89,11 @@ type server struct {
 	pollers      map[string]*stoppedPoller
 	waiting      map[string]chan stoppedResult
 	stoppedDirty atomic.Bool // this machine's list changed: send it now
-	// A peer's last pass at copying the hub's Paseo settings (paseoshare.go).
-	paseoMu    sync.Mutex
-	paseoPass  *paseoPass
-	paseoTried string // the hub values the last failed pass tried
+	// A peer's last pass at copying the hub's settings, by program
+	// (settingsshare.go).
+	shareMu    sync.Mutex
+	sharePass  map[string]*sharePass
+	shareTried map[string]string // the hub values the last failed pass tried
 	// The provider choices for Replace (apiProviders).
 	provMu         sync.Mutex
 	provResp       []ProviderChoice
@@ -262,7 +263,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /api/spend", s.apiSpend)
 	mux.HandleFunc("GET /api/reserve", s.apiReserve)
 	mux.HandleFunc("GET /api/paseo-send", s.apiPaseoSend)
-	mux.HandleFunc("GET /api/paseo-share", s.apiPaseoShare)
+	mux.HandleFunc("GET /api/settings-share", s.apiSettingsShare)
 	mux.HandleFunc("POST /api/paseo-send", s.write(s.apiPaseoSendPut))
 	mux.HandleFunc("GET /api/bin", s.apiBin)
 	mux.HandleFunc("POST /api/delete", s.write(s.apiDelete))
@@ -368,7 +369,7 @@ type request struct {
 	// task: start, done, drop, defer, reopen or launch; screen and quota
 	// have their own.
 	Action  string `json:"action"`
-	At      string `json:"at"` // screen grant: approve it for this time (RFC 3339)
+	At      string `json:"at"`      // screen grant: approve it for this time (RFC 3339)
 	Profile string `json:"profile"` // quota replace: the new agent's provider[/model][@thinking]
 	Host    string `json:"host"`    // quota, agent: the machine the agent runs on (empty: this one)
 	// task add: Title, Type and Parent (a task id); To is the node, Text

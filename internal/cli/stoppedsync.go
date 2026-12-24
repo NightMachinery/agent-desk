@@ -61,9 +61,9 @@ type stoppedList struct {
 	Profiles     []string     `json:"profiles"`
 	// Codex is the machine's Codex accounts (codexaccounts.go).
 	Codex *CodexMachine `json:"codex,omitempty"`
-	// Paseo is the machine's shared Paseo settings and, on a peer, its last
-	// pass at copying the hub's (paseoshare.go).
-	Paseo *paseoShare `json:"paseo,omitempty"`
+	// Settings are, by program, the machine's shared settings and, on a
+	// peer, its last pass at copying the hub's (settingsshare.go).
+	Settings map[string]*confShare `json:"settings,omitempty"`
 	// Age: seconds since the answering desk received it (0 for its own).
 	Age float64 `json:"age,omitempty"`
 }
@@ -180,8 +180,7 @@ func (s *server) ownStopped(ctx context.Context, d *desk.Desk, maxAge time.Durat
 	codex := s.a.codexMachineWith(s.codexQuotaSnapshot())
 	l := stoppedList{Host: s.a.Host, Agents: qs, AutoContinue: c.Quota.AutoContinueCommand != "",
 		LaunchReady: c.Tasks.LaunchCommand != "", Profiles: profiles, Codex: &codex}
-	share := s.ownPaseoShare(s.a, d)
-	l.Paseo = &share
+	l.Settings = s.ownShares(s.a, d)
 	s.quotaOwn, s.quotaAt = &l, time.Now()
 	return l, nil
 }
@@ -599,7 +598,7 @@ func (s *server) stoppedPeerLoop(ctx context.Context, t syncTarget, token, hub s
 		}
 		s.keepLists(rep.Lists)
 		if hub != "" && t.Host == hub {
-			s.followPaseo(ctx, app, hub, rep.Lists)
+			s.followShares(ctx, app, hub, rep.Lists)
 		}
 		for _, act := range rep.Actions {
 			res := stoppedResult{ID: act.ID}
