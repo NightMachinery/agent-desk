@@ -203,12 +203,18 @@ func (a *App) binEntries(d *desk.Desk) ([]binEntry, error) {
 	if err != nil {
 		return nil, err
 	}
-	days := a.binDays(d)
+	keep := time.Duration(a.binDays(d)) * 24 * time.Hour
 	out := []binEntry{}
 	for _, e := range entries {
+		erases := desk.Time(e.Event).Add(keep)
+		// The store calls a delete erased once it has erased its events. A
+		// forget that took none has nothing there to mark, so its age says it.
+		if !e.Restored && e.Events == 0 && !a.Now().Before(erases) {
+			e.Purged = true
+		}
 		b := binEntry{BinEntry: e, Display: d.Display(e.ID), By: binBy(e.Event)}
 		if !e.Restored && !e.Purged {
-			b.Erases = desk.Time(e.Event).Add(time.Duration(days) * 24 * time.Hour).Format(time.RFC3339)
+			b.Erases = erases.Format(time.RFC3339)
 		}
 		out = append(out, b)
 	}
@@ -413,11 +419,14 @@ func (s *server) binLoop(stop <-chan struct{}) {
 	defer t.Stop()
 	for {
 		if d, err := s.a.load(); err == nil {
-			s.a.purgeForgotten(d)
 			if n, err := s.a.purgeDueBin(d); err != nil {
 				fmt.Fprintf(s.logger, "agent-desk: bin: %v\n", err)
 			} else if n > 0 {
 				fmt.Fprintf(s.logger, "agent-desk: bin: erased %d event(s) past bin.days\n", n)
+			}
+			// After the events, whose erasing marks a forget as erased.
+			if n := s.a.purgeForgotten(d); n > 0 {
+				fmt.Fprintf(s.logger, "agent-desk: bin: erased the files of %d forgotten session(s)\n", n)
 			}
 		}
 		select {

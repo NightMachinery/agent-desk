@@ -140,6 +140,49 @@ func TestForgetPermaLeavesNothing(t *testing.T) {
 	}
 }
 
+// What a forget took is erased after bin.days, also when it took no desk
+// events: the bin then has nothing to mark as erased but the forget's age.
+func TestForgottenErasedByAge(t *testing.T) {
+	for _, events := range []bool{true, false} {
+		h, _ := forgetFixture(t)
+		sess := sessA
+		if !events {
+			// A session the desk never heard from.
+			sess = "33333333-0000-4000-8000-0000000000ff"
+			writeT(t, filepath.Join(h.home, ".claude", "projects", "-p", sess+".jsonl"), "quiet\n")
+		}
+		h.ok(nil, "", "forget", sess)
+		dirs := func() int {
+			m, _ := filepath.Glob(filepath.Join(h.desk, "forgotten", "*"))
+			return len(m)
+		}
+		purge := func() {
+			a, _, _ := h.app(nil, "")
+			d, err := a.load()
+			must(t, err)
+			if _, err := a.purgeDueBin(d); err != nil {
+				t.Fatal(err)
+			}
+			a.purgeForgotten(d)
+		}
+		tomb := strings.Fields(h.ok(nil, "", "bin"))[0]
+		h.now = h.now.Add(6 * 24 * time.Hour)
+		purge()
+		if dirs() != 1 {
+			t.Fatalf("events %v: erased before bin.days", events)
+		}
+		h.now = h.now.Add(25 * time.Hour)
+		purge()
+		if dirs() != 0 {
+			t.Fatalf("events %v: still held after bin.days", events)
+		}
+		if out := h.ok(nil, "", "bin"); strings.Contains(out, "a forgotten session") {
+			t.Fatalf("events %v: still listed: %s", events, out)
+		}
+		h.fails(nil, "", "cannot come back", "bin", "restore", tomb)
+	}
+}
+
 func TestForgetAgentOnlyItselfAndQueued(t *testing.T) {
 	h, envA := forgetFixture(t)
 	h.fails(h.as(sessB), "", "only its own session", "forget", sessA)

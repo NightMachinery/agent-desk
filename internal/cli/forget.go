@@ -964,11 +964,11 @@ func (a *App) restoreForget(tomb string) (int, []string) {
 }
 
 // purgeForgotten erases the forget bin folders of forgets erased from the
-// desk's bin, and those older than bin.days.
-func (a *App) purgeForgotten(d *desk.Desk) {
+// desk's bin, and those older than bin.days; it returns how many.
+func (a *App) purgeForgotten(d *desk.Desk) int {
 	entries, err := a.binEntries(d)
 	if err != nil {
-		return
+		return 0
 	}
 	gone := map[string]bool{}
 	live := map[string]bool{}
@@ -981,6 +981,7 @@ func (a *App) purgeForgotten(d *desk.Desk) {
 	}
 	cutoff := a.Now().Add(-time.Duration(a.binDays(d)) * 24 * time.Hour)
 	dirs, _ := filepath.Glob(filepath.Join(a.Home, "forgotten", "*"))
+	n := 0
 	for _, dir := range dirs {
 		tomb := filepath.Base(dir)
 		fi, err := os.Stat(dir)
@@ -988,9 +989,12 @@ func (a *App) purgeForgotten(d *desk.Desk) {
 			continue
 		}
 		if gone[tomb] || (!live[tomb] && fi.ModTime().Before(cutoff)) {
-			_ = os.RemoveAll(dir)
+			if os.RemoveAll(dir) == nil {
+				n++
+			}
 		}
 	}
+	return n
 }
 
 func isFile(path string) bool {
