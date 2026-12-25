@@ -2060,6 +2060,7 @@ func (a *App) cmdServe(args []string) error {
 	go s.binLoop(ctx.Done())
 	go s.forgetLoop(ctx.Done())
 	go s.stoppedNoticeLoop(ctx)
+	go s.resetWatchLoop(ctx)
 	go s.caretakerLoop(ctx)
 	if release := a.claimDesk(shown); release != nil {
 		defer release()

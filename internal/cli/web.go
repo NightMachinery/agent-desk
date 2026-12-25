@@ -292,6 +292,7 @@ func prefsView(d *desk.Desk, r *settings.Resolver, path, class string) PrefsView
 		"paseo.share":             {"on", "off"},
 		"codex.share":             {"on", "off"},
 		"claude.share":            {"on", "off"},
+		"resets.auto-use":         {"on", "off"},
 	}
 	for _, k := range settings.Keys {
 		c := class

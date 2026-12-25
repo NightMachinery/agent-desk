@@ -101,6 +101,41 @@ func (c Client) Accounts(ctx context.Context) ([]Account, error) {
 	return result.Accounts, err
 }
 
+// Reset is an account's unused limit reset: one the provider reports, or one
+// the user entered.
+type Reset struct {
+	Account   string   `json:"account"`
+	ID        string   `json:"id"`
+	Title     string   `json:"title"`
+	ExpiresAt *float64 `json:"expires_at"`
+}
+
+// Resets lists every account's unused limit resets (GET /v1/resets; none
+// from an agent-quotas too old to list them).
+func (c Client) Resets(ctx context.Context) ([]Reset, error) {
+	var result struct {
+		Unused []Reset `json:"unused"`
+	}
+	err := c.request(ctx, readTimeout, http.MethodGet, "/v1/resets", nil, nil, &result)
+	return result.Unused, err
+}
+
+// ResetUse is how using a reset went. Used: the limits were reset.
+type ResetUse struct {
+	Used    bool   `json:"used"`
+	Outcome string `json:"outcome"`
+	Message string `json:"message"`
+}
+
+// UseReset spends a Codex account's reset, which cannot be undone; by is
+// who asked, for agent-quotas' log.
+func (c Client) UseReset(ctx context.Context, account, id, by string) (ResetUse, error) {
+	var out ResetUse
+	err := c.request(ctx, 90*time.Second, http.MethodPost, "/v1/resets/use", nil,
+		map[string]string{"account": account, "reset": id, "by": by}, &out)
+	return out, err
+}
+
 // Spend reads agent-quotas' OpenCode spend document (GET /v1/spend) as it
 // is: per local day, provider and model, plus each OpenCode seat's credit.
 func (c Client) Spend(ctx context.Context, days int) (json.RawMessage, error) {

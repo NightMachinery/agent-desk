@@ -1235,7 +1235,8 @@ tells you) in `telegram.toml` beside `config.toml`, readable only by you
 A **setting** is a named value that the desk looks up for each event. You
 set it for a **scope**: everywhere, or one project, run or node path. A
 notification setting can also be set for one **class** of event:
-`ask-blocked`, `stopped` (an agent stopped by an error), `ask-default`,
+`ask-blocked`, `stopped` (an agent stopped by an error), `reset` (an unused
+limit reset about to expire), `ask-default`,
 `response`, `deliverable`, `tell-notify`, `tell` or `done`.
 
     agent-desk pref set deliver.behavior queue --scope example-proj
@@ -1278,6 +1279,9 @@ The settings:
   built-in value), whether the other machines copy the sync hub's Paseo,
   Codex or Claude Code settings. They are read globally, on the hub; see
   The hub's settings on every machine under Desk sync.
+- `resets.auto-use`: `on` or `off` (the built-in value), whether the desk
+  uses a Codex limit reset in its last hour. It is read globally, on the
+  hub; see Unused limit resets.
 
 For one event, the first match wins:
 
@@ -1868,6 +1872,28 @@ name the agent by its Paseo title, or by its short id when the title has no
 letter or digit (Paseo titles an agent after its first prompt, which may be
 nothing but a code block's backticks). An agent on no desk node, or one that stopped more than a day before the server first saw
 it, is listed but not told.
+
+### Unused limit resets
+
+A provider sometimes gives an account a one-time limit reset with an expiry.
+An unused one is lost, and nobody warns you. Where
+[agent-quotas](https://github.com/NightMachinery/agent-quotas) runs, the desk
+does: it files a notice 24 hours, 3 hours and 1 hour before one expires, with
+how much of the account is used and how to use the reset. The class is
+`reset`, which is pushed by default. A newer notice replaces the last, and
+they go once the reset is used.
+
+- **Codex** lists its resets, so these need nothing from you. With **Use a
+  Codex reset in its last hour** (`resets.auto-use`) on, the desk uses one an
+  hour before it expires and tells you. It cannot be undone, so it is off
+  until you turn it on. The hub must be awake in that hour. If a try fails,
+  the desk tells you and tries again every 5 minutes; a repeat never spends a
+  second reset.
+- **Claude** shows its resets only on claude.ai and lets no program use one.
+  Enter one when you get it, and the desk reminds you:
+  `agent-quotas resets add claude:default --expires '2026-01-31 09:00'`.
+
+With desk sync, only the hub does this.
 
 ### Every machine's stopped agents
 

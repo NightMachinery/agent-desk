@@ -23,10 +23,10 @@ import (
 
 // Keys are the settings there are, in display order.
 var Keys = []string{"deliver.behavior", "notify.desktop", "notify.remote", "notify.remote.dest", "notify.push",
-	"auto-continue.main", "auto-continue.subagents", "codex.rotation", "quota.reserve", "bin.days", "paseo.share", "codex.share", "claude.share"}
+	"auto-continue.main", "auto-continue.subagents", "codex.rotation", "quota.reserve", "bin.days", "paseo.share", "codex.share", "claude.share", "resets.auto-use"}
 
 // Classes are the kinds of event a setting can be set for, besides Any.
-var Classes = []string{"ask-blocked", "stopped", "ask-default", "response", "deliverable", "tell-notify", "tell", "done"}
+var Classes = []string{"ask-blocked", "stopped", "reset", "ask-default", "response", "deliverable", "tell-notify", "tell", "done"}
 
 // Any is the class that applies to every event.
 const Any = "*"
@@ -37,7 +37,7 @@ const Any = "*"
 // the share settings about the machines' own programs.
 func Classless(key string) bool {
 	return key == "deliver.behavior" || strings.HasPrefix(key, "auto-continue.") || key == "codex.rotation" || key == "quota.reserve" ||
-		key == "bin.days" || strings.HasSuffix(key, ".share")
+		key == "bin.days" || strings.HasSuffix(key, ".share") || key == "resets.auto-use"
 }
 
 var hostName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
@@ -71,7 +71,7 @@ func Check(key, value string) error {
 			return nil
 		}
 		return fmt.Errorf("%s is off, away or always, not %q", key, value)
-	case "auto-continue.main", "auto-continue.subagents", "codex.rotation", "paseo.share", "codex.share", "claude.share":
+	case "auto-continue.main", "auto-continue.subagents", "codex.rotation", "paseo.share", "codex.share", "claude.share", "resets.auto-use":
 		if value == "on" || value == "off" {
 			return nil
 		}
@@ -140,20 +140,24 @@ func BuiltIn(key, class string) string {
 	case "paseo.share", "codex.share", "claude.share":
 		// Peers copying the hub's settings is the user's to turn on.
 		return "off"
+	case "resets.auto-use":
+		// Using a limit reset cannot be undone, so it is the user's to turn on.
+		return "off"
 	case "notify.desktop":
 		if class == "tell" {
 			return "none"
 		}
 		return "origin"
 	case "notify.remote":
-		if class == "ask-blocked" || class == "stopped" || class == "response" || class == "deliverable" {
+		if class == "ask-blocked" || class == "stopped" || class == "reset" || class == "response" || class == "deliverable" {
 			return "away"
 		}
 		return "off"
 	case "notify.push":
 		// Pushed to the devices that subscribed: a phone hears at once
-		// about what stops an agent (a blocking question, or an error).
-		if class == "ask-blocked" || class == "stopped" {
+		// about what stops an agent (a blocking question, or an error), and
+		// about a limit reset about to be lost.
+		if class == "ask-blocked" || class == "stopped" || class == "reset" {
 			return "always"
 		}
 		return "off"

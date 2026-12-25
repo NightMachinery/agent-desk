@@ -172,7 +172,7 @@ func labelOf(s push.Sub) string {
 // pushTitles leads a notification's title, by class.
 var pushTitles = map[string]string{
 	"ask-blocked": "Blocked: ", "stopped": "Stopped: ", "ask-default": "Question: ", "response": "Reply: ",
-	"tell-notify": "", "tell": "", "done": "Done: ", "deliverable": "Ready: ",
+	"reset": "", "tell-notify": "", "tell": "", "done": "Done: ", "deliverable": "Ready: ",
 }
 
 // blocks reports whether class is about an agent that cannot go on without

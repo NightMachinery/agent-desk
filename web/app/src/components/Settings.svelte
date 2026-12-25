@@ -137,6 +137,7 @@
     '*': 'All kinds',
     'ask-blocked': 'Blocked questions',
     stopped: 'Agents stopped by an error',
+    reset: 'Limit resets about to expire',
     'ask-default': 'Questions with a default',
     response: 'Responses to your messages',
     deliverable: 'Deliverables (deployments, packages)',
@@ -156,6 +157,7 @@
     'quota.reserve': 'Quota kept for your own chats (agents stop short of it)',
     'paseo.share': "Other machines copy this one's Paseo settings",
     'codex.share': "Other machines copy this one's Codex settings",
+    'resets.auto-use': 'Use a Codex reset in its last hour (else it is lost)',
     'claude.share': "Other machines copy this one's Claude Code settings",
   };
 
@@ -239,7 +241,7 @@
     <div class="empty">{error}</div>
   {:else if view}
     <!-- codex.rotation is read at the global scope only (a machine's accounts are not a project's), so a project's page leaves it out. -->
-    {#each view.keys.filter((k) => !(['codex.rotation', 'quota.reserve'].includes(k.key) || shareNames[k.key]) || !path) as k (k.key)}
+    {#each view.keys.filter((k) => !(['codex.rotation', 'quota.reserve', 'resets.auto-use'].includes(k.key) || shareNames[k.key]) || !path) as k (k.key)}
       <div class="key">
         <div class="key-head">
           <span class="key-name">{view.remote_label ? (keyNames[k.key] || k.key).replace('Phone', view.remote_label) : keyNames[k.key] || k.key}</span>
@@ -277,6 +279,11 @@
         {#if k.differs?.length}
           <div class="differs faint">
             Differs for {k.differs.map((d) => `${(classNames[d.class] || d.class).toLowerCase()} (${valueText(k.key, d.value)})`).join(', ')}.
+          </div>
+        {/if}
+        {#if k.key === 'resets.auto-use'}
+          <div class="note faint small">
+            An unused limit reset is lost when it expires, so the desk warns you 24 hours, 3 hours and 1 hour before. With this on, it uses a Codex one itself an hour before; that cannot be undone. Claude's can only be used by hand on claude.ai, so those stay reminders. Read on the hub.
           </div>
         {/if}
         {#if shareNames[k.key] && share}

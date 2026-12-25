@@ -385,6 +385,12 @@ func StoppedNotice(e store.Event) bool {
 	return e.Kind == "tell" && bytes.Contains(e.Meta, []byte(`"stopped":`)) && Meta(e)["stopped"] != nil
 }
 
+// ResetNotice reports whether e is the desk's notice about an unused limit
+// reset (cli/resetwatch.go).
+func ResetNotice(e store.Event) bool {
+	return e.Kind == "tell" && bytes.Contains(e.Meta, []byte(`"reset":`)) && Meta(e)["reset"] != nil
+}
+
 func ClassOf(e store.Event) string {
 	switch e.Kind {
 	case "ask":
@@ -395,6 +401,9 @@ func ClassOf(e store.Event) string {
 	case "tell":
 		if StoppedNotice(e) {
 			return "stopped"
+		}
+		if ResetNotice(e) {
+			return "reset"
 		}
 		if IsResponse(e) {
 			return "response"
