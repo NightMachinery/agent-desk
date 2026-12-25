@@ -280,6 +280,11 @@ func (d *Desk) Deferred(e store.Event) bool {
 	if !ok {
 		return false
 	}
+	// So does the user's answer: a question answered after it was put off
+	// waits for nothing.
+	if e.Kind == "ask" && d.answers[e.ID] > id {
+		return false
+	}
 	newest := e.ID
 	switch {
 	case IsSlotKind(e.Kind):
@@ -532,7 +537,8 @@ type Item struct {
 	NoResponse bool `json:"no_response,omitempty"`
 	Pinned     bool `json:"pinned,omitempty"`
 	// Deferred: listed under its section's Deferred, read or not, until
-	// the user undefers it or its agent updates it; never read by opening.
+	// the user undefers or answers it, or its agent updates it; never read
+	// by opening.
 	Deferred bool `json:"deferred,omitempty"`
 	// Response: an agent's response to the user; Asked is what the user
 	// asked (or answered), AskedVia is message, answer or chat.

@@ -436,6 +436,24 @@ func TestDefer(t *testing.T) {
 		t.Fatal("an undeferred read notice stays in New")
 	}
 
+	// The user's answer ends a deferral; putting the answered question off
+	// afterwards is a new one.
+	qx := h.ok(env, "Body.", "ask", "--blocked", "--title", "Which split?")
+	h.ok(nil, "", "defer", qx)
+	if !listed("needs_you")[qx] {
+		t.Fatal("question not deferred")
+	}
+	h.ok(nil, "", "answer", qx, "B")
+	dk := h.loadDesk()
+	if e, _ := dk.Resolve(qx); dk.Deferred(e) {
+		t.Fatal("an answered question stays deferred")
+	}
+	h.ok(nil, "", "defer", qx)
+	dk = h.loadDesk()
+	if e, _ := dk.Resolve(qx); !dk.Deferred(e) {
+		t.Fatal("an answered question cannot be deferred")
+	}
+
 	// The agent's update ends a deferral: a slot's newer text...
 	s1 := h.ok(env, "", "set", "findings", "first")
 	h.ok(nil, "", "defer", s1)

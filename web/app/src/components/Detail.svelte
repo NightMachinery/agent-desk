@@ -422,7 +422,7 @@
     if (choice === 'cancel' || route.item !== page) return (diag('answer', { item: page, outcome: choice === 'cancel' ? 'cache cancel' : 'page moved' }), false);
     // The question looks answered at once: no Draft, and out of Needs you
     // unless the list keeps what you dealt with (Last hour).
-    const shownAnswered = change([it.display_id], { answered: true, draft: false, unread: false }, route.hour ? [] : ['needs']);
+    const shownAnswered = change([it.display_id], { answered: true, draft: false, unread: false, deferred: false }, route.hour ? [] : ['needs']);
     const queued = queueMessage('answer', { id, text, ...opts, ...(choice === 'compact' && { after_compaction: true }) }, id, { quiet: true, change: shownAnswered, box: 'answer:' + it.display_id });
     diag('answer', { item: page, outcome: queued ? 'queued' : 'refused', choice });
     if (!queued) shownAnswered.failed();
