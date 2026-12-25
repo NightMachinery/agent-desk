@@ -197,7 +197,8 @@ entry reuses the letter of its short key (`p` pins, so `SPC b p` pins).
   up, `h` the top, `d` mark everything under it read, `s` its notify
   settings, `a` archive its coordinator's Paseo agent, `e` export it as one
   .org file, `i` export its inbox.
-- `SPC o`: open a page: `s` / `S` settings here or global, `v` / `V` the
+- `SPC o`: open a page: `d` Storage (what old sessions and app builds take,
+  and their cleanup), `s` / `S` settings here or global, `v` / `V` the
   Verbatim log here or everywhere, `t` / `T` Tasks here or everywhere, `r`
   recordings, `o` the order of the list's sections (in Settings, with the
   first handle focused; `↑` / `↓` on a handle move its section), `n` the

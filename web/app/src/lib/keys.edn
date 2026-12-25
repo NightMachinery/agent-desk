@@ -159,6 +159,7 @@
   "SPC o q" :quota-reserve
   "SPC o k" :secrets
   "SPC o b" :bin
+  "SPC o d" :storage
   "SPC o r" :recordings
   "SPC o o" :section-order
   "SPC o n" :nav-criteria
@@ -419,4 +420,5 @@
            :deliverable-telegram                    ; by name only, beside the download
            :secret-revoke                           ; cannot be undone: by name only, and it confirms
            :frozen-discard                          ; by name only, beside Copy all
-           :bin-restore :bin-purge]}                ; the same, on the Bin page
+           :bin-restore :bin-purge                  ; the same, on the Bin page
+           :storage-clean :storage-daily :storage-restore]} ; and on the Storage page

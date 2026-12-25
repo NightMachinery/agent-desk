@@ -27,15 +27,16 @@ const (
 )
 
 type harness struct {
-	t     *testing.T
-	home  string // the user's home directory
-	desk  string // AGENT_DESK_HOME
-	cwd   string
-	host  string
-	now   time.Time
-	env   map[string]string
-	tmux  map[string]string // pane -> "session\trole\tpid"
-	paseo string            // PASEO_HOME
+	codexFails string // a session fakeThreads refuses to delete
+	t          *testing.T
+	home       string // the user's home directory
+	desk       string // AGENT_DESK_HOME
+	cwd        string
+	host       string
+	now        time.Time
+	env        map[string]string
+	tmux       map[string]string // pane -> "session\trole\tpid"
+	paseo      string            // PASEO_HOME
 	// calls records the external programs delivery ran; respond answers them.
 	// callsMu guards it: the provider list runs its programs in parallel.
 	calls   *[]string
@@ -99,12 +100,13 @@ func (h *harness) app(env map[string]string, stdin string) (*App, *bytes.Buffer,
 				return v + "\n", nil
 			},
 		},
-		Now:       func() time.Time { return now },
-		Host:      h.host,
-		Home:      h.desk,
-		WaitHooks: true,
-		HTTP:      h.httpc,
-		Secrets:   h.secrets,
+		Now:         func() time.Time { return now },
+		Host:        h.host,
+		Home:        h.desk,
+		WaitHooks:   true,
+		HTTP:        h.httpc,
+		Secrets:     h.secrets,
+		CodexServer: func(home string) (codexCaller, error) { return fakeThreads{h, home}, nil },
 		Exec: func(ctx context.Context, stdin []byte, name string, args ...string) (string, error) {
 			call := name + " " + strings.Join(args, " ")
 			if stdin != nil {
@@ -777,4 +779,40 @@ func TestSlotLiteralNewlines(t *testing.T) {
 	if !strings.Contains(out, "  one\n  two\n") || !strings.Contains(out, `a\nb`) {
 		t.Fatalf("board:\n%s", out)
 	}
+}
+
+// fakeThreads stands in for Codex's app-server: like it, thread/delete takes
+// the transcripts of the session and of every session it started.
+type fakeThreads struct {
+	h    *harness
+	home string
+}
+
+func (f fakeThreads) close() {}
+
+func (f fakeThreads) call(method string, params any) error {
+	id := params.(map[string]string)["threadId"]
+	f.h.callsMu.Lock()
+	*f.h.calls = append(*f.h.calls, "codex "+f.home+" "+method+" "+id)
+	f.h.callsMu.Unlock()
+	if f.h.codexFails == id {
+		return fmt.Errorf("codex cannot delete it")
+	}
+	var del func(id string)
+	del = func(id string) {
+		all, _ := filepath.Glob(filepath.Join(f.home, "sessions", "*", "*", "*", "rollout-*.jsonl"))
+		for _, r := range all {
+			b, _ := os.ReadFile(r)
+			own := strings.HasSuffix(r, id+".jsonl")
+			if own {
+				os.Remove(r)
+			} else if strings.Contains(string(b), `"parent_thread_id":"`+id+`"`) {
+				if m := uuidRE.FindAllString(filepath.Base(r), -1); len(m) > 0 {
+					del(m[0])
+				}
+			}
+		}
+	}
+	del(id)
+	return nil
 }

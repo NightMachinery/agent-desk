@@ -133,10 +133,18 @@ func (a *App) mediaPlan(d *desk.Desk, days int) (keep map[string]bool, drop map[
 			}
 		}
 	}
+	replaced := map[string]bool{}
+	if days > 0 && (a.sweeping || a.prefOn(d, "sweep.daily")) {
+		replaced = replacedBuilds(d)
+	}
 	for _, e := range d.Events {
 		for _, r := range media.Of(e) {
 			f := r.File()
-			if days <= 0 || !collectable(d, e, keepFor) {
+			if replaced[e.ID] && r.Package() {
+				if !keep[f] {
+					drop[f] = fmt.Sprintf("%s %s, two newer versions since", d.Display(e.ID), r.Name)
+				}
+			} else if days <= 0 || !collectable(d, e, keepFor) {
 				keep[f] = true
 				delete(drop, f)
 			} else if !keep[f] {
@@ -145,6 +153,35 @@ func (a *App) mediaPlan(d *desk.Desk, days int) (keep map[string]bool, drop map[
 		}
 	}
 	return keep, drop
+}
+
+// replacedAge is how long an app package stays after two newer versions
+// replaced it.
+const replacedAge = 3 * 24 * time.Hour
+
+// replacedBuilds are the deliverables whose app packages the sweep drops:
+// those with two newer versions of the same key, the first of them
+// replacedAge old, that are not pinned.
+func replacedBuilds(d *desk.Desk) map[string]bool {
+	versions := map[string][]store.Event{}
+	for _, e := range d.Events {
+		if e.Kind != "deliverable" || desk.KeyOf(e) == "" {
+			continue
+		}
+		p, _, _ := desk.Split(e.Path)
+		k := p + "\x00" + desk.KeyOf(e)
+		versions[k] = append(versions[k], e)
+	}
+	out := map[string]bool{}
+	for _, vs := range versions {
+		sort.Slice(vs, func(i, j int) bool { return vs[i].ID < vs[j].ID })
+		for i := 0; i+2 < len(vs); i++ {
+			if !d.Pinned(vs[i]) && d.Now.Sub(desk.Time(vs[i+1])) >= replacedAge {
+				out[vs[i].ID] = true
+			}
+		}
+	}
+	return out
 }
 
 func (a *App) cmdGC(args []string) error {
@@ -249,6 +286,8 @@ func (a *App) mediaViews(d *desk.Desk, e store.Event) []MediaView {
 			}
 		case days > 0 && collectable(d, e, time.Duration(days)*24*time.Hour):
 			v.Gone = fmt.Sprintf("deleted %d days after the item was read or answered (media_keep_days)", days)
+		case r.Package() && replacedBuilds(d)[e.ID] && a.prefOn(d, "sweep.daily"):
+			v.Gone = "deleted: two newer versions replaced it"
 		case e.Host != a.Host:
 			v.Gone = "not fetched from " + e.Host + " yet; it comes with the next merge"
 		default:

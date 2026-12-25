@@ -25,6 +25,15 @@ func New(t time.Time) string {
 	return ulid.MustNew(ulid.Timestamp(t), entropy).String()
 }
 
+// Time is when id was made, to the millisecond.
+func Time(id string) (time.Time, error) {
+	u, err := ulid.ParseStrict(id)
+	if err != nil {
+		return time.Time{}, err
+	}
+	return ulid.Time(u.Time()), nil
+}
+
 // Letter is the display letter of an event kind.
 func Letter(kind string) string {
 	switch kind {

@@ -13,6 +13,35 @@ import (
 	"time"
 )
 
+// codexCaller sends one request at a time to Codex.
+type codexCaller interface {
+	call(method string, params any) error
+	close()
+}
+
+// codexAt starts Codex's server on the home folder home.
+func (a *App) codexAt(ctx context.Context, home string) (codexCaller, error) {
+	if a.CodexServer != nil {
+		return a.CodexServer(home)
+	}
+	s, err := startCodexServer(ctx, home)
+	if err != nil {
+		return nil, err // not a nil *codexServer in the interface
+	}
+	return s, nil
+}
+
+// deleteThread has Codex delete the session id: its transcript, if it is
+// still there, and its row in Codex's index. Codex deletes the sessions it
+// started too.
+func deleteThread(s codexCaller, id string) error {
+	err := s.call("thread/delete", map[string]string{"threadId": id})
+	if err != nil && strings.Contains(err.Error(), "no rollout found") {
+		return nil
+	}
+	return err
+}
+
 // codexServer is a `codex app-server` the desk asks for one thing at a time:
 // to write settings, or to delete sessions.
 type codexServer struct {

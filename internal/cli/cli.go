@@ -43,10 +43,15 @@ type App struct {
 	WaitHooks bool
 	// Exec, when set, replaces running paseo and tmux for delivery, for tests.
 	Exec Runner
+	// CodexServer, when set, replaces `codex app-server`, for tests.
+	CodexServer func(home string) (codexCaller, error)
 	// HTTP sends Web Push messages; nil is a default client.
 	HTTP *http.Client
 	// Secrets keeps secret values; nil is the Keychain (keychain.go).
 	Secrets SecretStore
+
+	// sweeping: this gc is a sweep's, so replaced builds go (sweep.go).
+	sweeping bool
 
 	st             *store.Store
 	cfg            *config.Config
@@ -291,7 +296,7 @@ User side:
                                       settings: deliver.behavior, notify.desktop,
                                       notify.remote, notify.remote.dest, notify.push, bin.days,
                                       paseo.share, codex.share, claude.share,
-                                      resets.auto-use
+                                      resets.auto-use, sweep.daily
   agent-desk sets [--format json]     project sets; * marks the focused one
   agent-desk sets define NAME PREFIX...   create or replace a set of path prefixes
   agent-desk sets delete NAME
@@ -359,6 +364,11 @@ User side:
   agent-desk sync reset [<host>]      send and read everything again at the next sync
   agent-desk host [--stop]            host this desk: run its server for good (launchd or systemd)
                                       and publish it on the tailnet ([host] in the config)
+  agent-desk sweep [--dry-run] [--verbose] [--format json]
+                                      move old session transcripts to a bin and delete replaced
+                                      builds, what the bin held for bin.days included
+                                      (docs/usage.md, "Storage"); only the user sweeps
+  agent-desk sweep list | restore <session>   what the sweep bin holds; put a session back
   agent-desk gc [--dry-run] [--days N]   delete attachments of items read or answered long ago
                                       (media_keep_days, default 30)
   agent-desk telegram <id>... | --test   send a deliverable's files to your Telegram chat, or a test
@@ -545,6 +555,8 @@ func (a *App) run(args []string) error {
 		return a.cmdImport(rest)
 	case "snapshot":
 		return a.cmdSnapshot(rest)
+	case "sweep":
+		return a.cmdSweep(rest)
 	case "gc":
 		return a.cmdGC(rest)
 	case "media":

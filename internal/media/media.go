@@ -124,6 +124,9 @@ func (r Ref) Present(home string) bool {
 // "file", which it offers as a download.
 func (r Ref) Kind() string { return KindOf(r.MIME) }
 
+// Package reports whether the file is an app package, a build to install.
+func (r Ref) Package() bool { return exts[r.MIME] == ".apk" }
+
 // KindOf is the Kind of type mimeType.
 func KindOf(mimeType string) string {
 	switch k, _, _ := strings.Cut(mimeType, "/"); k {

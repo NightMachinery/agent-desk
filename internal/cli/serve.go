@@ -50,6 +50,7 @@ type server struct {
 	acNudge         chan struct{} // an auto-continue setting changed: apply the defaults now
 	closeOnce       sync.Once
 	voice           voiceHub
+	sweeps          sweepRun
 	a               *App
 	mu              sync.Mutex // protects the shared App used by reads
 	writeMu         sync.Mutex // serialises read-modify-write actions
@@ -266,6 +267,8 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /api/settings-share", s.apiSettingsShare)
 	mux.HandleFunc("POST /api/paseo-send", s.write(s.apiPaseoSendPut))
 	mux.HandleFunc("GET /api/bin", s.apiBin)
+	mux.HandleFunc("GET /api/storage", s.apiStorage)
+	mux.HandleFunc("POST /api/storage", s.write(s.apiStorageAct))
 	mux.HandleFunc("POST /api/delete", s.write(s.apiDelete))
 	mux.HandleFunc("POST /api/bin", s.write(s.apiBinAct))
 	mux.HandleFunc("GET /api/credentials", s.apiCredentials)
@@ -458,7 +461,7 @@ func (s *server) userApp() (*App, *bytes.Buffer, *bytes.Buffer) {
 	var out, errb bytes.Buffer
 	base := s.a
 	app := App{Env: base.Env, Now: base.Now, Host: base.Host, Home: base.Home,
-		WaitHooks: base.WaitHooks, Exec: base.Exec, HTTP: base.HTTP, Secrets: base.Secrets, st: base.st, storedDesk: s.storedDesk}
+		WaitHooks: base.WaitHooks, Exec: base.Exec, CodexServer: base.CodexServer, HTTP: base.HTTP, Secrets: base.Secrets, st: base.st, storedDesk: s.storedDesk}
 	get := base.Env.Getenv
 	app.Env.Getenv = func(k string) string {
 		if agentVars[k] || get == nil {
@@ -2059,6 +2062,7 @@ func (a *App) cmdServe(args []string) error {
 	go s.reserveLoop(ctx)
 	go s.binLoop(ctx.Done())
 	go s.forgetLoop(ctx.Done())
+	go s.sweepLoop(ctx)
 	go s.stoppedNoticeLoop(ctx)
 	go s.resetWatchLoop(ctx)
 	go s.caretakerLoop(ctx)

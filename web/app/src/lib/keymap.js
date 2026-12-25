@@ -620,6 +620,10 @@ C('secret-revoke', 'Secrets page: revoke the secret in focus (asks to confirm)',
 C('bin', 'Bin: what was deleted from the desk; restore it, or delete it now', () => go({ item: '', bin: true }));
 C('bin-restore', 'Bin page: restore the delete in focus', () => focusedClick('[data-bin]', 'bin-restore'), tagged('bin-restore', 'the Bin page'));
 C('bin-purge', 'Bin page: delete the delete in focus now, on every machine (asks to confirm)', () => focusedClick('[data-bin]', 'bin-purge'), tagged('bin-purge', 'the Bin page'));
+C('storage', 'Storage: what old sessions and builds take, and clean it up', () => go({ item: '', storage: true }));
+C('storage-clean', 'Storage page: clean up now (asks to confirm)', () => click('storage-clean'), tagged('storage-clean', 'the Storage page'));
+C('storage-daily', 'Storage page: clean up once a day, on or off', () => click('storage-daily'), tagged('storage-daily', 'the Storage page'));
+C('storage-restore', 'Storage page: put the session in focus back', () => focusedClick('[data-swept]', 'storage-restore'), tagged('storage-restore', 'the Storage page'));
 C('node-delete', 'Delete this project, run or role, with everything under it, into the bin (shows what it takes, asks to confirm)', () => click('node-delete'), tagged('node-delete', 'a node page'));
 C('spend-days-7', 'Spend: show the last 7 days', () => click('spend-days-7'), tagged('spend-days-7', 'the Spend page'));
 C('spend-days-14', 'Spend: show the last 14 days', () => click('spend-days-14'), tagged('spend-days-14', 'the Spend page'));

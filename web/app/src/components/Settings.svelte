@@ -159,6 +159,7 @@
     'codex.share': "Other machines copy this one's Codex settings",
     'resets.auto-use': 'Use a Codex reset in its last hour (else it is lost)',
     'claude.share': "Other machines copy this one's Claude Code settings",
+    'sweep.daily': 'Clean up old sessions and replaced builds once a day (the Storage page, SPC o d)',
   };
 
   async function load() {
@@ -241,7 +242,7 @@
     <div class="empty">{error}</div>
   {:else if view}
     <!-- codex.rotation is read at the global scope only (a machine's accounts are not a project's), so a project's page leaves it out. -->
-    {#each view.keys.filter((k) => !(['codex.rotation', 'quota.reserve', 'resets.auto-use'].includes(k.key) || shareNames[k.key]) || !path) as k (k.key)}
+    {#each view.keys.filter((k) => !(['codex.rotation', 'quota.reserve', 'resets.auto-use', 'sweep.daily'].includes(k.key) || shareNames[k.key]) || !path) as k (k.key)}
       <div class="key">
         <div class="key-head">
           <span class="key-name">{view.remote_label ? (keyNames[k.key] || k.key).replace('Phone', view.remote_label) : keyNames[k.key] || k.key}</span>

@@ -1282,6 +1282,9 @@ The settings:
 - `resets.auto-use`: `on` or `off` (the built-in value), whether the desk
   uses a Codex limit reset in its last hour. It is read globally, on the
   hub; see Unused limit resets.
+- `sweep.daily`: `on` or `off` (the built-in value), whether every machine
+  cleans up its old sessions and replaced app builds once a day. It is read
+  globally; see Storage.
 
 For one event, the first match wins:
 
@@ -1470,6 +1473,62 @@ transcripts for that, so an agy agent cannot use `--perma`.
 - the other Mac's files, if part of the work ran there.
 
 Run `forget` on each Mac where the session left files.
+
+## Storage: cleaning up old sessions
+
+Transcripts of finished agents pile up, and so do app builds filed as
+deliverables. A **sweep** clears them. The dashboard's **Storage** page
+(`SPC o d`) shows what each kind takes on the machine that serves it, what a
+sweep would take now and why the rest stays; it has the switch for a daily
+sweep (`sweep.daily`, off until you turn it on) and **Clean up now**.
+
+    agent-desk sweep --dry-run [--verbose]   # what would go; --verbose: why the rest stays
+    agent-desk sweep                         # do it
+    agent-desk sweep list                    # the sessions in the sweep bin
+    agent-desk sweep restore <session>       # put one back, with what it started
+
+What goes:
+
+- **Workers**, 14 days after their last use: Codex and Claude Code subagents,
+  Codex's approval reviewers, and one-off `codex exec` runs.
+- **Finished sessions** of Codex and Claude Code, 30 days after their last
+  use: those whose Paseo agent was archived at least 30 days ago, or that have
+  none.
+- **Antigravity conversations**, 30 days after their last use.
+- **Replaced app builds** (APKs) of deliverables with a `--key`: the two
+  newest versions stay, an older one goes 3 days after it was replaced, unless
+  it is pinned. Other attachments keep their own rule (next section).
+
+What never goes:
+
+- a session pinned in Paseo: its workspace is pinned, or lies under a pinned
+  one, or the agent that started it is pinned. Archived ones count too, and
+  so do pins in Codex and Antigravity;
+- a session whose Paseo agent is not archived;
+- a session that is running, or whose files a program has open;
+- whatever a session of these three kinds started, at any depth;
+- a session that started one that stays, and a subagent whose transcript does
+  not say what started it.
+
+If anything that would tell cannot be read (Paseo's workspaces or an agent's
+record, Codex's or Antigravity's index, the list of open files), the sweep
+takes and erases no session, and says why on the Storage page.
+
+**The sweep bin.** A session's files first get a second name in
+`<store>/swept/<id>/`, are listed there, and only then are deleted through the
+tool itself, so its own session list stays right. They are erased after
+`bin.days`; the space is free only then. Before that, `sweep restore` brings
+them back, and the next sweep puts back by itself what you have pinned,
+unarchived or reopened meanwhile. A restored Codex or Antigravity session has
+its transcript again, but may be missing from the tool's own list. Once
+erased, a session can no longer be resumed or searched. Builds are deleted at
+once.
+
+A sweep leaves the desk's notices, answers and tasks alone, and Paseo's
+records too: an archived agent stays listed there, without a transcript to
+resume. To erase a session everywhere, see Forgetting a session. Only you
+sweep; an agent may look with `--dry-run`. Each machine sweeps its own disk,
+for at most 20 minutes at a time, and goes on the next day.
 
 ## Attachments are temporary
 
