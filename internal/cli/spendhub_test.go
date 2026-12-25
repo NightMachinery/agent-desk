@@ -26,14 +26,17 @@ func TestSpendShowsTheHubsFigures(t *testing.T) {
 	            {"provider":"plan","source":"opencode-db"}],
 	 "seats":[{"name":"openrouter","label":"OpenRouter","verdict":"usable","credit":{"total":40,"used":30,"remaining":10,"spent_today":5}},
 	          {"name":"plan","label":"Token Plan","verdict":"blocked","quota":{"label":"Token Plan monthly Credits","used_percent":100,"source":"seat-api","text":"100 of 100 Credits used"}},
-	          {"name":"other","label":"Other","verdict":"usable"}]}`
+	          {"name":"other","label":"Other","verdict":"usable"},
+	          {"name":"openai-api","label":"OpenAI API","verdict":"usable","credit":{"total":50,"used":12,"remaining":38},
+	           "balance":{"exact":false,"entered":50,"at":1700000000},"credentials":["openai-admin","openai-balance"]}]}`
 	localDoc := `{"days":7,"since":"2026-01-01","timezone":"UTC","rows":[
 	  {"date":"2026-01-05","provider":"openrouter","model":"m","cost":2},
 	  {"date":"2026-01-07","provider":"openrouter","model":"m","cost":3},
 	  {"date":"2026-01-05","provider":"plan","model":"p","cost":0,"input_tokens":7}],
 	 "sources":[{"provider":"openrouter","source":"opencode-db"},{"provider":"plan","source":"opencode-db"}],
 	 "seats":[{"name":"openrouter","label":"OpenRouter","verdict":"usable","credit":{"total":40,"used":29,"remaining":11,"spent_today":2}},
-	          {"name":"plan","label":"Token Plan","verdict":"usable"}]}`
+	          {"name":"plan","label":"Token Plan","verdict":"usable"},
+	          {"name":"openai-api","label":"OpenAI API","verdict":"unknown","credentials":["openai-admin"]}]}`
 	serve := func(doc string) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			if r.URL.Path != "/v1/spend" {
@@ -73,7 +76,7 @@ func TestSpendShowsTheHubsFigures(t *testing.T) {
 		return d
 	}
 	// The hub shows its own document, as before.
-	if d := get(hdA); d.Hub != nil || len(d.Spend.Seats) != 3 {
+	if d := get(hdA); d.Hub != nil || len(d.Spend.Seats) != 4 {
 		t.Fatalf("the hub: %+v", d)
 	}
 	d := get(hdB)
@@ -103,6 +106,13 @@ func TestSpendShowsTheHubsFigures(t *testing.T) {
 	}
 	if q, _ := seat["plan"]["quota"].(map[string]any); q == nil || q["source"] != "seat-api" || seat["plan"]["verdict"] != "blocked" {
 		t.Errorf("plan quota from the hub: %v", seat["plan"])
+	}
+	// OpenAI's credit comes with what it is counted from, and its tile here
+	// offers what the hub's does.
+	oa := seat["openai-api"]
+	if b, _ := oa["balance"].(map[string]any); b == nil || b["entered"] != 50.0 || oa["from"] != "host-a" ||
+		fmt.Sprint(oa["credentials"]) != "[openai-admin openai-balance]" {
+		t.Errorf("OpenAI's credit from the hub: %v", oa)
 	}
 	if _, ok := seat["other"]; ok {
 		t.Error("a hub seat with nothing account-wide is not added")

@@ -594,7 +594,7 @@ C('tasks', 'Tasks: the checklist here (tasks, bugs, ideas)', tasksHere);
 C('tasks-all', 'Tasks: every project', tasksAll);
 C('task-add', 'File a new task, bug or idea', taskAdd);
 C('sync', 'Sync: how this desk syncs with your other machines (mode, peers, last exchange)', syncPage);
-C('spend', "Spend: OpenCode's cost and tokens per day and model, and OpenRouter's credit left", spendPage);
+C('spend', "Spend: OpenCode's cost and tokens per day and model, and the OpenRouter and OpenAI credit left", spendPage);
 C('toasts-at', 'Settings: toasts on a phone at the bottom or docked at the top', () => {
   ui.toastsAt = ui.toastsAt === 'top' ? 'bottom' : 'top';
   saveUI();
@@ -634,6 +634,10 @@ C('connect-openrouter', 'Spend: connect (or replace) an OpenRouter management ke
   () => click('connect-openrouter'), tagged('connect-openrouter', 'the Spend page, with an OpenRouter seat'));
 C('connect-alibaba', "Spend: connect (or replace) an Alibaba AccessKey, for the Token Plan's exact Credits",
   () => click('connect-alibaba'), tagged('connect-alibaba', 'the Spend page, with a Token Plan seat'));
+C('connect-openai', 'Spend: connect (or replace) an OpenAI admin key, for the API credit left',
+  () => click('connect-openai'), tagged('connect-openai', 'the Spend page'));
+C('openai-balance', "Spend: enter OpenAI's balance (once, and after a top-up)",
+  () => click('openai-balance'), tagged('openai-balance', 'the Spend page, with an OpenAI admin key connected'));
 C('sign-in-alibaba', "Spend: sign in Alibaba's CLI (bl), for the Token Plan's own usage",
   () => click('sign-in-alibaba'), tagged('sign-in-alibaba', "the Spend page, with Alibaba's CLI signed out"));
 C('task-at', 'New task: pick where it goes (searchable, recent first)', () => taskForm.pick?.(), { when: () => !!taskForm.pick, need: 'the New task form' });

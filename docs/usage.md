@@ -2496,6 +2496,9 @@ agents' OpenCode calls cost, from the agent-quotas daemon on this machine
   used") once an AccessKey is connected (Team Edition seats only, see below),
   or else whether the seat is usable,
   and the tokens used, since such a plan has no per-call price;
+- a tile for the **OpenAI API** (platform.openai.com, not a ChatGPT plan):
+  the credit left and what the API cost today, this week and this month (UTC),
+  once an admin key is connected (below). These calls are not in the charts;
 - the total cost, tokens and calls through OpenCode in the range.
 
   The tiles round dollars to a tenth ($26.6); the charts and the table keep
@@ -2517,10 +2520,11 @@ agent-quotas, or with one too old to report spend, the page says so.
 
 ### Connecting keys
 
-Two optional keys show more, and a seat's tile offers the one it can use:
+Three optional keys show more, and a seat's tile offers the one it can use:
 **Connect OpenRouter management key** (`, o`) on an OpenRouter seat, for
 the whole account's history, and **Connect Alibaba AccessKey** (`, a`) on a
-Token Plan seat, for its exact Credits. Once connected, the tile says so
+Token Plan seat, for its exact Credits, and **Connect OpenAI admin key**
+(`, i`) on the OpenAI API's tile. Once connected, the tile says so
 with the key's last four characters, and offers **Replace** (the same key)
 and **Remove**.
 
@@ -2551,6 +2555,18 @@ that whole address from the address bar and paste it into the dialog. Once
 it is signed in, the desk has agent-quotas read the plan again at once, so
 the tile shows the plan's usage right away. bl renews the session by itself
 afterwards. In a terminal on that Mac the same command does it.
+
+**The OpenAI balance.** OpenAI documents no way for a key to read the prepaid
+balance, only what each day cost. agent-quotas first asks the endpoint behind
+OpenAI's billing page; if that refuses the key, the tile says "Balance
+unknown" and offers **Enter the balance** (`, b`). Type what the billing page
+shows; from then on the credit left is that amount less what OpenAI bills.
+Enter it again after a top-up, or when credit expires (a year after it was
+bought): neither is reported. OpenAI bills with some delay, so a balance
+entered right after heavy use can read slightly low. The same credit shows on
+the quota page and in `agent-status`, as a dial. An admin key can manage the
+whole organization, so where the page offers permissions, allow only reading
+usage.
 
 A key saved before the seat check existed stays connected; the tile then
 says why it reads no Credits.

@@ -2,6 +2,8 @@
 // unlocks, where to create it, and the fields to paste. The daemon checks a
 // pasted key with one read-only call and keeps it in the Keychain
 // (agent-quotas: POST /v1/credentials/{name}); this file holds no secret.
+// The OpenAI balance goes the same way but is no secret: a typed amount
+// (plain), kept beside agent-quotas' state.
 
 /** The narrowest RAM policy for the Alibaba AccessKey: read Token Plan seats. */
 export const ALIBABA_POLICY = JSON.stringify(
@@ -14,10 +16,10 @@ export const ALIBABA_POLICY = JSON.stringify(
 );
 
 /**
- * @typedef {{key: string, label: string, placeholder: string}} Field
+ * @typedef {{key: string, label: string, placeholder: string, plain?: boolean}} Field
  * @typedef {{name: string, cmd: string, short: string, title: string, unlocks: string,
  *   removes: string, access: string, url: string, open: string, steps: string[], fields: Field[],
- *   policy?: string, links?: {label: string, url: string}[]}} Connector
+ *   setting?: boolean, policy?: string, links?: {label: string, url: string}[]}} Connector
  */
 
 /** @type {Record<string, Connector>} */
@@ -67,6 +69,40 @@ export const CONNECTORS = {
       { key: 'secret', label: 'AccessKey secret', placeholder: 'secret' },
     ],
   },
+  'openai-admin': {
+    name: 'openai-admin',
+    cmd: 'connect-openai',
+    short: 'OpenAI admin key',
+    title: 'Connect an OpenAI admin key',
+    unlocks:
+      'The API credit left, and what the API cost today, this week and this month. OpenAI has no documented way for a key to read the balance: if yours cannot, you enter the balance once and agent-quotas takes off what OpenAI bills from then on.',
+    removes: 'The OpenAI credit and spend are no longer shown.',
+    access:
+      'An admin key can manage your whole OpenAI organization, so narrow it: where the page offers permissions, allow only reading usage (or read only). An ordinary API key cannot read the costs. agent-quotas only ever reads with it.',
+    url: 'https://platform.openai.com/settings/organization/admin-keys',
+    open: 'Open OpenAI’s admin keys',
+    steps: [
+      'Open the admin keys page and sign in; only an owner of the organization sees it.',
+      'Create an admin key; name it agent-quotas, so you know what uses it.',
+      'Copy the key (OpenAI shows it once) and paste it below.',
+    ],
+    fields: [{ key: 'key', label: 'Admin key', placeholder: 'sk-admin-…' }],
+  },
+  'openai-balance': {
+    name: 'openai-balance',
+    cmd: 'openai-balance',
+    short: 'OpenAI balance',
+    title: 'Enter the OpenAI balance',
+    setting: true,
+    unlocks:
+      'agent-quotas counts down from this amount as OpenAI bills your calls. It cannot see a top-up or credit that expires, so enter the new balance after either.',
+    removes: 'The credit left is no longer shown.',
+    access: '',
+    url: 'https://platform.openai.com/settings/organization/billing/overview',
+    open: 'Open OpenAI’s billing page',
+    steps: ['Read the credit balance on the billing page.', 'Type it below, in dollars.'],
+    fields: [{ key: 'balance', label: 'Balance now, in dollars', placeholder: '42.50', plain: true }],
+  },
 };
 
 /** The connector a command opens, by its command name. */
@@ -74,3 +110,9 @@ export const byCmd = (cmd) => Object.values(CONNECTORS).find((c) => c.cmd === cm
 
 /** A pasted value has a key's shape: what agent-quotas accepts. */
 export const keyShaped = (v) => /^[A-Za-z0-9._~+/=-]{8,512}$/.test(v.trim());
+
+/** A typed value is a dollar amount: "42.5", "$42.50", "1,250.00". */
+export const amountShaped = (v) => /^\$?\s*(\d+|\d{1,3}(,\d{3})+)(\.\d*)?$/.test(v.trim());
+
+/** @param {Field} f @param {string} v */
+export const fieldReady = (f, v) => (f.plain ? amountShaped(v) : keyShaped(v));

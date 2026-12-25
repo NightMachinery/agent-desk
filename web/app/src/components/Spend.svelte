@@ -155,7 +155,7 @@
     <button data-cmd="codex-accounts" class="btn ghost small" title="The ChatGPT accounts Codex is signed in to on each machine, and rotation between them" onclick={openCodexAccounts}>Codex accounts…</button>
   </div>
   <h1>Spend</h1>
-  <p class="faint lede">What OpenCode's calls cost, per day and model, from OpenCode's own records on this machine, and each seat's credit.</p>
+  <p class="faint lede">What OpenCode's calls cost, per day and model, from OpenCode's own records on this machine, and each seat's credit, OpenAI's API included.</p>
 
   <div class="filters" role="group" aria-label="Range">
     {#each RANGES as r (r)}
@@ -185,6 +185,13 @@
               </div>
               <div class="faint small">Account-wide, UTC days.</div>
             {/if}
+            {#if seat.balance && !seat.balance.exact}
+              <div class="faint small">Counted from the {money(seat.balance.entered)} you entered on {day(seat.balance.at)}. Enter it again after a top-up.</div>
+            {/if}
+          {:else if seat.name === 'openai-api'}
+            <!-- No credit to show: no key yet, no balance entered, or a refusal
+                 (the notice below says which). -->
+            <div class="hero verdict">{(seat.credentials ?? []).includes('openai-balance') ? 'Balance unknown' : seat.notice ? 'No reading' : 'Not connected'}</div>
           {:else if seat.quota}
             {@const left = Math.max(0, 100 - seat.quota.used_percent)}
             <div class="hero" class:blocked={seat.verdict === 'blocked'}>{Math.floor(left)}% left</div>
@@ -211,7 +218,10 @@
             {@const c = CONNECTORS[name]}
             {@const st = creds[name]}
             <div class="connect">
-              {#if st?.present}
+              {#if c.setting}
+                <button class="btn small fits" class:primary={!st?.present} class:ghost={st?.present} data-cmd={c.cmd}
+                  onclick={() => (connecting = { name, mode: 'connect' })}>{st?.present ? 'Update the balance' : 'Enter the balance'}</button>
+              {:else if st?.present}
                 <span class="faint small">{c.short}: connected{credsHost ? ` on ${credsHost}` : ''} <span class="mono">{st.last4}</span>{st.source === 'env' ? ' (environment)' : ''}</span>
                 {#if st.source !== 'env'}
                   <span class="connect-acts">

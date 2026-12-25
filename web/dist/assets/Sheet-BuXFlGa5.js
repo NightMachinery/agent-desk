@@ -403,7 +403,8 @@ import{t as e}from"./rolldown-runtime-4tVxZq34.js";import{$ as t,B as n,Ct as r,
  {"m"       :verbatim-more}
 
  ; The Spend page: w, f, m and q show a week, a fortnight, a month or a
- ; quarter; t the table; o and a connect an OpenRouter or Alibaba key.
+ ; quarter; t the table; o, a and i connect an OpenRouter, Alibaba or
+ ; OpenAI key; b enters OpenAI's balance.
  :spend
  {"w"       :spend-days-7
   "f"       :spend-days-14
@@ -412,6 +413,8 @@ import{t as e}from"./rolldown-runtime-4tVxZq34.js";import{$ as t,B as n,Ct as r,
   "t"       :spend-table
   "o"       :connect-openrouter
   "a"       :connect-alibaba
+  "i"       :connect-openai
+  "b"       :openai-balance
   "s"       :sign-in-alibaba}
 
  ; No key, on purpose (SPC h f says so; M-x still runs them). A test fails

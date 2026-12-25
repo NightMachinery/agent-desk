@@ -30,6 +30,7 @@ import (
 //     quota are the hub's, replacing this machine's whole, so a tile marked
 //     "from <hub>" holds the hub's figures only; a seat only the hub has is
 //     added.
+//     The same goes for what that credit is counted from (OpenAI's balance).
 //   - Everything else (other providers' rows, this machine's OpenCode calls)
 //     is per machine and stays this machine's.
 //
@@ -210,6 +211,14 @@ func mergeHubSpend(local spendResponse, hubDoc json.RawMessage, host string) (sp
 		}
 		if credit != nil {
 			mine["credit"] = credit
+		}
+		// What the hub's credit is counted from, and which of its settings
+		// its tile offers (the OpenAI balance, once a key is there).
+		if b, ok := hs["balance"]; ok {
+			mine["balance"] = b
+		}
+		if c, ok := hs["credentials"]; ok {
+			mine["credentials"] = c
 		}
 		if quota != nil {
 			mine["quota"] = quota

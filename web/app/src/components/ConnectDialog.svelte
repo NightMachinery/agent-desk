@@ -12,7 +12,7 @@
   import { toast } from '../lib/toast.svelte.js';
   import { copy } from '../lib/format.js';
   import { off } from '../lib/why.js';
-  import { keyShaped } from '../lib/connect.js';
+  import { fieldReady } from '../lib/connect.js';
   import Sheet from './Sheet.svelte';
 
   /** connector: an entry of CONNECTORS; status: its entry of api/credentials
@@ -28,7 +28,7 @@
   const fromEnv = $derived(status?.present && status?.source === 'env');
   const noKeychain = $derived(status && status.keychain === false);
   const envNames = $derived((status?.fields ?? []).map((f) => f.env).filter(Boolean));
-  const ready = $derived(connector.fields.every((f) => keyShaped(values[f.key] ?? '')));
+  const ready = $derived(connector.fields.every((f) => fieldReady(f, values[f.key] ?? '')));
 
   async function save(e) {
     e?.preventDefault();
@@ -91,13 +91,19 @@
     <form class="body" onsubmit={save} autocomplete="off">
       {#if done}
         <p class="ok">{done}</p>
-        <p class="faint small">Saved on {savedOn || 'this machine'}, in its Keychain, as <span class="mono">{status?.last4 ?? ''}</span>; the seats there are read again with it.</p>
+        {#if connector.setting}
+          <p class="faint small">Saved on {savedOn || 'this machine'}; the seat is read again with it.</p>
+        {:else}
+          <p class="faint small">Saved on {savedOn || 'this machine'}, in its Keychain, as <span class="mono">{status?.last4 ?? ''}</span>; the seats there are read again with it.</p>
+        {/if}
       {:else}
       <p class="lead">{connector.unlocks}</p>
-      <p class="access"><b>Least access:</b> {connector.access}</p>
-      {#if host}<p class="faint small">The key is kept on {host}, the hub desk’s machine, whichever desk you save it from.</p>{/if}
+      {#if connector.access}<p class="access"><b>Least access:</b> {connector.access}</p>{/if}
+      {#if host && !connector.setting}<p class="faint small">The key is kept on {host}, the hub desk’s machine, whichever desk you save it from.</p>{/if}
 
-      {#if status?.present}
+      {#if status?.present && connector.setting}
+        <p class="faint small">Entered last: {status.value}. A new amount replaces it.</p>
+      {:else if status?.present}
         <p class="faint small">
           Connected now: <span class="mono">{status.last4}</span>{fromEnv ? ', from the environment' : ', in the Keychain'}.
           {fromEnv ? 'The environment variable wins over the Keychain, so a key saved here is not used until it is unset.' : 'A key saved here replaces it.'}
@@ -133,11 +139,16 @@
         {#each connector.fields as f (f.key)}
           <label>
             <span>{f.label}</span>
-            <input type="password" bind:value={values[f.key]} class="mono" placeholder={f.placeholder} disabled={busy}
-              autocomplete="off" autocapitalize="off" spellcheck="false" data-1p-ignore data-lpignore="true" name={`aq-${f.key}`} />
+            {#if f.plain}
+              <input type="text" inputmode="decimal" bind:value={values[f.key]} placeholder={f.placeholder} disabled={busy}
+                autocomplete="off" name={`aq-${f.key}`} />
+            {:else}
+              <input type="password" bind:value={values[f.key]} class="mono" placeholder={f.placeholder} disabled={busy}
+                autocomplete="off" autocapitalize="off" spellcheck="false" data-1p-ignore data-lpignore="true" name={`aq-${f.key}`} />
+            {/if}
           </label>
         {/each}
-        <p class="faint small">Checked with one read-only call before it is saved; a key that fails is not saved.</p>
+        {#if !connector.setting}<p class="faint small">Checked with one read-only call before it is saved; a key that fails is not saved.</p>{/if}
       {/if}
       {/if}
 
@@ -147,8 +158,9 @@
         <button data-cmd="sheet-close" type="button" class="btn" onclick={() => onclose()}>{done ? 'Done' : 'Cancel'}</button>
         {#if !done && !noKeychain}
           <button type="submit" class="btn primary" data-keys="none"
-            {...off(undefined, [busy, 'Wait: checking the key'], [!ready, 'Paste the key first'])}>
-            {busy ? 'Checking…' : 'Check and save'}
+            {...off(undefined, [busy, connector.setting ? 'Wait: saving' : 'Wait: checking the key'],
+              [!ready, connector.setting ? 'Type the amount first, such as 42.50' : 'Paste the key first'])}>
+            {connector.setting ? (busy ? 'Saving…' : 'Save') : busy ? 'Checking…' : 'Check and save'}
           </button>
         {/if}
       </footer>
