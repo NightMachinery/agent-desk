@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"os"
 	"os/exec"
@@ -53,12 +54,16 @@ type shareKind struct {
 	// has none) and returns what failed, by path. Whether the rest took is
 	// read back from the file.
 	write func(ctx context.Context, a *App, paths []string, want map[string]json.RawMessage) map[string]error
+	// lists are the paths that hold a list of things with an id: the hub's
+	// are added to the peer's own, or replace those of the same id, and none
+	// is taken away.
+	lists []string
 }
 
 var shareKinds = []*shareKind{
 	{name: "paseo", key: "paseo.share", label: "Paseo", paths: paseoShared,
 		file:  func(a *App) string { return filepath.Join(a.paseoHome(), "config.json") },
-		parse: parseJSONSettings, write: writePaseo},
+		parse: parseJSONSettings, write: writePaseo, lists: []string{paseoProfiles}},
 	{name: "codex", key: "codex.share", label: "Codex", paths: codexShared,
 		file:  func(a *App) string { return filepath.Join(a.codexHome(), "config.toml") },
 		parse: parseTOMLSettings, write: writeCodex},
@@ -76,9 +81,12 @@ func shareKindOf(name string) *shareKind {
 	return nil
 }
 
+// paseoProfiles are the agent profiles. A peer takes only those whose
+// provider it has: Paseo refuses a profile of an unknown one.
+const paseoProfiles = "daemon.agentProfiles"
+
 // paseoShared leaves out listen addresses, relay, CORS, host names, provider
-// commands, profiles, plugins and git limits: they hold paths or suit one
-// machine.
+// commands, plugins and git limits: they hold paths or suit one machine.
 var paseoShared = []string{
 	"agents.defaultSendBehavior",
 	"agents.resumeOnStartup",
@@ -99,6 +107,7 @@ var paseoShared = []string{
 	"daemon.autoArchiveAfterMerge",
 	"daemon.enableTerminalAgentHooks",
 	"daemon.workspaceSplitSync",
+	paseoProfiles,
 }
 
 // codexShared are top-level or dotted keys of Codex's config.toml. Left out:
@@ -177,6 +186,8 @@ type sharePass struct {
 	InStep  bool      `json:"in_step"`
 	Changed []string  `json:"changed,omitempty"`
 	Error   string    `json:"error,omitempty"`
+	// Skipped are the hub's profiles whose provider this machine lacks.
+	Skipped []string `json:"skipped,omitempty"`
 }
 
 // claudeHome is Claude Code's default config home.
@@ -317,6 +328,110 @@ func shareDiff(k *shareKind, want, have map[string]json.RawMessage) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// mergeListed is the peer's list have with the hub's want laid over it: each
+// of want replaces the one of its id, or joins at the end, unless skip says
+// to leave it. A nil want leaves have as it is.
+func mergeListed(want, have json.RawMessage, skip func(item map[string]any) bool) (json.RawMessage, error) {
+	if want == nil {
+		return have, nil
+	}
+	var w, h []map[string]any
+	if err := json.Unmarshal(want, &w); err != nil {
+		return nil, err
+	}
+	if have != nil {
+		if err := json.Unmarshal(have, &h); err != nil {
+			return nil, err
+		}
+	}
+	for _, x := range w {
+		id, _ := x["id"].(string)
+		if id == "" || skip(x) {
+			continue
+		}
+		at := slices.IndexFunc(h, func(y map[string]any) bool { return y["id"] == id })
+		if at < 0 {
+			h = append(h, x)
+		} else {
+			h[at] = x
+		}
+	}
+	if len(h) == 0 {
+		return have, nil
+	}
+	return json.Marshal(h)
+}
+
+func profileName(x map[string]any) string {
+	if n, _ := x["name"].(string); n != "" {
+		return n
+	}
+	n, _ := x["id"].(string)
+	return n
+}
+
+// paseoProviders are the providers this machine's Paseo can run.
+func (a *App) paseoProviders(ctx context.Context) (map[string]bool, error) {
+	out, err := a.runExt(ctx, nil, "paseo", "provider", "ls", "--json")
+	if err != nil {
+		return nil, fmt.Errorf("paseo provider ls: %v: %s", err, lastLine(out))
+	}
+	var list []struct {
+		Provider string `json:"provider"`
+		Status   string `json:"status"`
+		Enabled  any    `json:"enabled"`
+	}
+	if i := strings.IndexByte(out, '['); i < 0 || json.Unmarshal([]byte(out[i:]), &list) != nil {
+		return nil, errors.New("paseo provider ls: not a list")
+	}
+	ok := map[string]bool{}
+	for _, p := range list {
+		on := p.Enabled == nil || p.Enabled == true || p.Enabled == "Enabled"
+		ok[p.Provider] = on && p.Status == "available"
+	}
+	return ok, nil
+}
+
+// mergeLists replaces, in the hub's values, each list of k by what this
+// machine should hold: its own with the hub's laid over it. It returns the
+// names it left out.
+func (a *App) mergeLists(ctx context.Context, k *shareKind, want, have map[string]json.RawMessage) (map[string]json.RawMessage, []string, error) {
+	if len(k.lists) == 0 {
+		return want, nil, nil
+	}
+	out := maps.Clone(want)
+	var skipped []string
+	for _, p := range k.lists {
+		all, err := mergeListed(want[p], have[p], func(map[string]any) bool { return false })
+		if err != nil {
+			return nil, nil, fmt.Errorf("%s: %v", p, err)
+		}
+		if string(all) != string(have[p]) {
+			// Something is new: only now ask Paseo what it can run.
+			ok, err := a.paseoProviders(ctx)
+			if err != nil {
+				return nil, nil, err
+			}
+			all, err = mergeListed(want[p], have[p], func(x map[string]any) bool {
+				name, _ := x["provider"].(string)
+				if !ok[name] {
+					skipped = append(skipped, profileName(x))
+				}
+				return !ok[name]
+			})
+			if err != nil {
+				return nil, nil, fmt.Errorf("%s: %v", p, err)
+			}
+		}
+		if all == nil {
+			delete(out, p)
+		} else {
+			out[p] = all
+		}
+	}
+	return out, skipped, nil
 }
 
 func shareValuesKey(vals map[string]json.RawMessage) string {
@@ -572,19 +687,26 @@ func (s *server) followShare(ctx context.Context, a *App, hub string, k *shareKi
 	if want == nil || !want.Follow || want.Error != "" || len(want.Values) == 0 || a.shareLink(k) != "" {
 		return
 	}
-	have, err := a.sharedValues(k)
 	key := shareValuesKey(want.Values)
-	pass := sharePass{At: time.Now(), From: hub}
-	var diff []string
-	if err == nil {
-		diff = shareDiff(k, want.Values, have)
-	}
 	s.shareMu.Lock()
 	last, tried := s.sharePass[k.name], s.shareTried[k.name]
 	s.shareMu.Unlock()
+	have, err := a.sharedValues(k)
+	pass := sharePass{At: time.Now(), From: hub}
+	vals := want.Values
+	if err == nil {
+		if last != nil && len(last.Skipped) > 0 && tried == key && time.Since(last.At) < shareRetry {
+			return // the same values, some of which this machine cannot use
+		}
+		vals, pass.Skipped, err = a.mergeLists(ctx, k, want.Values, have)
+	}
+	var diff []string
+	if err == nil {
+		diff = shareDiff(k, vals, have)
+	}
 	switch {
 	case len(diff) == 0 && err == nil:
-		if last != nil && last.InStep && last.From == hub {
+		if last != nil && last.InStep && last.From == hub && len(pass.Skipped) == 0 {
 			return // nothing new to say
 		}
 		pass.InStep = true
@@ -593,7 +715,7 @@ func (s *server) followShare(ctx context.Context, a *App, hub string, k *shareKi
 	case err != nil:
 		pass.Error = err.Error()
 	default:
-		failed := k.write(ctx, a, diff, want.Values)
+		failed := k.write(ctx, a, diff, vals)
 		now, err := a.sharedValues(k)
 		if err != nil {
 			failed = map[string]error{filepath.Base(k.file(a)): err}
@@ -604,7 +726,7 @@ func (s *server) followShare(ctx context.Context, a *App, hub string, k *shareKi
 			errsBy[p] = err.Error()
 		}
 		for _, p := range diff {
-			w, wok := want.Values[p]
+			w, wok := vals[p]
 			n, nok := now[p]
 			if wok == nok && string(w) == string(n) {
 				pass.Changed = append(pass.Changed, p)
@@ -629,7 +751,7 @@ func (s *server) followShare(ctx context.Context, a *App, hub string, k *shareKi
 	}
 	s.sharePass[k.name] = &pass
 	s.shareTried[k.name] = ""
-	if pass.Error != "" {
+	if pass.Error != "" || len(pass.Skipped) > 0 {
 		s.shareTried[k.name] = key
 	}
 	s.shareMu.Unlock()
@@ -689,7 +811,20 @@ func (s *server) apiSettingsShare(w http.ResponseWriter, r *http.Request) {
 			} else {
 				m.Pass, m.Link, m.Error = sh.Pass, sh.Link, sh.Error
 				if sh.Error == "" && own.Error == "" {
-					m.Differ = shareDiff(k, own.Values, sh.Values)
+					var skipped []string
+					if sh.Pass != nil {
+						skipped = sh.Pass.Skipped
+					}
+					want := maps.Clone(own.Values)
+					for _, p := range k.lists {
+						all, err := mergeListed(want[p], sh.Values[p], func(x map[string]any) bool { return slices.Contains(skipped, profileName(x)) })
+						if err == nil && all != nil {
+							want[p] = all
+						} else if err == nil {
+							delete(want, p)
+						}
+					}
+					m.Differ = shareDiff(k, want, sh.Values)
 				}
 			}
 			p.Machines = append(p.Machines, m)

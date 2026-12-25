@@ -128,7 +128,7 @@
   const shareNames = { 'paseo.share': 'paseo', 'codex.share': 'codex', 'claude.share': 'claude' };
   // What each program's list covers and leaves out, after "Copied from HOST: ".
   const shareCovers = {
-    paseo: 'how agents behave and which tools they get; never listen addresses, providers, profiles or plugins.',
+    paseo: 'how agents behave, which tools they get, and the agent profiles (added or updated; a machine keeps its own); never listen addresses, providers or plugins.',
     codex: 'model, effort, context window, compaction and a few display choices; never approvals, sandbox, hooks, MCP servers, project trust, plugins or logins. New sessions use them; running ones keep theirs.',
     claude: 'model, effort, compaction, output style and notices; never permissions, hooks, env, plugins, status line or logins.',
   };
@@ -503,6 +503,7 @@
           {:else if on && pass?.error}<span class="bad">not in step: {pass.error}</span>
           {:else}<span class="faint">differs in {m.differ.join(', ')}{on ? '; copies them on its next exchange' : ''}</span>{/if}
           {#if m.link && !m.differ?.length && !m.error}<span class="faint">· through <span class="mono">{m.link}</span>, a linked file the desk never writes</span>{/if}
+          {#if pass?.skipped?.length}<span class="faint">· without {pass.skipped.join(', ')}: it lacks their provider</span>{/if}
           {#if pass?.changed?.length && !pass.error}<span class="faint">· last set {pass.changed.length} at {new Date(pass.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>{/if}
         </div>
       {:else}

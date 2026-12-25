@@ -2718,8 +2718,11 @@ What is copied:
   `agents.metadataGeneration`, `agents.catalogRefreshTimeoutMs`,
   `daemon.appendSystemPrompt`, `daemon.mcp.*`, `daemon.tools.*`,
   `daemon.browserTools.enabled`, `daemon.usage.enabled`,
-  `daemon.autoArchiveAfterMerge`, `daemon.enableTerminalAgentHooks` and
-  `daemon.workspaceSplitSync`.
+  `daemon.autoArchiveAfterMerge`, `daemon.enableTerminalAgentHooks`,
+  `daemon.workspaceSplitSync` and the agent profiles
+  (`daemon.agentProfiles`). Profiles are added, or updated by id; a machine
+  keeps its own, and one deleted on the hub stays. A profile whose provider a
+  machine lacks is left out there, and Settings names it.
 - **Codex:** `model`, `model_reasoning_effort`,
   `plan_mode_reasoning_effort`, `model_reasoning_summary`,
   `model_verbosity`, `model_context_window`,
@@ -2744,7 +2747,7 @@ What is never copied, because it holds paths, suits one machine or decides
 what agents may do:
 
 - Paseo's listen addresses, relay, CORS, host names, provider commands,
-  agent and terminal profiles, plugins and git limits;
+  terminal profiles, plugins and git limits;
 - Codex's approvals, sandbox, web search, project trust, hooks, `notify`,
   MCP servers, plugins, shell environment, `features.multi_agent`, themes
   and font sizes;

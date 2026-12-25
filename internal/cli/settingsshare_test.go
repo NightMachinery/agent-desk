@@ -321,3 +321,43 @@ func TestFollowCodexReal(t *testing.T) {
 		t.Fatalf("codex left files in the real home: %v", e)
 	}
 }
+
+// The hub's profiles join a peer's own: added or replaced by id, none taken
+// away, and one whose provider the peer lacks is left out and named.
+func TestFollowPaseoProfiles(t *testing.T) {
+	home, a, s := shareFixture(t)
+	file := filepath.Join(home, ".paseo", "config.json")
+	writeT(t, file, `{"daemon":{"agentProfiles":[{"id":"own","name":"Own","provider":"opencode"},{"id":"sol","name":"Sol","provider":"codex","model":"old"}]}}`)
+	asked := 0
+	a.Exec = func(_ context.Context, _ []byte, name string, args ...string) (string, error) {
+		if args[0] == "provider" {
+			asked++
+			return `[{"provider":"codex","status":"available","enabled":"Enabled"},{"provider":"claude","status":"available","enabled":"Enabled"},{"provider":"pi","status":"unavailable","enabled":"Enabled"}]`, nil
+		}
+		fakePaseoConfig(t, file, args)
+		return "{}", nil
+	}
+	hub := map[string]json.RawMessage{paseoProfiles: json.RawMessage(
+		`[{"id":"astra","name":"Astra","provider":"codex"},{"id":"sol","name":"Sol","provider":"codex","model":"new"},{"id":"box","name":"Box","provider":"merge-box"},{"id":"p","name":"P","provider":"pi"}]`)}
+	p := followOne(s, a, "paseo", hub)
+	if p == nil || !p.InStep || strings.Join(p.Skipped, " ") != "Box P" {
+		t.Fatalf("pass: %+v", p)
+	}
+	want := `[{"id":"own","name":"Own","provider":"opencode"},{"id":"sol","model":"new","name":"Sol","provider":"codex"},{"id":"astra","name":"Astra","provider":"codex"}]`
+	have, err := a.sharedValues(shareKindOf("paseo"))
+	must(t, err)
+	if string(have[paseoProfiles]) != want {
+		t.Fatalf("profiles: %s", have[paseoProfiles])
+	}
+	if followOne(s, a, "paseo", hub); asked != 1 {
+		t.Fatalf("asked Paseo for its providers %d times", asked)
+	}
+
+	// A hub without profiles takes none away.
+	hub = map[string]json.RawMessage{"agents.resumeOnStartup": json.RawMessage(`true`)}
+	followOne(s, a, "paseo", hub)
+	have, _ = a.sharedValues(shareKindOf("paseo"))
+	if string(have[paseoProfiles]) != want || string(have["agents.resumeOnStartup"]) != "true" {
+		t.Fatalf("after a hub without profiles: %v", have)
+	}
+}
