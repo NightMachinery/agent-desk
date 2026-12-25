@@ -11,11 +11,9 @@ import (
 	"maps"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -599,70 +597,18 @@ func writeCodex(ctx context.Context, a *App, paths []string, want map[string]jso
 	}
 	ctx, cancel := context.WithTimeout(ctx, codexWriteWait)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "codex", "app-server")
-	cmd.Dir, cmd.WaitDelay = home, 2*time.Second
-	cmd.Env = append(envFor("codex", os.Environ()), "CODEX_HOME="+home)
-	in, err := cmd.StdinPipe()
+	srv, err := startCodexServer(ctx, home)
 	if err != nil {
 		return fail(err)
 	}
-	stdout, err := cmd.StdoutPipe()
-	if err != nil {
-		return fail(err)
-	}
-	if err := cmd.Start(); err != nil {
-		return fail(err)
-	}
-	defer func() {
-		in.Close()
-		cancel()
-		_ = cmd.Wait()
-	}()
-	replies := json.NewDecoder(stdout)
-	call := func(id int, method string, params any) error {
-		b, err := json.Marshal(map[string]any{"id": id, "method": method, "params": params})
-		if err != nil {
-			return err
-		}
-		if _, err := in.Write(append(b, '\n')); err != nil {
-			return err
-		}
-		for {
-			var r struct {
-				ID     json.RawMessage `json:"id"`
-				Method string          `json:"method"`
-				Error  *struct {
-					Message string `json:"message"`
-				} `json:"error"`
-			}
-			if err := replies.Decode(&r); err != nil {
-				if ctx.Err() != nil {
-					err = ctx.Err()
-				}
-				return fmt.Errorf("codex app-server: %v", err)
-			}
-			if r.Method != "" || string(r.ID) != strconv.Itoa(id) {
-				continue // a notification
-			}
-			if r.Error != nil {
-				return errors.New(strings.Join(strings.Fields(r.Error.Message), " "))
-			}
-			return nil
-		}
-	}
-	if err := call(1, "initialize", map[string]any{"clientInfo": map[string]string{"name": "agent-desk", "version": "1"}}); err != nil {
-		return fail(err)
-	}
-	if _, err := in.Write([]byte(`{"method":"initialized"}` + "\n")); err != nil {
-		return fail(err)
-	}
+	defer srv.close()
 	failed := map[string]error{}
-	for i, p := range paths {
+	for _, p := range paths {
 		var v any // null unsets
 		if raw, ok := want[p]; ok {
 			v = raw
 		}
-		if err := call(i+2, "config/value/write", map[string]any{"keyPath": p, "value": v, "mergeStrategy": "replace"}); err != nil {
+		if err := srv.call("config/value/write", map[string]any{"keyPath": p, "value": v, "mergeStrategy": "replace"}); err != nil {
 			failed[p] = err
 		}
 	}
