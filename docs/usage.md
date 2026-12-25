@@ -1409,8 +1409,9 @@ machine. The `/nohistory` skill runs it for the session you type it in.
   goes to the bin).
 - **Claude Code:** the transcripts, subagent folders, file history, session
   env and debug logs.
-- **Codex:** the rollouts, also through `codex delete`, which clears Codex's
-  own index.
+- **Codex:** the rollouts, and those of the subagents and approval reviewers
+  the session started, which Codex deletes with it; also through Codex's own
+  delete, which clears its index.
 - **Antigravity (agy):** the conversation, its brain folder and annotations,
   and those of the subagents it started, in `~/.gemini/antigravity-cli` and
   each account's folder under `~/.agy-*/`; also through

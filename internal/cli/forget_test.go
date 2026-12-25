@@ -77,7 +77,7 @@ func TestForgetUserTakesTreeIntoBinAndRestores(t *testing.T) {
 	}
 	calls := strings.Join(*h.calls, "\n")
 	for _, want := range []string{"paseo agent delete " + forgetRootPaseo, "paseo agent delete " + forgetChildPaseo,
-		"env CODEX_HOME=" + filepath.Join(h.home, ".codex") + " codex delete " + forgetChildSess} {
+		"codex " + filepath.Join(h.home, ".codex") + " thread/delete " + forgetChildSess} {
 		if !strings.Contains(calls, want) {
 			t.Fatalf("calls lack %q:\n%s", want, calls)
 		}
@@ -137,6 +137,27 @@ func TestForgetPermaLeavesNothing(t *testing.T) {
 	}
 	if list := h.ok(nil, "", "bin"); !strings.Contains(list, "empty") {
 		t.Fatalf("bin after --perma: %s", list)
+	}
+}
+
+// Codex deletes what a session started along with it, so a forget puts those
+// transcripts into its bin first, and brings them back too.
+func TestForgetTakesCodexWorkers(t *testing.T) {
+	h, _ := forgetFixture(t)
+	worker, fork := codexID(1), codexID(2)
+	fw := codexRollout(t, h, worker, `{"subagent":{"other":"guardian"}}`, `"parent_thread_id":"`+forgetChildSess+`",`, 0)
+	ff := codexRollout(t, h, fork, `"cli"`, `"forked_from_id":"`+forgetChildSess+`",`, 0)
+	h.ok(nil, "", "forget", sessA)
+	if exists(fw) || !exists(ff) {
+		t.Fatalf("worker's transcript there: %v; the fork's: %v", exists(fw), exists(ff))
+	}
+	calls := strings.Join(*h.calls, "\n")
+	if i, j := strings.Index(calls, "thread/delete "+worker), strings.Index(calls, "thread/delete "+forgetChildSess); i < 0 || j < i {
+		t.Fatalf("want the worker deleted, then its session:\n%s", calls)
+	}
+	h.ok(nil, "", "bin", "restore", strings.Fields(h.ok(nil, "", "bin"))[0])
+	if !exists(fw) {
+		t.Fatal("the worker's transcript did not come back")
 	}
 }
 

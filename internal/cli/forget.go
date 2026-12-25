@@ -452,6 +452,8 @@ func (a *App) planForget(d *desk.Desk, agents []forgetAgent) forgetPlan {
 			add(glob(filepath.Join(a.Home, "care", "*", x.Paseo+".md"))...)
 		}
 	}
+	a.addCodexWorkers(&p, add)
+
 	// Files that belong to one agent each, among many: Paseo's creation and
 	// request records, the agent-sessions hooks' per-pane state.
 	for _, pat := range []string{
@@ -588,6 +590,42 @@ type forgetEntry struct {
 	To   string `json:"to"` // under the bin folder
 }
 
+// addCodexWorkers adds the sessions Codex started for those in p.Codex, at
+// any depth (its subagents and approval reviewers): Codex deletes them with
+// the session above them, so the bin must have them first.
+func (a *App) addCodexWorkers(p *forgetPlan, add func(...string)) {
+	if len(p.Codex) == 0 {
+		return
+	}
+	items, err := a.sweepCodex()
+	if err != nil {
+		p.Left = append(p.Left, "sessions Codex started for these: "+err.Error())
+		return
+	}
+	want, seats := map[string]bool{}, []string{}
+	for _, x := range p.Codex {
+		want[x.Session] = true
+		if !contains(seats, x.Seat) {
+			seats = append(seats, x.Seat)
+		}
+	}
+	for grew := true; grew; {
+		grew = false
+		for _, x := range items {
+			// A fork is the user's own session, not a worker.
+			if want[x.ID] || !x.Worker || !(want[x.Parent] || want[x.Root]) {
+				continue
+			}
+			want[x.ID], grew = true, true
+			add(x.Files...)
+			p.needles = append(p.needles, x.ID)
+			for _, h := range seats {
+				p.Codex = append(p.Codex, forgetAgent{Agent: "codex", Session: x.ID, Seat: h})
+			}
+		}
+	}
+}
+
 // runForget carries out p: everything but the desk events goes to the
 // forget bin, then the forget tomb takes the desk events. It returns the
 // tomb's id.
@@ -666,11 +704,23 @@ func (a *App) runForget(ctx context.Context, p forgetPlan, perma bool) (string, 
 		}
 		m.Entries = append(m.Entries, forgetEntry{Kind: "file", From: f, To: to})
 	}
-	// Codex keeps an index of its sessions besides the rollouts.
-	for _, x := range p.Codex {
-		if out, err := a.runExt(ctx, nil, "env", "CODEX_HOME="+x.Seat, "codex", "delete", x.Session); err != nil &&
-			!strings.Contains(strings.ToLower(out), "not found") {
-			errs = append(errs, fmt.Sprintf("codex delete %s: %v %s", x.Session, err, strings.TrimSpace(out)))
+	// Codex keeps an index of its sessions besides the rollouts. Those a
+	// session started come after it in the list, and go before it.
+	servers := map[string]codexCaller{}
+	for i := len(p.Codex) - 1; i >= 0; i-- {
+		x := p.Codex[i]
+		s, err := servers[x.Seat], error(nil)
+		if s == nil {
+			if s, err = a.codexAt(ctx, x.Seat); err == nil {
+				servers[x.Seat] = s
+				defer s.close()
+			}
+		}
+		if err == nil {
+			err = deleteThread(s, x.Session)
+		}
+		if err != nil {
+			errs = append(errs, fmt.Sprintf("Codex's index of session %s: %v", x.Session, err))
 		}
 	}
 	for _, f := range p.Logs {
