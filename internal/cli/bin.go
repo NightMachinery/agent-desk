@@ -5,7 +5,8 @@ package cli
 // a run, or a project, on every desk once synced; `bin` lists what was
 // deleted and restores it, or erases it at once. `delete --item ID` takes
 // single items instead (binitems.go). What the bin holds is
-// erased bin.days days after its delete.
+// erased bin.days days after its delete, and from then on refused to a
+// restore, erased yet or not. `bin empty` erases it all, or a part, at once.
 //
 // The user may delete anything; an agent only roles it holds (and the roles
 // under them). A role another agent still holds goes only with --force:
@@ -202,9 +203,14 @@ func (a *App) cmdDelete(args []string) error {
 	if err := a.commit([]store.Event{p.Event}, "-"); err != nil {
 		return err
 	}
-	fmt.Fprintf(a.Stdout, "Deleted %s.\nThe bin keeps them %d day(s); agent-desk bin restore %s brings them back.\n",
-		p.summary(), p.Days, p.Target)
+	fmt.Fprintf(a.Stdout, "Deleted %s.\nUntil %s, agent-desk bin restore %s brings them back.\n",
+		p.summary(), a.restorable(p.Event, p.Days), p.Target)
 	return nil
+}
+
+// restorable is until when the delete e can be restored.
+func (a *App) restorable(e store.Event, days int) string {
+	return desk.Time(e).Add(time.Duration(days) * 24 * time.Hour).In(a.Now().Location()).Format("2006-01-02 15:04")
 }
 
 // binEntry is one delete as `bin` and the dashboard list it.
@@ -212,10 +218,11 @@ type binEntry struct {
 	store.BinEntry
 	Display string `json:"display"`
 	// Name is what the bin calls it: its path, or the items it took.
-	Name   string    `json:"name"`
-	Items  []itemRef `json:"items,omitempty"` // of an item delete, while they have names
-	By     string    `json:"by"`
-	Erases string    `json:"erases,omitempty"` // when the bin erases it (RFC 3339)
+	Name    string    `json:"name"`
+	Items   []itemRef `json:"items,omitempty"` // of an item delete, while they have names
+	By      string    `json:"by"`
+	Erases  string    `json:"erases,omitempty"`  // when the bin erases it (RFC 3339): a restore works until then
+	Expired bool      `json:"expired,omitempty"` // that has passed; the hourly pass has yet to erase it
 }
 
 func (a *App) binEntries(d *desk.Desk) ([]binEntry, error) {
@@ -239,6 +246,7 @@ func (a *App) binEntries(d *desk.Desk) ([]binEntry, error) {
 		b := binEntry{BinEntry: e, Display: d.Display(e.ID), By: binBy(e.Event)}
 		if !e.Restored && !e.Purged {
 			b.Erases = erases.Format(time.RFC3339)
+			b.Expired = !a.Now().Before(erases)
 		}
 		switch {
 		case e.Forget: // it names nothing it took
@@ -277,6 +285,8 @@ func (a *App) cmdBin(args []string) error {
 	switch sub {
 	case "list":
 		return a.cmdBinList(args)
+	case "empty":
+		return a.cmdBinEmpty(args)
 	case "restore", "purge":
 		o, err := parse(args, nil, nil, 1, 1)
 		if err != nil {
@@ -293,7 +303,7 @@ func (a *App) cmdBin(args []string) error {
 		fmt.Fprintln(a.Stdout, msg)
 		return nil
 	}
-	return usagef("bin [list] | bin restore ID|ITEM|PATH | bin purge ID|ITEM|PATH, not %q", sub)
+	return usagef("bin [list] | bin restore ID|ITEM|PATH | bin purge ID|ITEM|PATH | bin empty [PATH] --dry-run|--yes, not %q", sub)
 }
 
 func (a *App) cmdBinList(args []string) error {
@@ -326,12 +336,14 @@ func (a *App) cmdBinList(args []string) error {
 		return nil
 	}
 	for _, e := range entries {
-		state := fmt.Sprintf("%d event(s), erased %s", e.Events, e.Erases)
+		state := fmt.Sprintf("%d event(s), can be restored until %s", e.Events, a.until(e))
 		switch {
 		case e.Restored:
 			state = "restored"
 		case e.Purged:
 			state = "erased"
+		case e.Expired:
+			state = fmt.Sprintf("%d event(s), expired %s, erased within the hour", e.Events, a.until(e))
 		}
 		fmt.Fprintf(a.Stdout, "%s  %s  deleted %s by %s; %s\n", e.Display, e.Name, e.At, e.By, state)
 		if e.Why != "" {
@@ -390,6 +402,8 @@ func (a *App) binAct(d *desk.Desk, from ident.From, action, token, source string
 		return "", fmt.Errorf("%s was restored already", b.Name)
 	case b.Purged:
 		return "", fmt.Errorf("%s was erased; it cannot come back", b.Name)
+	case b.Expired && action == store.BinRestore:
+		return "", fmt.Errorf("%s could be restored until %s (%d day(s) after its delete, the setting bin.days); it is about to be erased", b.Name, a.until(b), a.binDays(d))
 	}
 	e := a.event("bin", store.BinPath, from, source, map[string]any{"action": action})
 	e.Ref = b.ID
@@ -407,11 +421,129 @@ func (a *App) binAct(d *desk.Desk, from ident.From, action, token, source string
 		}
 		return msg, nil
 	}
-	if b.Forget {
-		_ = os.RemoveAll(a.forgetDir(b.ID))
+	a.erased([]binEntry{b})
+	return fmt.Sprintf("Erased %s: %d event(s), on every desk once synced.", b.Name, b.Events), nil
+}
+
+// until is when b's time in the bin ends, for people.
+func (a *App) until(b binEntry) string {
+	t, err := time.Parse(time.RFC3339, b.Erases)
+	if err != nil {
+		return b.Erases
+	}
+	return t.In(a.Now().Location()).Format("2006-01-02 15:04")
+}
+
+// erased deletes the files that went with purged deletes.
+func (a *App) erased(entries []binEntry) {
+	for _, b := range entries {
+		if b.Forget {
+			_ = os.RemoveAll(a.forgetDir(b.ID))
+		}
 	}
 	a.collectBinMedia()
-	return fmt.Sprintf("Erased %s: %d event(s), on every desk once synced.", b.Name, b.Events), nil
+}
+
+// binScope is what the bin holds, and with a path only the deletes that lie
+// wholly at or under it. A forgotten session names no path, so it is in no
+// path's scope.
+func (a *App) binScope(d *desk.Desk, path string) ([]binEntry, error) {
+	entries, err := a.binEntries(d)
+	if err != nil {
+		return nil, err
+	}
+	st, err := a.store()
+	if err != nil {
+		return nil, err
+	}
+	var out []binEntry
+	for _, b := range entries {
+		if b.Restored || b.Purged {
+			continue
+		}
+		in := path == "" || (b.Target != "" && desk.Under(b.Target, path))
+		if !in && len(b.IDs) > 0 {
+			held, err := st.BinEvents(b.ID)
+			if err != nil {
+				return nil, err
+			}
+			items := 0
+			in = true
+			for _, e := range held {
+				if !store.IsMarkKind(e.Kind) {
+					items++
+					in = in && desk.Under(e.Path, path)
+				}
+			}
+			in = in && items > 0
+		}
+		if in {
+			out = append(out, b)
+		}
+	}
+	return out, nil
+}
+
+// cmdBinEmpty erases for good all that the bin holds, or what of it lies
+// under a path: the user only, and only with --yes.
+func (a *App) cmdBinEmpty(args []string) error {
+	o, err := parse(args, []string{"dry-run", "yes"}, nil, 0, 1)
+	if err != nil {
+		return err
+	}
+	path, where := "", ""
+	if len(o.pos) > 0 {
+		if path, err = cleanTarget(o.pos[0]); err != nil {
+			return err
+		}
+		where = " at or under " + path
+	}
+	dry := o.bools["dry-run"]
+	from := ident.Resolve(a.Env)
+	if from.Agent != "" && !dry {
+		return errors.New("only the user empties the bin (agent-desk bin empty, from a terminal); it empties itself after bin.days")
+	}
+	d, err := a.load()
+	if err != nil {
+		return err
+	}
+	entries, err := a.binScope(d, path)
+	if err != nil {
+		return err
+	}
+	if len(entries) == 0 {
+		fmt.Fprintf(a.Stdout, "The bin holds nothing%s.\n", where)
+		return nil
+	}
+	sure := o.bools["yes"] && !dry
+	verb := "Would erase"
+	if sure {
+		verb = "Erasing"
+	}
+	events, purges := 0, []store.Event{}
+	for _, b := range entries {
+		events += b.Events
+		e := a.event("bin", store.BinPath, from, "cli", map[string]any{"action": store.BinPurge})
+		e.Ref = b.ID
+		purges = append(purges, e)
+	}
+	fmt.Fprintf(a.Stdout, "%s %s%s, %d event(s), for good:\n", verb, plural(len(entries), "delete"), where, events)
+	for _, b := range entries {
+		fmt.Fprintf(a.Stdout, "  %s  %s  (%d event(s))\n", b.Display, b.Name, b.Events)
+	}
+	switch {
+	case dry:
+		fmt.Fprintln(a.Stdout, "Dry run: nothing was erased.")
+		return nil
+	case !sure:
+		return errors.New("nothing was erased: this cannot be undone, on any desk. Add --yes to go ahead")
+	}
+	if err := a.commit(purges, "-"); err != nil {
+		return err
+	}
+	a.erased(entries)
+	fmt.Fprintf(a.Stdout, "Erased %s, on every desk once synced.\n", plural(len(entries), "delete"))
+	return nil
 }
 
 // purgeDueBin erases what the bin has held longer than bin.days, and the

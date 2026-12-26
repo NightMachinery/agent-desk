@@ -1366,6 +1366,8 @@ stays, such as a `tell --re` from another role.
     agent-desk bin                                      # what the bin holds
     agent-desk bin restore agent-desk/old-run           # or by its id
     agent-desk bin purge agent-desk/old-run             # erase it now
+    agent-desk bin empty --dry-run                      # everything the bin holds
+    agent-desk bin empty --yes                          # erase it all, for good
 
 The dashboard does the same: **Delete** on the page of a project, run or
 role (`SPC d D`) shows what it would take and asks you to confirm, and the
@@ -1375,7 +1377,16 @@ now.
 - **The recycle bin.** What you delete moves to the bin, where no view sees
   it, and is erased `bin.days` days later (7 unless you set it, see
   Settings); its attachments go then too. Until then a restore brings it
-  all back.
+  all back; `bin` shows the date, the Bin page the time left. After it a restore is
+  refused, even in the hour before the erasing pass runs.
+- **Emptying it by hand.** `bin empty` erases every delete the bin holds, on
+  every desk once synced, and cannot be undone. Alone it lists them and
+  stops; `--yes` goes ahead. With a path (`bin empty agent-desk/old-run`) it
+  takes only deletes that lie wholly at or under it, so not a forgotten
+  session, which names no path. Without a path, forgotten sessions go too.
+  Only you can empty the bin; an agent may only use `--dry-run`. The
+  sessions `sweep` put away have a bin of their own, which this leaves
+  alone.
 - **Every machine.** A delete is an event, so it reaches every synced desk
   and each one moves the same events to its own bin. A restore and a purge
   travel the same way. Once erased, a copy that arrives later (from a desk

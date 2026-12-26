@@ -38,12 +38,12 @@
   const held = $derived((doc?.entries ?? []).filter((e) => !e.restored && !e.purged));
   const past = $derived((doc?.entries ?? []).filter((e) => e.restored || e.purged).slice(0, 20));
 
-  /** How long until the bin erases it. */
+  /** How long it can still be restored. */
   function erasesIn(e) {
     const ms = Date.parse(e.erases) - now;
-    if (!(ms > 0)) return 'erased within the hour';
+    if (!(ms > 0)) return 'expired, erased within the hour';
     const h = Math.round(ms / 3600e3);
-    return h < 48 ? `erased in ${h} h` : `erased in ${Math.round(h / 24)} days`;
+    return `can be restored for ${h < 1 ? 'under an hour' : h < 48 ? `${h} h` : `${Math.round(h / 24)} days`}`;
   }
 
   async function act(e, action) {
@@ -69,7 +69,7 @@
   <h1>Bin</h1>
   <p class="faint lede">
     What was deleted from the desk, on every machine. It is erased {doc?.days ?? 7} days after its delete (the setting <code>bin.days</code>); until then Restore
-    brings it all back.
+    brings it all back. <code>agent-desk bin empty</code> in a terminal erases everything here at once.
   </p>
   {#if error}<p class="err" role="alert">Could not read the bin: {error}</p>{/if}
   {#if !doc}
@@ -82,9 +82,9 @@
         <li data-bin={e.id} tabindex="-1">
           <div class="head">
             {#if e.forget}<span class="name" title="agent-desk forget (/nohistory) erased a session: its desk items, transcripts and logs wait here, named nowhere else">A forgotten session</span>{:else if e.ids}<span class="name">{e.name}</span>{:else}<code class="name">{e.target}</code>{/if}
-            <span class="faint">{e.events} events, {erasesIn(e)}</span>
+            <span class="faint" title={`Until ${new Date(e.erases).toLocaleString()}`}>{e.events} events, {erasesIn(e)}</span>
             <span class="spacer"></span>
-            <button class="btn small" data-cmd="bin-restore" disabled={busy === e.id} onclick={() => act(e, 'restore')}>Restore</button>
+            <button class="btn small" data-cmd="bin-restore" disabled={busy === e.id || !(Date.parse(e.erases) > now)} onclick={() => act(e, 'restore')}>Restore</button>
             {#if confirming === e.id}
               <button class="btn small" data-keys="none" onclick={() => (confirming = '')}>Keep it</button>
             {/if}

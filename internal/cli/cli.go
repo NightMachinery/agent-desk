@@ -298,8 +298,12 @@ User side:
                                       itself, and --perma only when the user typed it; a running
                                       session waits until it stops (--now: not)
   agent-desk bin [list] [--all] [--format json]   what the bin holds (--all: restored and erased too)
-  agent-desk bin restore <id|path>    bring a delete back (id: the delete's, or an item's it took)
+  agent-desk bin restore <id|path>    bring a delete back (id: the delete's, or an item's it took), until
+                                      bin.days have passed; bin shows the date
   agent-desk bin purge <id|path>      erase it now, on every desk (the user only)
+  agent-desk bin empty [<path>] --dry-run | --yes
+                                      erase for good all the bin holds, or the deletes wholly under a
+                                      path, on every desk (the user only)
   agent-desk pref set <key> <value> [--scope PATH] [--class C]
   agent-desk pref unset <key> [--scope PATH] [--class C]
   agent-desk pref show [<path>] [--class C] [--format json]

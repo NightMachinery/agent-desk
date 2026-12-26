@@ -422,7 +422,7 @@ func (a *App) deleteItems(o opts) error {
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(a.Stdout, "The bin keeps them %d day(s); agent-desk bin restore %s brings them back.\n", p.Days, tomb)
+	fmt.Fprintf(a.Stdout, "Until %s, agent-desk bin restore %s brings them back.\n", a.restorable(p.Event, p.Days), tomb)
 	return nil
 }
 
