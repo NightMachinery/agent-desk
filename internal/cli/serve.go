@@ -267,6 +267,8 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /api/settings-share", s.apiSettingsShare)
 	mux.HandleFunc("POST /api/paseo-send", s.write(s.apiPaseoSendPut))
 	mux.HandleFunc("GET /api/bin", s.apiBin)
+	mux.HandleFunc("GET /api/gate", s.apiGate)
+	mux.HandleFunc("POST /api/gate", s.write(s.apiGateAct))
 	mux.HandleFunc("GET /api/storage", s.apiStorage)
 	mux.HandleFunc("POST /api/storage", s.write(s.apiStorageAct))
 	mux.HandleFunc("POST /api/delete", s.write(s.apiDelete))
@@ -371,10 +373,11 @@ type request struct {
 	Value *string `json:"value"`
 	// task: start, done, drop, defer, reopen or launch; screen and quota
 	// have their own.
-	Action  string `json:"action"`
-	At      string `json:"at"`      // screen grant: approve it for this time (RFC 3339)
-	Profile string `json:"profile"` // quota replace: the new agent's provider[/model][@thinking]
-	Host    string `json:"host"`    // quota, agent: the machine the agent runs on (empty: this one)
+	Action  string   `json:"action"`
+	Gate    *gateAct `json:"gate"`    // gate: what its Action changes (codexgateweb.go)
+	At      string   `json:"at"`      // screen grant: approve it for this time (RFC 3339)
+	Profile string   `json:"profile"` // quota replace: the new agent's provider[/model][@thinking]
+	Host    string   `json:"host"`    // quota, agent: the machine the agent runs on (empty: this one)
 	// task add: Title, Type and Parent (a task id); To is the node, Text
 	// the brief.
 	Title         string            `json:"title"`

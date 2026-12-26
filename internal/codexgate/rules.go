@@ -170,3 +170,33 @@ func (p Plan) Accounts() []string {
 	slices.Sort(out)
 	return slices.Compact(out)
 }
+
+// String writes the place in codex.gate's form.
+func (w Where) String() string {
+	switch {
+	case w.Host == "":
+		return "off"
+	case w.Paused:
+		return w.Host + " paused"
+	}
+	return w.Host
+}
+
+// FormatPrograms writes programs in codex.programs' form.
+func FormatPrograms(programs []Program) string {
+	if len(programs) == 0 {
+		return "off"
+	}
+	var out []string
+	for _, p := range programs {
+		words := append([]string{p.Name + ":"}, p.Accounts...)
+		if p.Wait {
+			words = append(words, "wait")
+		}
+		if p.Paused {
+			words = append(words, "paused")
+		}
+		out = append(out, strings.Join(words, " "))
+	}
+	return strings.Join(out, "; ")
+}

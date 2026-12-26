@@ -74,7 +74,11 @@ func (c Client) call(ctx context.Context, method, path string, body any) ([]byte
 	if err := cmd.Run(); err != nil {
 		var exit *exec.ExitError
 		if errors.As(err, &exit) && exit.ExitCode() != 255 && exit.ExitCode() > 0 {
-			return nil, fmt.Errorf("the gate on %s does not answer (%s)", c.Host, clean(errOut.String(), 160))
+			why := clean(errOut.String(), 160)
+			if why == "" {
+				why = fmt.Sprintf("status %d", exit.ExitCode())
+			}
+			return nil, fmt.Errorf("the gate on %s does not answer (%s)", c.Host, why)
 		}
 		return nil, fmt.Errorf("%s could not be reached", c.Host)
 	}

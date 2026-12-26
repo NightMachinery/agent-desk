@@ -2374,8 +2374,12 @@ you set two settings, and `quota.reserve` says how much stays free:
     agent-desk pref set quota.reserve 'codex:plus=35, codex:plus@vps.bot=0~2026-12-31T18:00Z'
     agent-desk codex gate                                   # what that comes to, and what the gate last said
 
-They are also in global Settings (M-x `codex-gate`, `codex-programs`,
-`quota-reserve`). Agents can read them, not change them.
+The **Codex gate** page (`SPC o g`, M-x `codex-gate`) does the same with
+buttons: the programs with their accounts in order, what stays free of each
+account, **Allow all for a day** for one program, a stop for one program or
+all, and what the gate says of each. Agents can read all this, not change it.
+A share for a machine's own agents (`codex:cis@scion=5`) is set in the text
+of `quota.reserve`; name the machine as the desk does.
 
 - **Accounts in order.** A program moves on to the next account when one is
   spent, and stays there; with `wait` it waits for its first one. An account

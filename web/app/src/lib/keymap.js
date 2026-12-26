@@ -555,14 +555,6 @@ C('quota-reserve', 'Quota reserve: keep a share of chosen accounts (a Codex acco
   codexUi.open = false;
   orderCard('quota-reserve');
 }, { anywhere: true }); // also from the Codex accounts sheet's button
-C('codex-gate', "Codex gate: the machine whose programs use this one's Codex accounts, and pausing it (Settings)", () => {
-  codexUi.open = false;
-  orderCard('codex-gate');
-}, { anywhere: true });
-C('codex-programs', 'Codex gate: which program may use which accounts (Settings)', () => {
-  codexUi.open = false;
-  orderCard('codex-programs');
-}, { anywhere: true });
 C('settings-share', 'Settings the other machines copy from this one: Paseo, Codex, Claude Code (Settings)', () => orderCard('settings-share'));
 C('reminders', 'Reminders to agents and the prompt templates the desk sends (Settings)', () => orderCard('reminders'));
 C('nav-order-reset', 'Auto-navigation: put the kinds back in the default order', () => setNav({ kinds: null }));
@@ -632,6 +624,14 @@ C('storage', 'Storage: what old sessions and builds take, and clean it up', () =
 C('storage-clean', 'Storage page: clean up now (asks to confirm)', () => click('storage-clean'), tagged('storage-clean', 'the Storage page'));
 C('storage-daily', 'Storage page: clean up once a day, on or off', () => click('storage-daily'), tagged('storage-daily', 'the Storage page'));
 C('storage-restore', 'Storage page: put the session in focus back', () => focusedClick('[data-swept]', 'storage-restore'), tagged('storage-restore', 'the Storage page'));
+C('codex-gate', "Codex gate: which programs on another machine use these Codex accounts, how much stays free, overrides, pause", () => {
+  codexUi.open = false;
+  go({ item: '', gate: true });
+}, { anywhere: true });
+C('gate-pause', 'Codex gate page: stop every program, or let them go on', () => click('gate-pause'), tagged('gate-pause', 'the Codex gate page'));
+C('gate-program-add', 'Codex gate page: add a program', () => click('gate-program-add'), tagged('gate-program-add', 'the Codex gate page'));
+C('gate-program-pause', 'Codex gate page: stop the program in focus, or let it go on', () => focusedClick('[data-program]', 'gate-program-pause'), tagged('gate-program-pause', 'the Codex gate page'));
+C('gate-program-remove', 'Codex gate page: remove the program in focus (asks to confirm)', () => focusedClick('[data-program]', 'gate-program-remove'), tagged('gate-program-remove', 'the Codex gate page'));
 C('node-delete', 'Delete this project, run or role, with everything under it, into the bin (shows what it takes, asks to confirm)', () => click('node-delete'), tagged('node-delete', 'a node page'));
 C('spend-days-7', 'Spend: show the last 7 days', () => click('spend-days-7'), tagged('spend-days-7', 'the Spend page'));
 C('spend-days-14', 'Spend: show the last 14 days', () => click('spend-days-14'), tagged('spend-days-14', 'the Spend page'));

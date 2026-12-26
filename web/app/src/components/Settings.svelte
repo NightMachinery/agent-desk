@@ -4,7 +4,7 @@
   import { get, post } from '../lib/api.js';
   import { exportHref } from '../lib/exports.js';
   import { toast } from '../lib/toast.svelte.js';
-  import { href } from '../lib/route.svelte.js';
+  import { go, href } from '../lib/route.svelte.js';
   import { desktopText, remoteText, awayChoice, pushText, originText, behaviorLabel, autoContinueText } from '../lib/format.js';
   import { ui, saveUI } from '../lib/ui.svelte.js';
   import PushSettings from './PushSettings.svelte';
@@ -116,12 +116,6 @@
   let busy = $state(false);
   let dest = $state('');
   let reserveText = $state('');
-  /** The gate's settings as typed, by key. */
-  let gateText = $state({ 'codex.gate': '', 'codex.programs': '' });
-  const gateHints = {
-    'codex.gate': { cmd: 'codex-gate', placeholder: 'e.g. vps, or: vps paused' },
-    'codex.programs': { cmd: 'codex-programs', placeholder: 'e.g. mac: cis; bot: cis plus wait' },
-  };
   /** What the reserve stands at on this machine (api/reserve), or null before it is read. */
   let reserveNow = $state(null);
   /** Paseo's agents.defaultSendBehavior on this machine (api/paseo-send):
@@ -176,10 +170,6 @@
       dest = view.keys.find((k) => k.key === 'notify.remote.dest')?.value ?? '';
       const rv = view.keys.find((k) => k.key === 'quota.reserve')?.value ?? 'off';
       reserveText = rv === 'off' ? '' : rv;
-      for (const key of Object.keys(gateHints)) {
-        const v = view.keys.find((k) => k.key === key)?.value ?? 'off';
-        gateText[key] = v === 'off' ? '' : v;
-      }
       if (!path) get('reserve').then((r) => (reserveNow = r), () => (reserveNow = null));
       if (!path) get('paseo-send').then((r) => (paseoSend = r), (e) => (paseoSend = { error: e.message }));
       if (!path) get('settings-share').then((r) => (share = r), (e) => (share = { error: e.message }));
@@ -280,16 +270,11 @@
             {/each}
             {#if reserveNow.error}<div class="small faint">On {reserveNow.host}: {reserveNow.error}</div>{/if}
           {/if}
-        {:else if gateHints[k.key]}
+        {:else if k.key === 'codex.gate' || k.key === 'codex.programs'}
           <div class="dest">
-            <input class="input" data-cmd={gateHints[k.key].cmd} bind:value={gateText[k.key]} placeholder={gateHints[k.key].placeholder} disabled={busy} />
-            <button data-keys="none" class="btn small" {...off(undefined, [busy, BUSY], [(gateText[k.key].trim() || 'off') === k.value, 'Unchanged'])} onclick={() => save(k, gateText[k.key].trim() || 'off')}>Save</button>
+            <span class="mono">{k.value}</span>
+            {#if k.key === 'codex.gate'}<button data-cmd="codex-gate" class="btn small" onclick={() => go({ item: '', gate: true })}>Open its page</button>{/if}
           </div>
-          {#if k.key === 'codex.gate'}
-            <div class="faint small">Its ssh name. The hub sends it short-lived tokens of the accounts below, never a login that can renew itself, and no account with Gmail or another app connected. <span class="mono">paused</span> after the name stops every program. Empty stops the updates but takes nothing back: pause first.</div>
-          {:else}
-            <div class="faint small">Accounts in order: when one is spent, the program moves on to the next and stays there; with <span class="mono">wait</span> it waits instead. <span class="mono">paused</span> stops one program. How much of an account stays free is the setting above.</div>
-          {/if}
         {:else}
           <select class="input" data-cmd={k.key === 'paseo.share' ? 'settings-share' : undefined} value={k.value} disabled={busy} onchange={(e) => save(k, e.currentTarget.value)}>
             {#each choices(k) as v (v)}<option value={v}>{valueText(k.key, v, true)}</option>{/each}

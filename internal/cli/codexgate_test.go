@@ -100,3 +100,69 @@ printf '{"revision":4,"accounts":[],"programs":[]}\n200'
 		}
 	}
 }
+
+// Each change on the page writes the setting it belongs to.
+func TestCodexGatePage(t *testing.T) {
+	h := newHarness(t)
+	home := filepath.Join(h.home, ".codex")
+	storeCodexAccount(t, home, "cis", "ann")
+	storeCodexAccount(t, home, "fm", "bob")
+	_, hd := testServer(t, h)
+	act := func(js string) (int, string) {
+		t.Helper()
+		code, body, _ := do(t, hd, "POST", "/api/gate", js, dashboard)
+		return code, body
+	}
+	want := func(js, gate, programs, reserve string) {
+		t.Helper()
+		if code, body := act(js); code != 200 {
+			t.Fatalf("%s: %d %s", js, code, body)
+		}
+		var v SettingsView
+		must(t, json.Unmarshal([]byte(h.ok(nil, "", "pref", "show", "--format", "json")), &v))
+		got := map[string]string{}
+		for _, s := range v.Settings {
+			got[s.Key] = s.Value
+		}
+		if got["codex.gate"] != gate || got["codex.programs"] != programs || got["quota.reserve"] != reserve {
+			t.Fatalf("%s: %q %q %q", js, got["codex.gate"], got["codex.programs"], got["quota.reserve"])
+		}
+	}
+	want(`{"action":"host","gate":{"host":"vps"}}`, "vps", "off", "off")
+	want(`{"action":"program","gate":{"program":"bot","accounts":["cis","fm"],"wait":true}}`, "vps", "bot: cis fm wait", "off")
+	want(`{"action":"program","gate":{"program":"mac","accounts":["cis"]}}`, "vps", "bot: cis fm wait; mac: cis", "off")
+	want(`{"action":"pause","gate":{"paused":true}}`, "vps paused", "bot: cis fm wait; mac: cis", "off")
+	want(`{"action":"keep","gate":{"account":"cis","weekly":15,"short":15}}`, "vps paused", "bot: cis fm wait; mac: cis", "codex:cis=15")
+	want(`{"action":"keep","gate":{"account":"cis","weekly":20,"short":10}}`, "vps paused", "bot: cis fm wait; mac: cis", "codex:cis/5h=10, codex:cis/weekly=20")
+	until := h.now.UTC().Add(24 * time.Hour).Format("2006-01-02T15:04Z")
+	want(`{"action":"keep","gate":{"account":"cis","program":"bot","weekly":0,"short":0,"hours":24}}`, "vps paused", "bot: cis fm wait; mac: cis",
+		"codex:cis/5h=10, codex:cis/weekly=20, codex:cis@vps.bot=0~"+until)
+
+	code, body, _ := do(t, hd, "GET", "/api/gate", "", nil)
+	var p GatePage
+	must(t, json.Unmarshal([]byte(body), &p))
+	bot, mac := p.Shares["bot"]["cis"], p.Shares["mac"]["cis"]
+	if code != 200 || !p.Here || !p.Paused || len(p.Accounts) != 2 || p.Accounts[0].Kept != (gateShares{Weekly: 20, Short: 10, Set: true}) ||
+		bot.Weekly != 0 || !bot.Set || bot.Until == nil || mac != (gateShares{Weekly: 20, Short: 10}) {
+		t.Fatalf("page: %d %s", code, body)
+	}
+
+	for _, bad := range []string{
+		`{"action":"host","gate":{"host":"-x"}}`,
+		`{"action":"program","gate":{"program":"bot","accounts":["wait"]}}`,
+		`{"action":"program","gate":{"program":"a; b: cis","accounts":[]}}`,
+		`{"action":"keep","gate":{"account":"cis","weekly":60,"short":60}}`,
+		`{"action":"keep","gate":{"account":"cis","weekly":5}}`,
+		`{"action":"keep","gate":{"account":"cis","program":"gone","weekly":5,"short":5}}`,
+		`{"action":"program-remove","gate":{"program":"gone"}}`,
+		`{"action":"keep"}`,
+	} {
+		if code, body := act(bad); code == 200 {
+			t.Errorf("%s was taken: %s", bad, body)
+		}
+	}
+	// Its own shares go with a program, and an ended one with any change.
+	want(`{"action":"program-remove","gate":{"program":"bot"}}`, "vps paused", "mac: cis", "codex:cis/5h=10, codex:cis/weekly=20")
+	want(`{"action":"keep","gate":{"account":"cis"}}`, "vps paused", "mac: cis", "off")
+	want(`{"action":"host","gate":{"host":""}}`, "off", "mac: cis", "off")
+}
