@@ -93,6 +93,11 @@ func linkShared(home, dir string) error {
 	return nil
 }
 
+func hasHome(home, alias string) bool {
+	_, err := os.Stat(HomeOf(home, alias))
+	return err == nil
+}
+
 // Reconcile brings alias's home and its snapshot in step: the login
 // refreshed last wins. It returns whether it wrote anything; an alias with
 // no home is left alone.
@@ -100,7 +105,7 @@ func Reconcile(home, alias string) (bool, error) {
 	if err := ValidAlias(alias); err != nil {
 		return false, err
 	}
-	if _, err := os.Stat(HomeOf(home, alias)); err != nil {
+	if !hasHome(home, alias) {
 		return false, nil
 	}
 	unlock, err := lock(home)
