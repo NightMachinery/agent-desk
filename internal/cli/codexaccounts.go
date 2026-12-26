@@ -71,7 +71,7 @@ func (a *App) codexQuotas(ctx context.Context) map[string]CodexQuota {
 		return nil
 	}
 	specs, _ := a.reserveSpecs()
-	return codexQuotasOf(accounts, reserveReached(specs, accounts, a.Now()))
+	return codexQuotasOf(accounts, reserveReached(specs.On(a.Host, a.Now()), accounts, a.Now()))
 }
 
 // codexQuotasOf is each account's quota; one past its reserve (reached)

@@ -2,7 +2,8 @@ package cli
 
 // Quota reserve: the setting quota.reserve keeps the last share of some
 // accounts' quota (10% of each window by default) for the user's own chats,
-// which never run through Paseo. Once a window of such an account is used
+// which never run through Paseo, and the Codex gate's programs stop short of
+// it too (codexgate.go). Once a window of such an account is used
 // past its share, the account counts as spent for every Paseo agent:
 //
 //   - each machine's server interrupts its running agents on the account
@@ -80,7 +81,7 @@ type reserveState struct {
 
 // reserveReport is what one pass did (or, dry, would do).
 type reserveReport struct {
-	Specs   map[string]reserve.Spec `json:"specs"`
+	Specs   reserve.Set             `json:"specs"`
 	Reached map[string]reserveReach `json:"reached"`
 	Read    []string                `json:"read,omitempty"`
 	Paused  []string                `json:"paused,omitempty"`
@@ -91,7 +92,7 @@ type reserveReport struct {
 }
 
 // reserveSpecs is the setting quota.reserve.
-func (a *App) reserveSpecs() (map[string]reserve.Spec, error) {
+func (a *App) reserveSpecs() (reserve.Set, error) {
 	d, err := a.load()
 	if err != nil {
 		return nil, err
@@ -106,17 +107,13 @@ func (a *App) reserveSpecs() (map[string]reserve.Spec, error) {
 
 // reserveReached names the accounts past their reserve: some account-wide
 // window used at least 100 minus its share, and not yet reset.
-func reserveReached(specs map[string]reserve.Spec, accounts []keeper.Account, now time.Time) map[string]reserveReach {
+func reserveReached(kept reserve.Shares, accounts []keeper.Account, now time.Time) map[string]reserveReach {
 	out := map[string]reserveReach{}
 	for _, acc := range accounts {
-		spec, ok := specs[acc.ID]
-		if !ok {
-			continue
-		}
 		var whys []string
 		var until time.Time
 		for _, w := range acc.Windows {
-			pct := spec.Pct(w.Window)
+			pct := kept(acc.ID, w.Window)
 			if w.Scope != "account" || w.UsedPercent == nil || pct <= 0 || *w.UsedPercent < 100-pct {
 				continue
 			}
@@ -138,18 +135,17 @@ func reserveReached(specs map[string]reserve.Spec, accounts []keeper.Account, no
 
 // reserveNearing names the accounts with a reserve within reserveNear points
 // of their line, not past it, whose reading is older than reserveStale.
-func reserveNearing(specs map[string]reserve.Spec, accounts []keeper.Account, reached map[string]reserveReach, now time.Time) []string {
+func reserveNearing(kept reserve.Shares, accounts []keeper.Account, reached map[string]reserveReach, now time.Time) []string {
 	var out []string
 	for _, acc := range accounts {
-		spec, ok := specs[acc.ID]
-		if !ok || reached[acc.ID].Why != "" || acc.Verdict == "blocked" {
+		if reached[acc.ID].Why != "" || acc.Verdict == "blocked" {
 			continue
 		}
 		if f := unixOf(acc.FetchedAt); !f.IsZero() && now.Sub(f) < reserveStale {
 			continue
 		}
 		for _, w := range acc.Windows {
-			pct := spec.Pct(w.Window)
+			pct := kept(acc.ID, w.Window)
 			if w.Scope == "account" && w.UsedPercent != nil && pct > 0 && *w.UsedPercent >= 100-pct-reserveNear {
 				out = append(out, acc.ID)
 				break
@@ -187,12 +183,12 @@ func (a *App) saveReserve(st reserveState) error {
 
 // reserveAccounts reads the accounts, first having agent-quotas read again
 // those near their line (not when dry).
-func (a *App) reserveAccounts(ctx context.Context, client keeper.Client, specs map[string]reserve.Spec, dryRun bool) ([]keeper.Account, []string, error) {
+func (a *App) reserveAccounts(ctx context.Context, client keeper.Client, kept reserve.Shares, dryRun bool) ([]keeper.Account, []string, error) {
 	accounts, err := client.Accounts(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
-	near := reserveNearing(specs, accounts, reserveReached(specs, accounts, a.Now()), a.Now())
+	near := reserveNearing(kept, accounts, reserveReached(kept, accounts, a.Now()), a.Now())
 	if len(near) == 0 || dryRun {
 		return accounts, nil, nil
 	}
@@ -217,6 +213,7 @@ func (a *App) reservePass(ctx context.Context, dryRun bool) (reserveReport, erro
 		return rep, err
 	}
 	rep.Specs = specs
+	kept := specs.On(a.Host, a.Now())
 	unlock, err := a.deskLockDir("quota-reserve.lock")
 	if err != nil {
 		return rep, err
@@ -231,13 +228,13 @@ func (a *App) reservePass(ctx context.Context, dryRun bool) (reserveReport, erro
 	if err != nil {
 		return rep, err
 	}
-	accounts, read, err := a.reserveAccounts(ctx, client, specs, dryRun)
+	accounts, read, err := a.reserveAccounts(ctx, client, kept, dryRun)
 	if err != nil {
 		return rep, err
 	}
 	rep.Read = read
 	now := a.Now()
-	rep.Reached = reserveReached(specs, accounts, now)
+	rep.Reached = reserveReached(kept, accounts, now)
 	if !dryRun {
 		if err := client.SetHolds(ctx, reserveHolds(rep.Reached)); err != nil && !holdsUnsupported(err) {
 			rep.Errors = append(rep.Errors, fmt.Sprintf("telling agent-quotas: %v", err))

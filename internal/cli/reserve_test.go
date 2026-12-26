@@ -19,7 +19,8 @@ func pct(f float64) *float64 { return &f }
 func TestReserveReached(t *testing.T) {
 	now := time.Unix(4000000000, 0)
 	later, past := pct(4000003600), pct(3999999000)
-	specs, _ := reserve.Parse("claude:work, codex:a/weekly=20")
+	set, _ := reserve.Parse("claude:work, codex:a/weekly=20")
+	specs := set.On("mb2", now)
 	accounts := []keeper.Account{
 		{ID: "claude:work", Windows: []keeper.Window{
 			{Window: "5h", Scope: "account", UsedPercent: pct(91), ResetsAt: later},
