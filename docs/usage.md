@@ -1272,6 +1272,10 @@ The settings:
 - `quota.reserve`: the accounts that keep a share of their quota for your
   own chats, and how much (`off`, the built-in value). It is read globally
   only; see Quota reserve under Agents out of quota.
+- `codex.gate` and `codex.programs`: the machine whose programs use this
+  one's Codex accounts, and which program may use which (`off`, the built-in
+  value). They are read globally, on the hub; see The Codex gate under Codex
+  accounts.
 - `bin.days`: how many days the recycle bin keeps what you delete before
   erasing it, 1 to 365 (7, the built-in value). It is read globally only;
   see Deleting from the desk.
@@ -1828,13 +1832,13 @@ processes behind for days; the samples are there to find out why.
 An agent that needs a password or a token asks for it on the desk, and
 never sees it:
 
-    agent-desk ask --secret eva-sudo --blocked --title 'Password for eva (sudo)' <<'Q'
-    To run the hardening steps on eva with sudo.
+    agent-desk ask --secret vps-sudo --blocked --title 'Password for vps (sudo)' <<'Q'
+    To run the hardening steps on vps with sudo.
     Q
-    agent-desk secret run eva-sudo --stdin -- ssh eva sudo -S apt-get upgrade -y
-    agent-desk secret run eva-sudo --env PGPASSWORD -- psql -h db ...
+    agent-desk secret run vps-sudo --stdin -- ssh vps sudo -S apt-get upgrade -y
+    agent-desk secret run vps-sudo --env PGPASSWORD -- psql -h db ...
     agent-desk secret list               # the ones on the desk, and whether you may use them
-    agent-desk secret forget eva-sudo    # done with it
+    agent-desk secret forget vps-sudo    # done with it
 
 **Giving it.** The question has a password field, never kept as a draft or
 autofilled, with how long it lasts (**7 days** preselected; 1 hour to 30
@@ -2058,7 +2062,12 @@ Paseo agent.
 
 Name accounts as agent-quotas does (`agent-quotas status`). A bare name
 keeps 10% of each window (5h and weekly); `=15` keeps 15%; `/weekly=20`
-sets one window apart. The global Settings page has a field for it
+sets one window apart. `codex:all=5` is every Codex account,
+`codex:cis@scion=5` one machine, and `codex:cis@vps.bot=0` one app at the
+Codex gate there (The Codex gate, below). `~2026-12-31T18:00Z` at the end of an
+entry lets it end by itself. The most specific entry counts: an app's before
+a machine's, a machine's before an account's, an account's before `all`, a
+window's last. It does not matter who used the rest. The global Settings page has a field for it
 (M-x `quota-reserve`, `SPC o q`, or **Set the reserve…** in the Codex
 accounts dialog, which shows the current value), and says which accounts
 are past their reserve and which agents are paused.
@@ -2299,8 +2308,9 @@ digits and hyphens.
 
 Each machine has its own accounts: sign every account in on every machine
 that should use it. The desk never copies a login between machines, and no
-token leaves the machine or reaches the dashboard, only the account's email,
-plan and quota.
+token reaches the dashboard, only the account's email, plan and quota. The
+one thing that leaves the machine is a short-lived token for a gate you set
+up (The Codex gate, below).
 
 ### In the dashboard
 
@@ -2350,6 +2360,45 @@ history), so `codex resume` finds the session. A refresh token works once,
 so its login and the stored one are kept in step, the newest refresh
 winning, when the run starts and ends and every minute while it runs.
 `agent-desk codex home <alias>|auto` is the step the functions take.
+
+### The Codex gate
+
+Programs on another machine (a bot, a site) can use this machine's Codex
+accounts without a login of their own. A **gate** there takes their requests with a key for each
+program and passes them on to ChatGPT; agent-desk does not include one, and
+`internal/codexgate` holds the interface it expects. The sync hub's server keeps it supplied. It is off until
+you set two settings, and `quota.reserve` says how much stays free:
+
+    agent-desk pref set codex.gate 'vps'                    # its ssh name; 'vps paused' stops every program
+    agent-desk pref set codex.programs 'mac: cis; bot: cis plus wait'
+    agent-desk pref set quota.reserve 'codex:plus=35, codex:plus@vps.bot=0~2026-12-31T18:00Z'
+    agent-desk codex gate                                   # what that comes to, and what the gate last said
+
+They are also in global Settings (M-x `codex-gate`, `codex-programs`,
+`quota-reserve`). Agents can read them, not change them.
+
+- **Accounts in order.** A program moves on to the next account when one is
+  spent, and stays there; with `wait` it waits for its first one. An account
+  that is not listed for a program is not allowed there.
+- **Limits.** A program stops when an account's window is used up to what
+  the reserve keeps free, whoever used it: ChatGPT reports only the total. The
+  most specific entry of the reserve counts (Quota reserve), so one for an app
+  overrides the account's, for good or until a time.
+- **Only tokens go there.** The hub renews each login every 3 days and sends
+  the access token, which ends by itself after about 10 days. The part that
+  renews a login never leaves this machine. This machine connects to the
+  gate over ssh, without a forwarded agent; the gate never connects back.
+- **No connected apps.** A ChatGPT token also opens the apps its owner
+  connected, such as Gmail. So the hub asks ChatGPT for an account's apps
+  before it sends anything, and every 30 minutes: an account with a connected
+  app stays here, and one that gets an app is removed from the gate. The apps
+  OpenAI gives every account do not count.
+- **In step.** A change reaches the gate within about a minute, and the hub
+  looks at the gate every 5 minutes. Rules go first, so access you take away
+  ends before anything else happens. With the hub off, the gate works on by
+  the last rules until its tokens end.
+- **Turning it off.** `off` stops the updates and takes nothing back. To
+  withdraw an account, take it out of `codex.programs` first.
 
 ### Rotation
 

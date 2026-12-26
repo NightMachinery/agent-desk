@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/NightMachinery/agent-desk/internal/codexgate"
 	"github.com/NightMachinery/agent-desk/internal/config"
 	"github.com/NightMachinery/agent-desk/internal/desk"
 	"github.com/NightMachinery/agent-desk/internal/ident"
@@ -45,6 +46,8 @@ type App struct {
 	Exec Runner
 	// CodexServer, when set, replaces `codex app-server`, for tests.
 	CodexServer func(home string) (codexCaller, error)
+	// GateApps asks ChatGPT for connected apps; tests set its address.
+	GateApps codexgate.Apps
 	// HTTP sends Web Push messages; nil is a default client.
 	HTTP *http.Client
 	// Secrets keeps secret values; nil is the Keychain (keychain.go).
@@ -324,6 +327,9 @@ User side:
                                       what the desk does about a Codex agent that stopped at a
                                       usage limit. Exit 0: nothing to do; 3: it restarts it within a
                                       minute; 4: no account has quota yet; 5: it will not, and why
+  agent-desk codex gate [--format json]   which programs on another machine use this one's Codex
+                                      accounts (settings codex.gate, codex.programs and
+                                      quota.reserve), and what the gate there last said
   agent-desk cache                     show this Paseo agent's cache state
   agent-desk cache warm|compact|off [--warm-hours N] [<paseo-id>]
   agent-desk standby [<paseo-id>]       end warming and switch to compact

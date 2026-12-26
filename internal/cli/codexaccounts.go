@@ -247,9 +247,9 @@ func (s *server) codexTick(ctx context.Context) {
 }
 
 // cmdCodex is `agent-desk codex accounts | login <alias> | use <alias> |
-// forget <alias> | rotate [--dry-run] | status <paseo-id>`.
+// forget <alias> | rotate [--dry-run] | status <paseo-id> | gate`.
 func (a *App) cmdCodex(args []string) error {
-	usage := "codex accounts [--format json] | login <alias> | use <alias> | forget <alias> | rotate [--dry-run] | status <paseo-id>"
+	usage := "codex accounts [--format json] | login <alias> | use <alias> | forget <alias> | rotate [--dry-run] | status <paseo-id> | gate [--format json]"
 	if len(args) == 0 {
 		return usagef("%s", usage)
 	}
@@ -306,6 +306,8 @@ func (a *App) cmdCodex(args []string) error {
 		return a.cmdCodexRotate(args[1:])
 	case "status":
 		return a.cmdCodexStatus(ctx, args[1:])
+	case "gate":
+		return a.cmdCodexGate(args[1:])
 	case "home":
 		return a.cmdCodexHome(args[1:])
 	case "forget":

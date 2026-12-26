@@ -17,13 +17,14 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/NightMachinery/agent-desk/internal/codexgate"
 	"github.com/NightMachinery/agent-desk/internal/reserve"
 	"github.com/NightMachinery/agent-desk/internal/store"
 )
 
 // Keys are the settings there are, in display order.
 var Keys = []string{"deliver.behavior", "notify.desktop", "notify.remote", "notify.remote.dest", "notify.push",
-	"auto-continue.main", "auto-continue.subagents", "codex.rotation", "quota.reserve", "bin.days", "paseo.share", "codex.share", "claude.share", "resets.auto-use", "sweep.daily"}
+	"auto-continue.main", "auto-continue.subagents", "codex.rotation", "quota.reserve", "codex.gate", "codex.programs", "bin.days", "paseo.share", "codex.share", "claude.share", "resets.auto-use", "sweep.daily"}
 
 // Classes are the kinds of event a setting can be set for, besides Any.
 var Classes = []string{"ask-blocked", "stopped", "reset", "ask-default", "response", "deliverable", "tell-notify", "tell", "done"}
@@ -33,10 +34,11 @@ const Any = "*"
 
 // Classless reports whether key ignores the class: deliver.behavior is about
 // messages, which have no class, auto-continue about agents, and
-// codex.rotation and quota.reserve about accounts, bin.days about the desk,
+// codex.rotation, quota.reserve and the gate's about accounts, bin.days about the desk,
 // the share settings and sweep.daily about the machines' own programs.
 func Classless(key string) bool {
 	return key == "deliver.behavior" || strings.HasPrefix(key, "auto-continue.") || key == "codex.rotation" || key == "quota.reserve" ||
+		key == "codex.gate" || key == "codex.programs" ||
 		key == "bin.days" || strings.HasSuffix(key, ".share") || key == "resets.auto-use" || key == "sweep.daily"
 }
 
@@ -78,6 +80,12 @@ func Check(key, value string) error {
 		return fmt.Errorf("%s is on or off, not %q", key, value)
 	case "quota.reserve":
 		_, err := reserve.Parse(value)
+		return err
+	case "codex.gate":
+		_, err := codexgate.ParseWhere(value)
+		return err
+	case "codex.programs":
+		_, err := codexgate.ParsePrograms(value)
 		return err
 	case "bin.days":
 		if _, err := BinDays(value); err != nil {
@@ -130,6 +138,9 @@ func BuiltIn(key, class string) string {
 		return "on"
 	case "quota.reserve":
 		// No account keeps a share for the user until they name it.
+		return "off"
+	case "codex.gate", "codex.programs":
+		// Sending a login to another machine is the user's to turn on.
 		return "off"
 	case "bin.days":
 		return "7"

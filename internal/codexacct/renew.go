@@ -265,3 +265,36 @@ func expiry(b []byte) time.Time {
 	}
 	return time.Unix(int64(exp), 0)
 }
+
+// Access is what another machine needs to use an account until Expires. It
+// cannot renew the login.
+type Access struct {
+	Account
+	Token   string `json:"-"`
+	Expires time.Time
+}
+
+// AccessOf reads alias's access token from its stored login.
+func AccessOf(home, alias string) (Access, error) {
+	if err := ValidAlias(alias); err != nil {
+		return Access{}, err
+	}
+	id, b, err := readIdentity(snapshotPath(home, alias))
+	if b == nil {
+		return Access{}, errNoAccount(alias)
+	}
+	if err != nil {
+		return Access{}, err
+	}
+	var doc struct {
+		Tokens struct {
+			AccessToken string `json:"access_token"`
+		} `json:"tokens"`
+	}
+	acc := Access{Account: accountOf(home, alias, id), Expires: expiry(b)}
+	if json.Unmarshal(b, &doc) != nil || doc.Tokens.AccessToken == "" || acc.Expires.IsZero() {
+		return Access{}, fmt.Errorf("account %s has no usable access token: sign in again", alias)
+	}
+	acc.Token = doc.Tokens.AccessToken
+	return acc, nil
+}

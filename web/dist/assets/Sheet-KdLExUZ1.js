@@ -163,6 +163,7 @@ import{t as e}from"./rolldown-runtime-4tVxZq34.js";import{$ as t,B as n,Ct as r,
   "SPC o u" :spend
   "SPC o c" :codex-accounts
   "SPC o q" :quota-reserve
+  "SPC o g" :codex-gate
   "SPC o k" :secrets
   "SPC o b" :bin
   "SPC o d" :storage
@@ -420,7 +421,7 @@ import{t as e}from"./rolldown-runtime-4tVxZq34.js";import{$ as t,B as n,Ct as r,
  ; No key, on purpose (SPC h f says so; M-x still runs them). A test fails
  ; on any other command without a key, and on any button with neither a
  ; command (data-cmd) nor data-keys="none".
- :keyless [:deliverables-unread :deliverables-latest :deliverables-all ; SPC t d cycles them
+ :keyless [:codex-programs :deliverables-unread :deliverables-latest :deliverables-all ; SPC t d cycles them
            :list-show :list-sort                    ; SPC t a, h, o and r set them
            :compose                                 ; i does it, and returns to the box Esc left
            :deferred-launch :deferred-launch-top     ; they start agents: by name only
