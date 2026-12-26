@@ -170,9 +170,9 @@ func TestBinPreview(t *testing.T) {
 	if err := s.Append(binEv("01A10", "tell", "p/r/a", ""), binEv("01A11", "tell", "p/r/a/b", "")); err != nil {
 		t.Fatal(err)
 	}
-	n, paths, err := s.PreviewDelete(binAct("01A20", BinDelete, "p/r/a", ""))
-	if err != nil || n != 2 || !same(paths, "p/r/a", "p/r/a/b") {
-		t.Fatalf("preview: %d %v %v", n, paths, err)
+	evs, err := s.PreviewDelete(binAct("01A20", BinDelete, "p/r/a", ""))
+	if err != nil || len(evs) != 2 || evs[0].Path != "p/r/a" || evs[1].Path != "p/r/a/b" {
+		t.Fatalf("preview: %+v %v", evs, err)
 	}
 	if got := tableIDs(t, s, "events"); len(got) != 2 {
 		t.Fatalf("preview changed the store: %v", got)
@@ -248,5 +248,116 @@ func TestBinForgetPurgeKeepsNoPath(t *testing.T) {
 	}
 	if got := tableIDs(t, s, "events"); !same(got, "01C20", "01C30") {
 		t.Fatalf("a late copy came back: %v", got)
+	}
+}
+
+func binItems(id string, thread bool, ids ...string) Event {
+	b, _ := json.Marshal(BinMeta{Action: BinDelete, IDs: ids, Thread: thread})
+	return Event{ID: id, TS: "2026-01-01T00:00:" + id[len(id)-2:] + "Z", Host: "h", Kind: "bin", Path: BinPath, Meta: b}
+}
+
+// A delete of single events takes them and the marks naming them, nothing
+// else at the node or in the thread, and a restore brings them back.
+func TestBinItems(t *testing.T) {
+	s := openT(t)
+	if err := s.Append(
+		binEv("01D10", "join", "p/r/coord", ""),
+		binEv("01D11", "ask", "p/r/coord", ""),
+		binEv("01D12", "answer", "p/r/coord", "01D11"),
+		binEv("01D13", "delivered", "p/r/coord", "01D12"), // a mark on a mark
+		binEv("01D14", "tell", "p/r/coord", "01D12"),      // a response: stays
+		binEv("01D15", "tell", "p/q/coord", ""),
+		binEv("01D16", "read", "_desk/x", "01D15"),
+		binEv("01D17", "tell", "p/r/coord", ""),
+		binItems("01D20", false, "01D11", "01D15"),
+	); err != nil {
+		t.Fatal(err)
+	}
+	if got := tableIDs(t, s, "events"); !same(got, "01D10", "01D14", "01D17", "01D20") {
+		t.Fatalf("events: %v", got)
+	}
+	if got := tableIDs(t, s, "bin"); !same(got, "01D11", "01D12", "01D13", "01D15", "01D16") {
+		t.Fatalf("bin: %v", got)
+	}
+	// A stale peer sends one again, and a mark on it made since.
+	if _, err := s.ImportEvents([]Event{binEv("01D11", "ask", "p/r/coord", ""), binEv("01D25", "read", "p/r/coord", "01D15"),
+		binEv("01D18", "tell", "p/r/coord", "01D11")}); err != nil {
+		t.Fatal(err)
+	}
+	if got := tableIDs(t, s, "events"); !same(got, "01D10", "01D14", "01D17", "01D18", "01D20") {
+		t.Fatalf("events after late copies: %v", got)
+	}
+	if b, err := s.Bin(); err != nil || len(b) != 1 || b[0].Target != "" || !same(b[0].IDs, "01D11", "01D15") || b[0].Events != 6 {
+		t.Fatalf("entry: %+v %v", b, err)
+	}
+	if err := s.Append(binAct("01D30", BinRestore, "", "01D20")); err != nil {
+		t.Fatal(err)
+	}
+	if got := tableIDs(t, s, "events"); len(got) != 12 {
+		t.Fatalf("events after restore: %v", got)
+	}
+}
+
+// A thread's delete also takes what an older reply, response or step from a
+// late peer hangs on it, not what was written after it, and a purge refuses
+// every copy.
+func TestBinItemsThread(t *testing.T) {
+	s := openT(t)
+	step := func(id, parent string) Event {
+		e := binEv(id, "task", "p/r/coord", "")
+		e.Meta = []byte(`{"parent":"` + parent + `"}`)
+		return e
+	}
+	evs := []Event{
+		binEv("01E10", "task", "p/r/coord", ""),
+		binEv("01E11", "reply", "p/r/coord", "01E10"),
+		binEv("01E12", "tell", "p/r/coord", "01E11"),
+		step("01E13", "01E10"),
+	}
+	if err := s.Append(append(append([]Event{}, evs...), binItems("01E20", true, "01E10"))...); err != nil {
+		t.Fatal(err)
+	}
+	if got := tableIDs(t, s, "events"); !same(got, "01E20") {
+		t.Fatalf("events: %v", got)
+	}
+	if _, err := s.ImportEvents([]Event{binEv("01E14", "tell", "p/r/coord", "01E12"), step("01E15", "01E13"), binEv("01E25", "tell", "p/r/coord", "01E12")}); err != nil {
+		t.Fatal(err)
+	}
+	if got := tableIDs(t, s, "events"); !same(got, "01E20", "01E25") {
+		t.Fatalf("events after late ones: %v", got)
+	}
+	if err := s.Append(binAct("01E30", BinPurge, "", "01E20")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ImportEvents(evs); err != nil {
+		t.Fatal(err)
+	}
+	if got := tableIDs(t, s, "events"); !same(got, "01E20", "01E25", "01E30") {
+		t.Fatalf("erased events came back: %v", got)
+	}
+	if held, _ := s.BinEvents(""); len(held) != 0 {
+		t.Fatalf("held after a purge: %v", held)
+	}
+	if b, _ := s.BinnedLike("e12"); len(b) != 1 || b[0].Kind != "tell" || b[0].Ref != "01E20" {
+		t.Fatalf("binned: %+v", b)
+	}
+}
+
+// A desk whose older version took an item delete in without acting on it
+// carries it out at its next write. A delete naming bin events takes none.
+func TestBinItemsCatchUp(t *testing.T) {
+	s := openT(t)
+	if err := s.Append(binEv("01F10", "tell", "p/r/coord", ""), binEv("01F11", "read", "p/r/coord", "01F10")); err != nil {
+		t.Fatal(err)
+	}
+	del := binItems("01F20", false, "01F10", "01F20")
+	if _, err := s.DB.Exec("INSERT INTO events (id, ts, host, kind, path, meta) VALUES (?, ?, 'h', 'bin', ?, ?)", del.ID, del.TS, BinPath, string(del.Meta)); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Append(binEv("01F30", "tell", "p/r/coord", "")); err != nil {
+		t.Fatal(err)
+	}
+	if got := tableIDs(t, s, "events"); !same(got, "01F20", "01F30") {
+		t.Fatalf("events: %v", got)
 	}
 }

@@ -282,6 +282,13 @@ User side:
                                       after the setting bin.days (7). A role an agent still holds
                                       needs --force; that agent's next write starts it afresh. An
                                       agent may delete only roles it holds
+  agent-desk delete --item <id>... [--thread|--only] [--why TEXT] [--dry-run] [--force]
+                                      delete single items: questions (with their answers), notices, done
+                                      reports, deliverables, tasks, messages. Exact ids only, and all of
+                                      them or none. When replies or steps hang from one, --thread takes
+                                      them too and --only leaves them. A warning (pinned, waiting for an
+                                      answer, over 20 items, ...) needs --force. An agent may delete only
+                                      items at roles it holds, and nothing the user wrote
   agent-desk forget [<session|paseo-id>] [--perma] [--dry-run [--json]] [--now]
                                       erase a session and every agent it started: its desk events,
                                       Paseo agents, Claude/Codex transcripts, run folders, and its
@@ -291,7 +298,7 @@ User side:
                                       itself, and --perma only when the user typed it; a running
                                       session waits until it stops (--now: not)
   agent-desk bin [list] [--all] [--format json]   what the bin holds (--all: restored and erased too)
-  agent-desk bin restore <id|path>    bring a delete back
+  agent-desk bin restore <id|path>    bring a delete back (id: the delete's, or an item's it took)
   agent-desk bin purge <id|path>      erase it now, on every desk (the user only)
   agent-desk pref set <key> <value> [--scope PATH] [--class C]
   agent-desk pref unset <key> [--scope PATH] [--class C]

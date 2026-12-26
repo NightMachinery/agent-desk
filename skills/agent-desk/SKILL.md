@@ -310,6 +310,21 @@ agents see. It never shows as unread and never notifies the user.
     agent-desk get state                            # read it back after compaction
     agent-desk get state --node <path>              # another agent's
 
+## Deleting an item
+
+A notice filed twice, or one filed by mistake, can go to the recycle bin.
+Look first, then delete:
+
+    agent-desk delete --item t-k2m9 b-4c2d --dry-run
+    agent-desk delete --item t-k2m9 b-4c2d --why 'filed twice'
+    agent-desk bin restore t-k2m9
+
+You may delete only what agents filed at a node you hold; for anything else,
+give the user the command. If replies or steps hang from an item, add
+`--thread` (take them too) or `--only` (leave them). A path
+(`agent-desk delete run/role`) takes the whole role: never use it for one
+item. For a new version of a deliverable, use `--key` instead.
+
 ## Ending
 
 `agent-done`, where installed, files your done report and sets `status`.

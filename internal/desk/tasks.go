@@ -293,7 +293,7 @@ func (d *Desk) Tasks(f Filter) []Task {
 	out := make([]Task, 0, len(order))
 	for _, id := range order {
 		t := byID[id]
-		if t.Parent != "" {
+		if _, ok := d.ByID[t.Parent]; ok { // gone when it alone was deleted
 			t.ParentID = d.Display(t.Parent)
 		}
 		last := t.Event.TS

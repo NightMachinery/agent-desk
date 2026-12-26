@@ -1393,6 +1393,44 @@ Deletes are `bin` events at `_desk/bin`. A machine running an older
 agent-desk skips them when it merges, and so keeps the deleted events until
 it is updated.
 
+### Single items
+
+`delete --item` takes questions, notices, done reports, deliverables, tasks
+and messages by their ids, and leaves the rest of their role alone:
+
+    agent-desk delete --item t-k2m9 b-4c2d --dry-run    # each item, and what goes with it
+    agent-desk delete --item t-k2m9 b-4c2d --why 'filed twice'
+    agent-desk delete --item q-7f3a --thread            # the question and all that hangs from it
+    agent-desk delete --item q-7f3a --only              # the question; its replies stay
+    agent-desk bin restore t-k2m9                       # brings back that whole delete
+
+- **Exact ids.** An id is given as the desk prints it (`q-7f3a`) or in full.
+  Part of an id, a wrong kind letter or a path is refused, and so is an id
+  that also fits something in the bin (give the full id). `delete` without
+  `--item` never takes an id for a path. If one id is bad, nothing is
+  deleted.
+- **What goes with an item.** The marks naming it (read, pinned, deferred,
+  delivered), a question's answer, a task's states. Its attachments wait in
+  the bin with it. Slots are emptied with `clear` instead.
+- **What hangs from it.** Replies, responses, and a task's steps. If there
+  are any, the delete is refused until you say `--thread` (take them too,
+  with their own replies and steps) or `--only` (leave them, without what
+  they refer to). `--thread` takes the id its thread starts with; for a
+  reply further down, the error names that id.
+- **Warnings.** These need `--force`: a pinned item, a question still
+  waiting for an answer, a task being worked on, a message its agent has not
+  received (it never will), a deliverable, question or done report whose
+  older version would become current again, and more than 20 items.
+- **Who may delete.** You may delete anything. An agent may delete only
+  items at a role it holds or one under it, and nothing you wrote: not your
+  messages, tasks or answers. Its dry run shows the plan all the same, so it
+  can hand you the command.
+- **Other desks** take the same items to their bins once synced, and refuse
+  late copies, as for a path. With `--thread`, a reply written elsewhere
+  before the delete goes to the bin when it arrives; one written after it
+  stays. A machine with an older agent-desk keeps the items until its first
+  write after the update.
+
 ## Forgetting a session (/nohistory)
 
 `agent-desk forget` erases a session, and every agent it started, from this

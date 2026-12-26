@@ -3,7 +3,8 @@ package cli
 // Deleting from the desk, and the recycle bin (internal/store/bin.go holds
 // the mechanism). `delete PATH` takes a role with the roles nested under it,
 // a run, or a project, on every desk once synced; `bin` lists what was
-// deleted and restores it, or erases it at once. What the bin holds is
+// deleted and restores it, or erases it at once. `delete --item ID` takes
+// single items instead (binitems.go). What the bin holds is
 // erased bin.days days after its delete.
 //
 // The user may delete anything; an agent only roles it holds (and the roles
@@ -115,8 +116,8 @@ func (a *App) planDelete(d *desk.Desk, from ident.From, target, why, source stri
 	if err != nil {
 		return p, err
 	}
-	n, _, err := st.PreviewDelete(p.Event)
-	p.Events = n
+	evs, err := st.PreviewDelete(p.Event)
+	p.Events = len(evs)
 	return p, err
 }
 
@@ -151,9 +152,18 @@ func (p deletePlan) summary() string {
 }
 
 func (a *App) cmdDelete(args []string) error {
-	o, err := parse(args, []string{"force", "dry-run"}, []string{"why"}, 1, 1)
+	o, err := parse(args, []string{"force", "dry-run", "item", "thread", "only"}, []string{"why"}, 1, -1)
 	if err != nil {
 		return err
+	}
+	if o.bools["item"] {
+		return a.deleteItems(o)
+	}
+	if len(o.pos) > 1 {
+		return usagef("delete takes one path; for items, add --item")
+	}
+	if o.bools["thread"] || o.bools["only"] {
+		return usagef("--thread and --only go with --item")
 	}
 	target, err := cleanTarget(o.pos[0])
 	if err != nil {
@@ -162,6 +172,17 @@ func (a *App) cmdDelete(args []string) error {
 	d, err := a.load()
 	if err != nil {
 		return err
+	}
+	// A path has no kind letter to tell it from an id, so an id is never
+	// taken as one. A project so named can be given with a slash after it.
+	if _, _, ok := parseExactID(target); ok && !strings.Contains(o.pos[0], "/") {
+		live, binned, err := a.itemMatches(d, target)
+		if err != nil {
+			return err
+		}
+		if len(live)+len(binned) > 0 {
+			return usagef("%s is an item's id, and delete takes a path; to delete the item, add --item", target)
+		}
 	}
 	from := ident.Resolve(a.Env)
 	p, err := a.planDelete(d, from, target, o.vals["why"], "cli")
@@ -190,8 +211,11 @@ func (a *App) cmdDelete(args []string) error {
 type binEntry struct {
 	store.BinEntry
 	Display string `json:"display"`
-	By      string `json:"by"`
-	Erases  string `json:"erases,omitempty"` // when the bin erases it (RFC 3339)
+	// Name is what the bin calls it: its path, or the items it took.
+	Name   string    `json:"name"`
+	Items  []itemRef `json:"items,omitempty"` // of an item delete, while they have names
+	By     string    `json:"by"`
+	Erases string    `json:"erases,omitempty"` // when the bin erases it (RFC 3339)
 }
 
 func (a *App) binEntries(d *desk.Desk) ([]binEntry, error) {
@@ -216,18 +240,18 @@ func (a *App) binEntries(d *desk.Desk) ([]binEntry, error) {
 		if !e.Restored && !e.Purged {
 			b.Erases = erases.Format(time.RFC3339)
 		}
+		switch {
+		case e.Forget: // it names nothing it took
+			b.Name = "a forgotten session"
+		case len(e.IDs) > 0:
+			b.Items = a.binnedItems(d, e)
+			b.Name = itemsName(e, b.Items)
+		default:
+			b.Name = e.Target
+		}
 		out = append(out, b)
 	}
 	return out, nil
-}
-
-// name is what the bin calls the delete: its path, or for a forget, which
-// names none, "a forgotten session".
-func (b binEntry) name() string {
-	if b.Forget {
-		return "a forgotten session"
-	}
-	return b.Target
 }
 
 // binBy names who deleted: the user, or the agent.
@@ -269,7 +293,7 @@ func (a *App) cmdBin(args []string) error {
 		fmt.Fprintln(a.Stdout, msg)
 		return nil
 	}
-	return usagef("bin [list] | bin restore ID|PATH | bin purge ID|PATH, not %q", sub)
+	return usagef("bin [list] | bin restore ID|ITEM|PATH | bin purge ID|ITEM|PATH, not %q", sub)
 }
 
 func (a *App) cmdBinList(args []string) error {
@@ -309,7 +333,7 @@ func (a *App) cmdBinList(args []string) error {
 		case e.Purged:
 			state = "erased"
 		}
-		fmt.Fprintf(a.Stdout, "%s  %s  deleted %s by %s; %s\n", e.Display, e.name(), e.At, e.By, state)
+		fmt.Fprintf(a.Stdout, "%s  %s  deleted %s by %s; %s\n", e.Display, e.Name, e.At, e.By, state)
 		if e.Why != "" {
 			fmt.Fprintf(a.Stdout, "      why: %s\n", e.Why)
 		}
@@ -317,8 +341,9 @@ func (a *App) cmdBinList(args []string) error {
 	return nil
 }
 
-// findTomb resolves a delete by its id (display or full) or by its target:
-// the latest delete of that path still in the bin.
+// findTomb resolves a delete by its id (display or full), by the id of an
+// item it took with --item, or by its target: the latest delete of that path
+// still in the bin.
 func (a *App) findTomb(d *desk.Desk, token string) (binEntry, error) {
 	entries, err := a.binEntries(d)
 	if err != nil {
@@ -331,10 +356,13 @@ func (a *App) findTomb(d *desk.Desk, token string) (binEntry, error) {
 			}
 		}
 	}
+	if b, ok, err := a.findItemTomb(d, entries, token); ok || err != nil {
+		return b, err
+	}
 	target := strings.Trim(token, "/")
 	for _, live := range []bool{true, false} {
 		for _, b := range entries { // newest first
-			if !b.Forget && b.Target == target && (!live || !b.Restored && !b.Purged) {
+			if b.Target != "" && b.Target == target && (!live || !b.Restored && !b.Purged) {
 				return b, nil
 			}
 		}
@@ -359,9 +387,9 @@ func (a *App) binAct(d *desk.Desk, from ident.From, action, token, source string
 	}
 	switch {
 	case b.Restored:
-		return "", fmt.Errorf("%s was restored already", b.name())
+		return "", fmt.Errorf("%s was restored already", b.Name)
 	case b.Purged:
-		return "", fmt.Errorf("%s was erased; it cannot come back", b.name())
+		return "", fmt.Errorf("%s was erased; it cannot come back", b.Name)
 	}
 	e := a.event("bin", store.BinPath, from, source, map[string]any{"action": action})
 	e.Ref = b.ID
@@ -369,7 +397,7 @@ func (a *App) binAct(d *desk.Desk, from ident.From, action, token, source string
 		return "", err
 	}
 	if action == store.BinRestore {
-		msg := fmt.Sprintf("Restored %s: %d event(s).", b.name(), b.Events)
+		msg := fmt.Sprintf("Restored %s: %d event(s).", b.Name, b.Events)
 		if b.Forget {
 			n, notes := a.restoreForget(b.ID)
 			msg += fmt.Sprintf(" Put back %d file(s) and log(s).", n)
@@ -383,7 +411,7 @@ func (a *App) binAct(d *desk.Desk, from ident.From, action, token, source string
 		_ = os.RemoveAll(a.forgetDir(b.ID))
 	}
 	a.collectBinMedia()
-	return fmt.Sprintf("Erased %s: %d event(s), on every desk once synced.", b.name(), b.Events), nil
+	return fmt.Sprintf("Erased %s: %d event(s), on every desk once synced.", b.Name, b.Events), nil
 }
 
 // purgeDueBin erases what the bin has held longer than bin.days, and the
