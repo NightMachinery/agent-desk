@@ -131,6 +131,8 @@ func TestCodexGatePage(t *testing.T) {
 	want(`{"action":"host","gate":{"host":"vps"}}`, "vps", "off", "off")
 	want(`{"action":"program","gate":{"program":"bot","accounts":["cis","fm"],"wait":true}}`, "vps", "bot: cis fm wait", "off")
 	want(`{"action":"program","gate":{"program":"mac","accounts":["cis"]}}`, "vps", "bot: cis fm wait; mac: cis", "off")
+	want(`{"action":"program","gate":{"program":"mac","accounts":["cis"],"strict":true}}`, "vps", "bot: cis fm wait; mac: cis strict", "off")
+	want(`{"action":"program","gate":{"program":"mac","accounts":["cis"]}}`, "vps", "bot: cis fm wait; mac: cis", "off")
 	want(`{"action":"pause","gate":{"paused":true}}`, "vps paused", "bot: cis fm wait; mac: cis", "off")
 	want(`{"action":"keep","gate":{"account":"cis","weekly":15,"short":15}}`, "vps paused", "bot: cis fm wait; mac: cis", "codex:cis=15")
 	want(`{"action":"keep","gate":{"account":"cis","weekly":20,"short":10}}`, "vps paused", "bot: cis fm wait; mac: cis", "codex:cis/5h=10, codex:cis/weekly=20")
@@ -150,6 +152,7 @@ func TestCodexGatePage(t *testing.T) {
 	for _, bad := range []string{
 		`{"action":"host","gate":{"host":"-x"}}`,
 		`{"action":"program","gate":{"program":"bot","accounts":["wait"]}}`,
+		`{"action":"program","gate":{"program":"bot","accounts":["strict"]}}`,
 		`{"action":"program","gate":{"program":"a; b: cis","accounts":[]}}`,
 		`{"action":"keep","gate":{"account":"cis","weekly":60,"short":60}}`,
 		`{"action":"keep","gate":{"account":"cis","weekly":5}}`,

@@ -624,6 +624,7 @@ C('codex-gate', "Codex page, at the gate: which programs on another machine use 
 C('gate-pause', 'Codex page: stop every program, or let them go on', () => click('gate-pause'), tagged('gate-pause', 'the Codex page'));
 C('gate-program-add', 'Codex page: add a program', () => click('gate-program-add'), tagged('gate-program-add', 'the Codex page'));
 C('gate-program-pause', 'Codex page: stop the program in focus, or let it go on', () => focusedClick('[data-program]', 'gate-program-pause'), tagged('gate-program-pause', 'the Codex page'));
+C('gate-program-strict', 'Codex page: the program in focus: pass on only what the gate knows (strict), or everything but connected apps and locations', () => focusedClick('[data-program]', 'gate-program-strict'), tagged('gate-program-strict', 'the Codex page'));
 C('gate-program-remove', 'Codex page: remove the program in focus (asks to confirm)', () => focusedClick('[data-program]', 'gate-program-remove'), tagged('gate-program-remove', 'the Codex page'));
 C('node-delete', 'Delete this project, run or role, with everything under it, into the bin (shows what it takes, asks to confirm)', () => click('node-delete'), tagged('node-delete', 'a node page'));
 C('spend-days-7', 'Spend: show the last 7 days', () => click('spend-days-7'), tagged('spend-days-7', 'the Spend page'));

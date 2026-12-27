@@ -8,7 +8,7 @@
   import { failed } from '../lib/errors.svelte.js';
   import { toast } from '../lib/toast.svelte.js';
   import { off, BUSY } from '../lib/why.js';
-  import { day, loginState, programState, share, usedText } from '../lib/gate.js';
+  import { day, loginState, programState, refusals, share, usedText } from '../lib/gate.js';
 
   let { stamp = '' } = $props();
   let doc = $state.raw(/** @type {any} */ (null));
@@ -57,7 +57,7 @@
       busy = false;
     }
   }
-  const save = (p, over, said) => act('program', { program: p.name, accounts: p.accounts.map((a) => a.name), wait: p.wait, paused: p.paused, ...over }, said);
+  const save = (p, over, said) => act('program', { program: p.name, accounts: p.accounts.map((a) => a.name), wait: p.wait, strict: p.strict, paused: p.paused, ...over }, said);
   function move(p, i, by) {
     const names = p.accounts.map((a) => a.name);
     [names[i], names[i + by]] = [names[i + by], names[i]];
@@ -214,9 +214,20 @@
               </select>
             {/if}
           </div>
+          <label class="strict small">
+            <input type="checkbox" data-cmd="gate-program-strict" checked={p.strict} disabled={busy} onchange={(e) => {
+              const box = e.currentTarget;
+              save(p, { strict: box.checked }, box.checked ? `${p.name} is strict within a minute.` : `${p.name} is open again within a minute.`).then((ok) => ok || (box.checked = p.strict));
+            }} />
+            <span><b>Strict:</b> <span class="faint">pass on only what the gate knows</span></span>
+          </label>
+          {#each refusals(doc, p.name) as line}<p class="small faint">Turned down: {line}</p>{/each}
         </li>
       {/each}
     </ul>
+    {#if doc.programs.length}
+      <p class="faint small">The gate normally passes on everything except connected apps and your location. Strict also refuses what it doesn't know, such as a new way to connected apps. But a new version of Codex may then be refused until the gate knows it.</p>
+    {/if}
     <form
       class="now"
       onsubmit={(e) => {
@@ -304,5 +315,11 @@
     background: var(--blocked);
     color: #fff;
     border-color: var(--blocked);
+  }
+  .strict {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    margin-top: 8px;
   }
 </style>

@@ -131,6 +131,7 @@ func (g *gate) serve(w http.ResponseWriter, r *http.Request) {
 		accounts = append(accounts, map[string]any{"name": a, "expires": tok.Expires, "trouble": g.trouble})
 	}
 	st["accounts"] = accounts
+	st["refused"] = []any{map[string]any{"program": "Not A Name", "what": "x"}, map[string]any{"program": "bot", "what": "strict: unknown\x1b tool \"x\"", "times": 2, "last": 1}}
 	json.NewEncoder(w).Encode(st)
 }
 
@@ -254,6 +255,9 @@ func TestPassKeepsTheGateInStep(t *testing.T) {
 	}
 	if len(mem.State.Accounts) != 2 {
 		t.Errorf("the state kept a bad name: %+v", mem.State.Accounts)
+	}
+	if r := mem.State.Refused; len(r) != 1 || r[0].What != `strict: unknown tool "x"` || r[0].Times != 2 {
+		t.Errorf("refused: %+v", r)
 	}
 
 	// Nothing secret or personal is in the arguments or the memory.

@@ -2492,6 +2492,14 @@ of `quota.reserve`; name the machine as the desk does.
 - **Accounts in order.** A program moves on to the next account when one is
   spent, and stays there; with `wait` it waits for its first one. An account
   that is not listed for a program is not allowed there.
+- **Strict or open.** By default the gate passes on whatever a program sends,
+  except what it knows to reach connected apps or to tell your location. With
+  the word `strict` after the accounts (`mac: cis strict`, or **Strict** on the
+  page) it passes on only what it knows Codex to send and refuses the rest, so
+  a way to connected apps that OpenAI adds later is refused too. A new version
+  of Codex, or another program, may then be refused until the gate knows it;
+  the page shows what was turned down in the last week. The gate must know this
+  mode: one that does not refuses the rules.
 - **Limits.** A program stops when an account's window is used up to what
   the reserve keeps free, whoever used it: ChatGPT reports only the total. The
   most specific entry of the reserve counts (Quota reserve), so one for an app

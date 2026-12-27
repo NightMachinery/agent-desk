@@ -8,11 +8,11 @@ import (
 )
 
 func TestPlanBecomesTheGatesDocument(t *testing.T) {
-	p := plan(t, "vps", "mac: plus wait; bot: cis, fm ; idle: paused;",
+	p := plan(t, "vps", "mac: plus wait; bot: cis, fm strict; idle: paused;",
 		"codex:plus=35, codex:all/5h=20, codex:plus@vps.mac/5h=0~2026-12-01T11:00Z, codex:fm@scion=50 claude:all=40")
 	b, _ := json.Marshal(p.Rules(t0))
 	want := `{"revision":0,"paused":false,"programs":{` +
-		`"bot":{"paused":false,"when_spent":"move","accounts":[{"name":"cis","weekly":100,"short":80},{"name":"fm","weekly":100,"short":80}]},` +
+		`"bot":{"paused":false,"when_spent":"move","accounts":[{"name":"cis","weekly":100,"short":80},{"name":"fm","weekly":100,"short":80}],"strict":true},` +
 		`"idle":{"paused":true,"when_spent":"move","accounts":[]},` +
 		`"mac":{"paused":false,"when_spent":"wait","accounts":[{"name":"plus","weekly":65,"short":100}]}}}`
 	if string(b) != want {

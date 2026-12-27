@@ -102,6 +102,7 @@ type gateAct struct {
 	Program  string   `json:"program"`
 	Accounts []string `json:"accounts"`
 	Wait     bool     `json:"wait"`
+	Strict   bool     `json:"strict"`
 	// keep: the shares of Account kept free, for Program or everywhere; none
 	// takes the entry away. Hours is how long it stands, 0 for good.
 	Account string   `json:"account"`
@@ -154,7 +155,7 @@ func (s *server) apiGateAct(app *App, body request) (any, error) {
 		plan.Where.Paused = act.Paused
 		return map[string]string{}, set("codex.gate", plan.Where.String())
 	case "program":
-		p := codexgate.Program{Name: act.Program, Accounts: act.Accounts, Wait: act.Wait, Paused: act.Paused}
+		p := codexgate.Program{Name: act.Program, Accounts: act.Accounts, Wait: act.Wait, Strict: act.Strict, Paused: act.Paused}
 		if at >= 0 {
 			plan.Programs[at] = p
 		} else {
@@ -164,8 +165,9 @@ func (s *server) apiGateAct(app *App, body request) (any, error) {
 		// A name that is one of the setting's words would change its meaning.
 		if back, err := codexgate.ParsePrograms(value); err != nil {
 			return nil, err
-		} else if codexgate.FormatPrograms(back) != value || len(back) != len(plan.Programs) || slices.Contains(act.Accounts, "wait") || slices.Contains(act.Accounts, "paused") {
-			return nil, usagef("wait and paused cannot be an account's name here")
+		} else if codexgate.FormatPrograms(back) != value || len(back) != len(plan.Programs) ||
+			slices.ContainsFunc(act.Accounts, func(a string) bool { return slices.Contains(codexgate.Words, a) }) {
+			return nil, usagef("%s cannot be an account's name here", strings.Join(codexgate.Words, ", "))
 		}
 		return map[string]string{}, set("codex.programs", value)
 	case "program-remove":

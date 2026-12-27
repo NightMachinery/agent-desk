@@ -147,6 +147,7 @@ type State struct {
 	Stopped  bool           `json:"stopped"` // by the gate's own switch
 	Accounts []AccountState `json:"accounts"`
 	Programs []ProgramState `json:"programs"`
+	Refused  []Refusal      `json:"refused,omitempty"`
 }
 
 // AccountState is one account at the gate.
@@ -179,6 +180,14 @@ type ProgramState struct {
 	Until   int64  `json:"until,omitempty"`
 }
 
+// Refusal is something the gate did not pass on, the latest first.
+type Refusal struct {
+	Program string `json:"program"`
+	What    string `json:"what"`
+	Times   int    `json:"times"`
+	Last    int64  `json:"last"`
+}
+
 // readState reads a state the gate sent, dropping entries whose names are
 // not names.
 func readState(b []byte) (State, error) {
@@ -198,6 +207,12 @@ func readState(b []byte) (State, error) {
 		if nameRE.MatchString(p.Name) && len(st.Programs) < 100 {
 			p.Account, p.Blocked = clean(p.Account, 32), clean(p.Blocked, 40)
 			st.Programs = append(st.Programs, p)
+		}
+	}
+	for _, f := range raw.Refused {
+		if nameRE.MatchString(f.Program) && len(st.Refused) < 50 {
+			f.What = clean(f.What, 120)
+			st.Refused = append(st.Refused, f)
 		}
 	}
 	return st, nil

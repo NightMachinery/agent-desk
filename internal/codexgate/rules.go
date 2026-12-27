@@ -45,13 +45,16 @@ type Program struct {
 	Accounts []string `json:"accounts"`
 	// Wait: it stays with its first account and waits when that is spent,
 	// instead of moving on to the next.
-	Wait   bool `json:"wait,omitempty"`
+	Wait bool `json:"wait,omitempty"`
+	// Strict: the gate passes on only what it knows Codex to send, instead of
+	// everything but what it knows to be harmful.
+	Strict bool `json:"strict,omitempty"`
 	Paused bool `json:"paused,omitempty"`
 }
 
 // ParsePrograms reads codex.programs: programs separated by semicolons, each
-// a name, a colon, and its accounts in order; the words wait and paused may
-// follow. "mac: plus wait; bot: cis fm". "off" is no program.
+// a name, a colon, and its accounts in order; the words wait, strict and
+// paused may follow. "mac: plus wait; bot: cis fm". "off" is no program.
 func ParsePrograms(value string) ([]Program, error) {
 	out := []Program{}
 	if v := strings.TrimSpace(value); v == "" || v == "off" {
@@ -74,6 +77,8 @@ func ParsePrograms(value string) ([]Program, error) {
 			switch {
 			case w == "wait":
 				p.Wait = true
+			case w == "strict":
+				p.Strict = true
 			case w == "paused":
 				p.Paused = true
 			case !nameRE.MatchString(w):
@@ -102,6 +107,7 @@ type ProgramRules struct {
 	Paused    bool    `json:"paused"`
 	WhenSpent string  `json:"when_spent"` // move or wait
 	Accounts  []Grant `json:"accounts"`
+	Strict    bool    `json:"strict,omitempty"` // only when set: an older gate refuses a field it does not know
 }
 
 // Grant lets a program use an account until that much of a window is used,
@@ -145,7 +151,7 @@ func (p Plan) StopAt(program, alias, window string, now time.Time) (int, string)
 func (p Plan) Rules(now time.Time) Rules {
 	r := Rules{Paused: p.Where.Paused, Programs: map[string]ProgramRules{}}
 	for _, prog := range p.Programs {
-		pr := ProgramRules{Paused: prog.Paused, WhenSpent: "move", Accounts: []Grant{}}
+		pr := ProgramRules{Paused: prog.Paused, WhenSpent: "move", Accounts: []Grant{}, Strict: prog.Strict}
 		if prog.Wait {
 			pr.WhenSpent = "wait"
 		}
@@ -171,6 +177,9 @@ func (p Plan) Accounts() []string {
 	return slices.Compact(out)
 }
 
+// Words are what ParsePrograms reads as more than an account's name.
+var Words = []string{"wait", "strict", "paused"}
+
 // String writes the place in codex.gate's form.
 func (w Where) String() string {
 	switch {
@@ -192,6 +201,9 @@ func FormatPrograms(programs []Program) string {
 		words := append([]string{p.Name + ":"}, p.Accounts...)
 		if p.Wait {
 			words = append(words, "wait")
+		}
+		if p.Strict {
+			words = append(words, "strict")
 		}
 		if p.Paused {
 			words = append(words, "paused")

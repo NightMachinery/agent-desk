@@ -181,6 +181,7 @@ type GateView struct {
 type GateProgram struct {
 	Name     string        `json:"name"`
 	Wait     bool          `json:"wait"`
+	Strict   bool          `json:"strict"`
 	Paused   bool          `json:"paused"`
 	Accounts []GateAccount `json:"accounts"`
 }
@@ -198,7 +199,7 @@ type GateAccount struct {
 func gateViewOf(plan codexgate.Plan, m codexgate.Memory, now time.Time) GateView {
 	v := GateView{Host: plan.Where.Host, Paused: plan.Where.Paused, Programs: []GateProgram{}, Gate: m}
 	for _, p := range plan.Programs {
-		gp := GateProgram{Name: p.Name, Wait: p.Wait, Paused: p.Paused, Accounts: []GateAccount{}}
+		gp := GateProgram{Name: p.Name, Wait: p.Wait, Strict: p.Strict, Paused: p.Paused, Accounts: []GateAccount{}}
 		for _, alias := range p.Accounts {
 			acc := GateAccount{Name: alias}
 			acc.Weekly, acc.WeeklyFrom = plan.StopAt(p.Name, alias, "weekly", now)
@@ -248,6 +249,9 @@ func (a *App) cmdCodexGate(args []string) error {
 		var notes []string
 		if p.Wait {
 			notes = append(notes, "waits when its account is spent")
+		}
+		if p.Strict {
+			notes = append(notes, "strict: only what the gate knows")
 		}
 		if p.Paused {
 			notes = append(notes, "paused")

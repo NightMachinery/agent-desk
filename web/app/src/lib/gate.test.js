@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loginState, programState, share, usedText } from './gate.js';
+import { loginState, programState, refusals, share, usedText } from './gate.js';
 
 const now = 1_800_000_000_000;
 const doc = (over = {}) => ({
@@ -36,4 +36,17 @@ test('shares and usage', () => {
   const d = doc({ gate: { state: { accounts: [{ name: 'a', windows: [{ minutes: 300, used: 2.4 }, { minutes: 10080, used: 13 }] }] } } });
   assert.equal(usedText(d, 'a'), '2% of 5 hours, 13% of the week');
   assert.equal(usedText(d, 'b'), '');
+});
+
+test('what was turned down shows for its program, a week long', () => {
+  const s = now / 1000;
+  const d = doc({ gate: { state: { refused: [
+    { program: 'bot', what: 'strict: unknown tool "x"', times: 2, last: s - 60 },
+    { program: 'mac', what: 'a remote tool', times: 1, last: s - 60 },
+    { program: 'bot', what: 'old', times: 1, last: s - 8 * 86400 },
+  ] } } });
+  const got = refusals(d, 'bot', now);
+  assert.equal(got.length, 1);
+  assert.match(got[0], /^strict: unknown tool "x", 2 times, last /);
+  assert.deepEqual(refusals(doc(), 'bot', now), []);
 });

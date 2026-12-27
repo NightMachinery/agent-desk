@@ -38,6 +38,15 @@ export function programState(doc, name, now = Date.now()) {
   return { text: at.key_used ? `last used ${day(at.key_used * 1000)}` : 'ready, not used yet', bad: false };
 }
 
+/** What the gate did not pass on for a program in the last week, the latest
+ * first, three at most. */
+export function refusals(doc, name, now = Date.now()) {
+  return (doc.gate?.state?.refused ?? [])
+    .filter((r) => r.program === name && r.last * 1000 > now - 7 * 86400_000)
+    .slice(0, 3)
+    .map((r) => `${r.what}${r.times > 1 ? `, ${r.times} times` : ''}, last ${day(r.last * 1000)}`);
+}
+
 /** How much is used of an account's windows, as the gate last read it. */
 export function usedText(doc, alias) {
   const ws = doc.gate?.state?.accounts?.find((a) => a.name === alias)?.windows ?? [];

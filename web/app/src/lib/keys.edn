@@ -426,4 +426,4 @@
            :frozen-discard                          ; by name only, beside Copy all
            :bin-restore :bin-purge                  ; the same, on the Bin page
            :storage-clean :storage-daily :storage-restore ; and on the Storage page
-           :gate-pause :gate-program-add :gate-program-pause :gate-program-remove]} ; and on the Codex page
+           :gate-pause :gate-program-add :gate-program-pause :gate-program-remove :gate-program-strict]} ; and on the Codex page
