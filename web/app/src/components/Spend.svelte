@@ -177,14 +177,7 @@
                  nothing about what is left, so no "of $N" and no meter. -->
             <div class="hero" class:blocked={seat.credit.remaining <= 0}>{moneyTenth(seat.credit.remaining)}</div>
             <div class="faint small">credit left</div>
-            {#if seat.credit.spent_today != null}
-              <div class="spent">
-                <span><b>{moneyTenth(seat.credit.spent_today)}</b> today</span>
-                <span><b>{moneyTenth(seat.credit.spent_week)}</b> this week</span>
-                <span><b>{moneyTenth(seat.credit.spent_month)}</b> this month</span>
-              </div>
-              <div class="faint small">Account-wide, UTC days.</div>
-            {/if}
+            {@render spent(seat.credit)}
             {#if seat.balance && !seat.balance.exact}
               <div class="faint small">Counted from the {money(seat.balance.entered)} you entered on {day(seat.balance.at)}. Enter it again after a top-up.</div>
             {/if}
@@ -192,6 +185,7 @@
             <!-- No credit to show: no key yet, no balance entered, or a refusal
                  (the notice below says which). -->
             <div class="hero verdict">{(seat.credentials ?? []).includes('openai-balance') ? 'Balance unknown' : seat.notice ? 'No reading' : 'Not connected'}</div>
+            {@render spent(seat.spend)}
           {:else if seat.quota}
             {@const left = Math.max(0, 100 - seat.quota.used_percent)}
             <div class="hero" class:blocked={seat.verdict === 'blocked'}>{Math.floor(left)}% left</div>
@@ -342,6 +336,17 @@
   <ConnectDialog connector={CONNECTORS[connecting.name]} status={creds[connecting.name] ?? null} mode={connecting.mode} host={credsHost}
     onclose={() => (connecting = null)} onchange={connected} />
 {/if}
+
+{#snippet spent(c)}
+  {#if c?.spent_today != null}
+    <div class="spent">
+      <span><b>{moneyTenth(c.spent_today)}</b> today</span>
+      <span><b>{moneyTenth(c.spent_week)}</b> this week</span>
+      <span><b>{moneyTenth(c.spent_month)}</b> this month</span>
+    </div>
+    <div class="faint small">Account-wide, UTC days.</div>
+  {/if}
+{/snippet}
 
 <style>
   .spend-page {

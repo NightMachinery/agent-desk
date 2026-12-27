@@ -212,6 +212,10 @@ func mergeHubSpend(local spendResponse, hubDoc json.RawMessage, host string) (sp
 		if credit != nil {
 			mine["credit"] = credit
 		}
+		// The hub's spend while it knows no balance.
+		if sp, ok := hs["spend"]; ok {
+			mine["spend"] = sp
+		}
 		// What the hub's credit is counted from, and which of its settings
 		// its tile offers (the OpenAI balance, once a key is there).
 		if b, ok := hs["balance"]; ok {
