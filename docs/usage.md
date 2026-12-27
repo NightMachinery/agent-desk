@@ -2495,6 +2495,9 @@ of `quota.reserve`; name the machine as the desk does.
   before it sends anything, and every 30 minutes: an account with a connected
   app stays here, and one that gets an app is removed from the gate. The apps
   OpenAI gives every account do not count.
+  While the hub is off, or ChatGPT does not say, the check does not happen:
+  an account the gate has stays there, at most until its token ends, and
+  nothing new is sent.
 - **In step.** A change reaches the gate within about a minute, and the hub
   looks at the gate every 5 minutes. Rules go first, so access you take away
   ends before anything else happens. With the hub off, the gate works on by

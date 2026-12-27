@@ -186,7 +186,8 @@ func (p Pass) account(ctx context.Context, alias string, at AccountState, known 
 	}
 	if len(seen.Connected) > 0 {
 		mem.Problems[alias] = "kept off the gate: a login there could open " + strings.Join(seen.Connected, ", ")
-		if known && sent.Whose != "" {
+		// Also one this machine does not remember sending: its memory can be lost.
+		if known {
 			if err := p.Client.deleteAccount(ctx, alias); err != nil && !gone(err) {
 				return false, err
 			}

@@ -428,6 +428,11 @@ func TestPassKeepsConnectedAppsAway(t *testing.T) {
 	run("delete cis")
 	now, apps.who = now.Add(appsEvery), nil
 	run("put cis", "put fm")
+	// Also when what was sent is forgotten here (the memory's file is gone).
+	apps.who, mem = map[string]bool{"ann": true}, Memory{}
+	run("rules", "delete cis", "put fm")
+	now, apps.who = now.Add(appsEvery), nil
+	run("put cis")
 
 	// While the apps are unknown, nothing new is sent and nothing is taken away.
 	apps.broken = true
