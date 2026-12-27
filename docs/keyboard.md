@@ -248,7 +248,7 @@ swallows the next key, so it never runs a short key by accident.
 - A task: `s` ask where it stands, `d` done, `D` drop, `x` drop with a
   reason, `z` defer, `Z` defer for quota, `u` undefer, `o` reopen with a
   note, `l` start an agent on it.
-- A deliverable: `o` open its link, `g` download its file, `w` Works: send
+- A deliverable: `o` open its link or HTML report, `g` download its file, `w` Works: send
   with "This worked." in front, and mark it read, `d` Dismiss: mark it
   read without sending anything (`d` alone does the same).
 - A question asking for the screen: `y` grant, `a` approve at a later time

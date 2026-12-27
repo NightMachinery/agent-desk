@@ -77,6 +77,7 @@ func (a *App) attachRefs(o opts, needCaption bool) ([]media.Ref, error) {
 		if err != nil {
 			return nil, err
 		}
+		a.warnPage(r)
 		refs = append(refs, r)
 	}
 	return refs, nil
@@ -263,11 +264,13 @@ func (a *App) gc(days int, dry bool) (int, int64, error) {
 }
 
 // MediaView is an attachment as the dashboard shows it. URL is relative to
-// the dashboard; Gone says why a file is not here.
+// the dashboard; Gone says why a file is not here. Page is where an HTML
+// file opens in the browser; its URL downloads it.
 type MediaView struct {
 	media.Ref
 	Kind string `json:"kind"`
 	URL  string `json:"url,omitempty"`
+	Page string `json:"page,omitempty"`
 	Path string `json:"path,omitempty"`
 	Gone string `json:"gone,omitempty"`
 	Size string `json:"size_text"`
@@ -283,6 +286,9 @@ func (a *App) mediaViews(d *desk.Desk, e store.Event) []MediaView {
 			v.URL, v.Path = "api/media/"+r.File(), r.Path(a.Home)
 			if v.Kind == "file" {
 				v.URL += "?name=" + url.QueryEscape(r.Name)
+			}
+			if r.Page() {
+				v.Page = pageURL(r)
 			}
 		case days > 0 && collectable(d, e, time.Duration(days)*24*time.Hour):
 			v.Gone = fmt.Sprintf("deleted %d days after the item was read or answered (media_keep_days)", days)

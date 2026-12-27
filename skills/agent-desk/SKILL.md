@@ -211,6 +211,10 @@ section with an Open or Download button:
     Checked on the emulator (API 35): login, sync and the new switch.
     D
 
+- An attached `.html` report opens as a page on the desk, so it needs no
+  server. Make it one self-contained file (inline scripts and styles, `data:`
+  images): the page can load nothing else, and `localStorage` throws. A
+  report of several files needs `--url`.
 - Give `--url`, `--attach`, or both; with neither it is a `tell`. `--url`
   is a web address or an app link the user's machine handles, such as
   `myapp://open?path=~/x.pdf&page=3`; the dashboard's Open button hands an

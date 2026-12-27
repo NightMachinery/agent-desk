@@ -350,8 +350,8 @@ heading picks what it lists, per device: **Unread latest** (the default: the
 newest of each key, while unread), **Latest** (the newest of each key, read
 or not) or **All** (every one, replaced ones too); `SPC t d` switches, and
 `agent-desk show --deliverables unread|latest|all` does the same in the
-terminal. The item page shows a large **Open** button for the link and a
-download button per file. A web link opens in a new tab; an app link opens
+terminal. The item page shows a large **Open** button for the link, one for
+each HTML file, and a download button per file. A web link opens in a new tab; an app link opens
 in place, so the browser hands it to its app on the machine you are at (on a
 phone without that app, use the download button). The dashboard checks the
 scheme again before it shows the button, as items can come from other hosts
@@ -369,7 +369,7 @@ have nothing to tell the agent about: it marks it read and sends nothing,
 with Undo in its toast. It does not defer the deliverable as well: read, it
 already leaves the Deliverables section's default view and auto-navigation,
 and Defer (its own button) is for what you mean to come back to.
-On the keyboard: `, o` opens the link, `, g` downloads the file, `, d` is
+On the keyboard: `, o` opens the link or the HTML report, `, g` downloads the file, `, d` is
 Dismiss (so is `d`), `, w` is
 Works (`,` or `SPC m` starts the keys only the open item has). Their notify class is `deliverable` (desktop: the
 machine it came from; phone when away), set in Settings like any other. A done report from a run's root coordinator marks
@@ -389,11 +389,31 @@ shows:
 
 Up to 8 files per item. Images may be 10 MB, audio 50 MB, video 100 MB and
 anything else 25 MB. The dashboard shows images and plays audio and video
-(mp4, webm, mov); every other file is a download under its own name, never
-opened in the page. A file of a type the desk does not know is kept as
-`application/octet-stream`. The desk copies each file into `<store>/media/`,
+(mp4, webm, mov), and opens an HTML file as a page (see HTML reports,
+below); every other file is a download under its own name. A file of a type
+the desk does not know is kept as `application/octet-stream`. The desk copies each file into `<store>/media/`,
 named by its content hash, so the agent may delete its own copy. The inbox,
 `show` and the ledger list each file with its caption and path.
+
+**HTML reports.** An attached `.html` or `.htm` file has an **Open** link
+(on a deliverable, the large Open button) that shows it as a page in a new
+tab, at an address of the desk you can bookmark, for as long as the desk
+keeps the file. A Download link sits beside it. The page runs in an origin of its own and
+loads nothing from the network, so a report's scripts cannot read the desk
+or act on it as you. For whoever writes one:
+
+- The file must be **self-contained**: scripts and styles inline, images as
+  `data:` addresses. Anything from a CDN or from a file beside it is
+  blocked, and attaching such a file prints a warning naming what will be
+  missing.
+- Scripts, charts, dialogs, in-page links, downloads made by the page, and
+  links to other sites work. Give links to other sites
+  `target="_blank"`, so the report stays open.
+- There are no cookies and no storage: `localStorage` throws, so wrap it in
+  `try`.
+
+A report of several files, or one that needs a server, belongs on a web
+server of its own; file it with `--url`.
 
 **Files inline.** The text can show a file where it discusses it:
 `![the portrait layout](att:1)` names the first file attached, and
@@ -401,7 +421,7 @@ named by its content hash, so the agent may delete its own copy. The inbox,
 the body and in a choice's question text, option label and detail, also for
 a response shown inside a conversation and a task's brief. The
 dashboard puts the image (which opens in the viewer), the audio or video
-player, or a download link at that place, and leaves that file out of the
+player, a link that opens an HTML report, or a download link at that place, and leaves that file out of the
 list under the text. Any other image source, and an `att:` reference to no
 file, shows as its text in brackets, so an item never loads an image from
 elsewhere. In the viewer, the caption wraps on a line of its own above the

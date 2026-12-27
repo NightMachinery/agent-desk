@@ -9,6 +9,11 @@ const media = [
   { kind: 'image', url: '', name: 'gone.png', caption: 'gone' },
 ];
 
+test('an att: HTML report opens as a page', () => {
+  const html = markdown('![the guide](att:1)', { media: [{ kind: 'file', url: 'api/media/a.bin?name=g.html', page: 'page/a/g.html', name: 'g.html', caption: 'g' }] });
+  assert.match(html, /<a class="att-inline file" href="\.\/page\/a\/g\.html" target="_blank" rel="noopener">the guide<\/a>/);
+});
+
 test('an att: image shows the attachment it names, by place or by name', () => {
   const html = markdown('A ![the portrait](att:1) B ![](att:b.mp3) C ![v](att:3)', { media });
   assert.match(html, /<img src="\.\/media\/a\.png" alt="the portrait"[^>]* data-att="0">/);

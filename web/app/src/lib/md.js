@@ -93,6 +93,7 @@ function inlineMedia(tokens, i, opts, env) {
     case 'video':
       return `<video class="att-inline" controls preload="metadata" src="${url}" title="${label}"></video>`;
   }
+  if (m.page) return `<a class="att-inline file" href="${escapeHTML('./' + m.page)}" target="_blank" rel="noopener">${label}</a>`;
   return `<a class="att-inline file" href="${url}" download="${escapeHTML(m.name)}">${label}</a>`;
 }
 

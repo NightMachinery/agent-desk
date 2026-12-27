@@ -212,6 +212,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /api/prefs", s.apiPrefs)
 	mux.HandleFunc("GET /api/keys", s.apiKeys)
 	mux.HandleFunc("GET /api/media/{file}", s.apiMedia)
+	mux.HandleFunc("GET /page/{sha}/{name}", s.page)
 	mux.HandleFunc("POST /api/pref", s.write(s.apiPref))
 	mux.HandleFunc("POST /api/upload", s.apiUpload)
 	mux.HandleFunc("POST /api/answer", s.action(s.apiAnswer))

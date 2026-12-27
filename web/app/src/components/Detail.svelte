@@ -708,9 +708,14 @@
             <span class="faint">Not offered to open: {e.meta.url} is neither a web address nor an app link.</span>
           {/if}
           {#each files as m (m.sha256)}
+            {#if m.page}
+              <a data-cmd="deliverable-open" class="btn big" class:primary={!openURL} href={'./' + m.page} target="_blank" rel="noopener" title={m.caption}
+                ><Icon name="link" /> Open <span class="name">{m.name}</span></a
+              >
+            {/if}
             {#if m.url}
-              <a data-cmd="deliverable-download" class="btn big" class:primary={!openURL} href={'./' + m.url} download={m.name} title={m.caption}
-                ><Icon name="download" /> <span class="name">{m.name}</span> <span class="size">{m.size_text}</span></a
+              <a data-cmd="deliverable-download" class="btn big" class:primary={!openURL && !m.page} href={'./' + m.url} download={m.name} title={m.caption}
+                ><Icon name="download" /> <span class="name">{m.page ? 'Download' : m.name}</span> <span class="size">{m.size_text}</span></a
               >
             {:else}
               <span class="faint">{m.name}: {m.gone}</span>

@@ -127,6 +127,14 @@ func (r Ref) Kind() string { return KindOf(r.MIME) }
 // Package reports whether the file is an app package, a build to install.
 func (r Ref) Package() bool { return exts[r.MIME] == ".apk" }
 
+// Page reports whether the file is an HTML page, which the dashboard opens.
+// It goes by the name: HTML is stored as Generic, so desks of any version
+// exchange it, and media/<file> never serves it as a page.
+func (r Ref) Page() bool {
+	ext := strings.ToLower(filepath.Ext(r.Name))
+	return r.MIME == Generic && (ext == ".html" || ext == ".htm")
+}
+
 // KindOf is the Kind of type mimeType.
 func KindOf(mimeType string) string {
 	switch k, _, _ := strings.Cut(mimeType, "/"); k {
