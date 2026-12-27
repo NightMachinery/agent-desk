@@ -122,6 +122,7 @@
   "SPC i v" :voice-toggle
   "M-'"     :voice-toggle
   "SPC i r" :voice-recordings
+  "SPC i @" :insert-agent-id
   "SPC i n" :notify-menu
   "SPC i s" :send-menu
   "SPC i x" :draft-discard
@@ -311,6 +312,7 @@
  {"M-x"     :m-x
   "M-'"     :voice-toggle
   "M-a"     :task-at
+  "C-r a"   :insert-agent-id
   "M-DEL"   :kill-word-backward}
 
  ; The context maps hold the keys typed after the localleader (, or SPC m):

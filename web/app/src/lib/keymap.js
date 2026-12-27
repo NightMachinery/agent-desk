@@ -283,6 +283,17 @@ function insert() {
   syncMode();
   el.scrollIntoView({ block: 'nearest' });
 }
+/** Types "@@" in the text box being written in, else in the one `i` goes
+ * to: it opens the list of agents (components/AgentMention.svelte). */
+function insertAgentId(retry = true) {
+  const here = () => /** @type {HTMLTextAreaElement | null} */ (document.activeElement?.matches('[data-mention]') ? document.activeElement : null);
+  if (!here() && retry) insert();
+  const el = here();
+  // A node's message box opens a moment later (focusComposer).
+  if (!el) return retry ? void setTimeout(() => insertAgentId(false), 150) : undefined;
+  const glued = /[\w@+]$/.test(el.value.slice(0, el.selectionStart ?? 0));
+  document.execCommand('insertText', false, glued ? ' @@' : '@@');
+}
 function message() {
   if (document.getElementById('reply-box')) return focusBox('reply-box');
   focusComposer();
@@ -715,6 +726,7 @@ C('message', 'Message its agent', message);
 C('reply-to-cancel', 'Message: stop replying to a thread entry (send about the open item)', () => click('reply-to-cancel'), tagged('reply-to-cancel', 'a reply started with an entry\'s reply button'));
 C('compose', 'Write in the first message box', focusComposer);
 C('insert', 'Back into the selected field (the one Esc left), else the first message box', insert);
+C('insert-agent-id', "Insert an agent's id in the text box, picked from a list (or type @@)", () => insertAgentId());
 C('kill-word-backward', 'In a text box: delete the blanks, the line break, or the word or punctuation before the cursor (as in Doom)', () => void killBackward(document.activeElement), { palette: false });
 C('choices-back', 'Back to the options of the open question: the first one still unanswered', () => click('choices-back', 'No options off screen'), tagged('choices-back', 'an open question whose options are off screen'));
 C('take', 'Take the recommendation or the default', () => click('quick', 'Not an open question'), tagged('quick', 'an open question with a recommendation or default'));

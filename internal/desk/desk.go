@@ -912,6 +912,36 @@ type Node struct {
 	finished bool // this agent node has a done after its latest join
 	joined   bool
 	paseo    string // the Paseo agent of its latest join, on this machine
+	// The Paseo agent of its latest join on any machine, and that machine.
+	holder, holderHost string
+}
+
+// HeldNode is a node whose work is not finished, with the Paseo agent that
+// holds it (on any machine).
+type HeldNode struct {
+	Path  string
+	Paseo string
+	Host  string
+	State string
+	Last  time.Time // of the last event beneath
+}
+
+// HeldNodes lists the unfinished nodes a Paseo agent holds, the one with
+// the newest event first.
+func (d *Desk) HeldNodes() []HeldNode {
+	var out []HeldNode
+	var walk func(ns []*Node)
+	walk = func(ns []*Node) {
+		for _, n := range ns {
+			if n.holder != "" && n.State != Finished && !Under(n.Path, SystemPrefix) {
+				out = append(out, HeldNode{Path: n.Path, Paseo: n.holder, Host: n.holderHost, State: n.State, Last: n.last})
+			}
+			walk(n.Children)
+		}
+	}
+	walk(d.Tree(Filter{}))
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Last.After(out[j].Last) })
+	return out
 }
 
 // Status is the node's status slot text, if any.
@@ -968,15 +998,16 @@ func (d *Desk) Tree(f Filter) []*Node {
 			joiner[node] = sessionOf(e)
 			n.joined = true
 			n.finished = false
+			n.holder, n.holderHost = paseoOf(e), e.Host
 			n.paseo = ""
 			if e.Host == d.Host {
-				n.paseo = paseoOf(e)
+				n.paseo = n.holder
 			}
 		case "leave":
 			// The session that held the node works elsewhere now: its
 			// Paseo agent no longer speaks for this node's state.
 			if sessionOf(e) == joiner[node] {
-				n.paseo = ""
+				n.paseo, n.holder = "", ""
 			}
 		case "done":
 			if e.ID > lastJoin[node] {

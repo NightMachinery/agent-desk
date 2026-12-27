@@ -100,6 +100,9 @@ type server struct {
 	provResp       []ProviderChoice
 	provAt         time.Time
 	provRefreshing bool
+	// Every machine's Paseo agents, for "@@" in a text box (agentpick.go).
+	agentsMu   sync.Mutex
+	agentLists map[string]*agentList
 	// The cached desk contains only store-derived state. Each request gets
 	// its own time and live statuses. readMu guards these fields only;
 	// loadMu lets one desk load run at a time, so a load in the background
@@ -238,6 +241,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /api/quota", s.apiQuota)
 	mux.HandleFunc("POST /api/quota", s.action(s.apiQuotaAct))
 	mux.HandleFunc("GET /api/providers", s.apiProviders)
+	mux.HandleFunc("GET /api/agents", s.apiAgents)
 	mux.HandleFunc("POST /api/agent", s.action(s.apiAgentAct))
 	mux.HandleFunc("GET /api/draft", s.apiDraft)
 	mux.HandleFunc("GET /api/drafts", s.apiDrafts)

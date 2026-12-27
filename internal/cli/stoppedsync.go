@@ -142,6 +142,7 @@ var remoteActions = map[string]bool{
 	"caretaker": true, "caretaker-release": true,
 	"login-start": true, "login-finish": true, "login-cancel": true, "login-status": true,
 	"codex-accounts": true, "codex-use": true, "codex-forget": true,
+	"agents": true,
 }
 
 // ownStopped is this machine's list, made again when it is older than
@@ -315,6 +316,8 @@ func (s *server) runAct(app *App, act stoppedAct) (string, error) {
 		return s.runLogin(act)
 	case "codex-accounts", "codex-use", "codex-forget":
 		return s.runCodexAct(app, act)
+	case "agents":
+		return s.agentsNote(app)
 	case "archive":
 		note, err := app.archiveAgent(act.Paseo)
 		// Read Paseo's records again: the page reloads after this, and its

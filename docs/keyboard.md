@@ -187,7 +187,8 @@ entry reuses the letter of its short key (`p` pins, so `SPC b p` pins).
 - `SPC i`: the message box: `i` write in it, `f` attach a file, `v` start or
   stop a voice recording (also `M-'`, which works while you type too, in
   any text box with a microphone: the one you are typing in), `r` pick a
-  recording to insert its transcript, `n` "Notify me", `s` "Send
+  recording to insert its transcript, `@` insert an agent's id (it types
+  `@@`, which you can do yourself; `C-r a` while you type), `n` "Notify me", `s` "Send
   how?", `x` discard the draft (with Undo; in the New task form, its draft),
   `c` stop replying to an entry, `a` in the New task form, pick where the
   task goes again (also `M-a`, which works while you type).

@@ -13,6 +13,7 @@
   import { toast } from '../lib/toast.svelte.js';
   import Sheet from './Sheet.svelte';
   import { VoiceBox } from '../lib/voicebox.svelte.js';
+  import AgentMention from './AgentMention.svelte';
   import VoiceButtons from './VoiceButtons.svelte';
   import VoiceNotes from './VoiceNotes.svelte';
   import { off } from '../lib/why.js';
@@ -313,6 +314,7 @@
     <div class="finished">Your default, {behaviorLabel[def].toLowerCase()}, is unavailable here: {defSupport.why}.</div>
   {/if}
   <textarea {id} class="input" rows="3" {placeholder} bind:this={textarea} bind:value={text} {onkeydown} {onpaste} onbeforeinput={voice.beforeinput} oncut={voice.oncut} disabled={busy}></textarea>
+  <AgentMention el={textarea} node={voiceNode} paseo={target?.paseo ?? ''} />
   <VoiceNotes {voice} {text} />
   {#if files.length}
     <ul class="files">

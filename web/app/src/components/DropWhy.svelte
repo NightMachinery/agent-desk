@@ -3,6 +3,7 @@
   // reasons (DROP_REASONS) or one you type. The reason is the drop note,
   // which the task shows ("Why it was dropped") and its agent is told
   // (taskchanges.go). keyed: the task page's arrow, which , x clicks.
+  import AgentMention from './AgentMention.svelte';
   import Sheet from './Sheet.svelte';
   import { tip } from '../lib/shortcuts.js';
   import { off } from '../lib/why.js';
@@ -11,6 +12,7 @@
   let { id = '', ondrop, keyed = false, busy = false } = $props();
   let open = $state(false);
   let why = $state('');
+  let box = $state();
   const title = $derived(tip('Drop it with a reason: inconclusive, not worth it, or your own', keyed ? 'task-drop-why' : ''));
   function pick(note) {
     open = false;
@@ -32,7 +34,8 @@
       <button data-keys="none" class="btn" onclick={() => pick(r)}>{r}</button>
     {/each}
     <form class="other" onsubmit={(e) => (e.preventDefault(), why.trim() && pick(why.trim()))}>
-      <input class="input" bind:value={why} placeholder="Or say why" aria-label={`Why drop ${id}`} autocomplete="off" />
+      <input class="input" bind:this={box} bind:value={why} placeholder="Or say why" aria-label={`Why drop ${id}`} autocomplete="off" />
+      <AgentMention el={box} />
       <button data-keys="none" class="btn small" type="submit" {...off('Drop it with this reason', [!why.trim(), 'Say why first'])}>Drop</button>
     </form>
   </div>

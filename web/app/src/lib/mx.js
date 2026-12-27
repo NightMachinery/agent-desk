@@ -48,15 +48,18 @@ function component(word) {
   return (hay, label) => hay.includes(w) || (re !== null && re.test(hay)) || initials(label).includes(w);
 }
 
+/** A test for query: does every word of it match hay, or label's initials? */
+export function matcher(query) {
+  const words = query.split(/\s+/).filter(Boolean).map(component);
+  return (hay, label) => words.every((m) => m(hay.toLowerCase(), label));
+}
+
 /** The items matching query, ordered: shorter labels first, ties as given. */
 export function narrow(items, query) {
-  const words = query.split(/\s+/).filter(Boolean).map(component);
-  if (!words.length) return items;
+  if (!query.trim()) return items;
+  const matches = matcher(query);
   return items
-    .filter((it) => {
-      const hay = `${it.label} ${it.name ?? ''} ${it.detail ?? ''} ${it.key ?? ''}`.toLowerCase();
-      return words.every((m) => m(hay, it.label));
-    })
+    .filter((it) => matches(`${it.label} ${it.name ?? ''} ${it.detail ?? ''} ${it.key ?? ''}`, it.label))
     .map((it, i) => ({ it, i }))
     .sort((a, b) => a.it.label.length - b.it.label.length || a.i - b.i)
     .map((x) => x.it);

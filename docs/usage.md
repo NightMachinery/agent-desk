@@ -1026,6 +1026,18 @@ character and cannot be followed by a digit. Write `\$` for a literal
 dollar. Math delimiters inside code stay literal. Copying a rendered
 formula to plain text gives its LaTeX source.
 
+**An agent's id** goes into any box you write in (a message, a new task, a
+question's note, a reason) with `@@`: it lists the agents, the most recently
+active first, and Enter, Tab or a tap puts the full id of the one picked in
+place of what you typed. The words after `@@` narrow the list, in any order.
+They match an agent's title, workspace, desk nodes, id, provider, model and
+machine, then its project and folder. `↑` and `↓` move, `Esc` closes the list
+and leaves the text. The list has every agent no other agent started and that
+is not archived, on this machine and the ones it syncs with, plus the agents
+that hold an unfinished node. The agent you are writing to is never first.
+`@@` right after a letter, or followed by a space (a diff's `@@ -1,3 +1,4 @@`),
+is left alone.
+
 The dashboard works without a mouse, in the style of Doom Emacs's evil
 mode: `j`/`k` through the list, a `SPC` leader with a which-key popup,
 `M-x`, `f` to click anything by its label, and ⌘/Ctrl+Enter to send. Press `?`

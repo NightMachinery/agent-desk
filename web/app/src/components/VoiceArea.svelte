@@ -9,9 +9,11 @@
   // fallback, so it may be bound to an array slot not filled yet (Choices).
   // node: where the recordings go ('' for none: the desk's own node).
   // inline puts the buttons beside the box, as icons; el (bindable) is the
-  // textarea. Other props go to the textarea.
+  // textarea. Other props go to the textarea. "@@" in it inserts an agent's
+  // id (AgentMention).
   import { onDestroy, untrack } from 'svelte';
   import { VoiceBox } from '../lib/voicebox.svelte.js';
+  import AgentMention from './AgentMention.svelte';
   import VoiceButtons from './VoiceButtons.svelte';
   import VoiceNotes from './VoiceNotes.svelte';
 
@@ -38,6 +40,7 @@
 <div class="voice-area" class:inline data-scope>
   <div class="row">
     <textarea bind:this={el} bind:value {disabled} {...rest} onbeforeinput={voice.beforeinput} oncut={voice.oncut} onpaste={paste}></textarea>
+    <AgentMention {el} {node} />
     {#if inline}<span class="btns"><VoiceButtons {voice} {node} why={[[disabled, 'Not now']]} what="your words here" /></span>{/if}
   </div>
   <VoiceNotes {voice} text={value} />

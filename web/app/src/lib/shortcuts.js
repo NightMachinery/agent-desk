@@ -131,6 +131,7 @@ const cheatsheet = [
       [[k('visual')], 'Visual mode: select by moving'],
       [[k('hints')], 'Hints: click anything by label'],
       [[k('insert')], 'Back into the box Esc left, else the first message box'],
+      [['@@'], "Insert an agent's id: pick it from the list"],
       [['⌘ RET'], 'Send'],
       [['Esc', 'C-g'], 'Leave a box; back out one step'],
     ],

@@ -227,6 +227,11 @@ The API, all JSON:
 - `POST api/pref {scope, class?, key, value}`: sets an override; a null
   `value` removes it. The browser acts as the user, so this works even when
   the server was started from an agent's shell.
+- `GET api/agents?wait=`: the agents `@@` lists (`agents`, each with `id`,
+  `title`, `workspace`, `project`, `folder`, `provider`, `model`, `host`,
+  `status`, `at` and the `nodes` it holds), as last read. `loading` says a
+  machine's list is being read; `wait=1` waits up to 8 seconds for it.
+  `errors` names the machines that could not be read.
 - `GET api/quota?fresh=`: the agents out of quota (each with `paseo`,
   `title`, `provider`, `last_active`, `parent`, `children`, `nodes` (every
   desk node its session holds, in join order; a session may hold several),
