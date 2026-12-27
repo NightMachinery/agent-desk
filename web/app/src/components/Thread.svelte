@@ -135,7 +135,7 @@
           <span class="faint">{t.age} ago</span>
           {#if t.delivery}<span class="chip ok" title={deliveryTitle(t.delivery)}>delivered</span>{:else if t.pending}<span class="chip waiting">{t.pending}</span>{/if}
           {#if t.status === 'responded'}<span class="chip response">responded</span>{:else if t.status === 'no_response'}<span class="chip blocked">no response yet</span>{/if}
-          <a class="mono faint idlink" href={href({ item: t.display_id })} title={`Copy ${t.display_id}; ⌘-click or middle-click opens it`} onclick={(ev) => copyId(ev, t.display_id)}>{t.display_id}</a>
+          <a data-copy class="mono faint idlink" href={href({ item: t.display_id })} title={`Copy ${t.display_id}; ⌘-click or middle-click opens it`} onclick={(ev) => copyId(ev, t.display_id)}>{t.display_id}</a>
         </summary>
         {#if t.event.body}<Markdown text={t.event.body} media={t.media} />{/if}
       </details>
@@ -154,7 +154,7 @@
         {#if shut}
           <button data-keys="none" class="fold-line" title="Unfold this entry" onclick={() => foldEntries([t.display_id], true)}>{foldLine(t.event.title, t.event.body)}</button>
         {/if}
-        <a class="mono faint idlink" href={href({ item: t.display_id })} title={`Copy ${t.display_id}; ⌘-click or middle-click opens it`} onclick={(ev) => copyId(ev, t.display_id)}>{t.display_id}</a>
+        <a data-copy class="mono faint idlink" href={href({ item: t.display_id })} title={`Copy ${t.display_id}; ⌘-click or middle-click opens it`} onclick={(ev) => copyId(ev, t.display_id)}>{t.display_id}</a>
         {#if onreply}
           <button data-keys="none" class="reply-btn" class:on={replyingTo === t.display_id} title={tip('Reply', 'reply-entry')} aria-label={`Reply to ${t.display_id}`} onclick={() => onreply(t)}><Icon name="reply" size={14} /></button>
         {/if}
@@ -227,7 +227,7 @@
               <div class="resume">
                 <span class="faint">Resume its session by hand:</span>
                 <code class="mono">{t.failure.resume}</code>
-                <button data-keys="none" class="btn ghost small" onclick={() => copy(t.failure.resume)}>Copy</button>
+                <button data-keys="none" class="btn ghost small" data-copy onclick={() => copy(t.failure.resume)}>Copy</button>
               </div>
             {/if}
             {#if t.failure.uncertain}
@@ -261,7 +261,7 @@
           <div><strong>Could not queue</strong>: {message.error}</div>
           <div>
             <button data-keys="none" class="btn small" onclick={() => retryPost(message.key)}>Retry</button>
-            {#if message.body.text}<button data-keys="none" class="btn ghost small" onclick={() => copy(message.body.text)}>Copy text</button>{/if}
+            {#if message.body.text}<button data-keys="none" class="btn ghost small" data-copy onclick={() => copy(message.body.text)}>Copy text</button>{/if}
           </div>
         </div>
       {:else}

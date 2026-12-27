@@ -207,7 +207,7 @@
     <div class="selbar">
       <button data-keys="none" class="btn small ghost" onclick={pickAll}>{allPicked ? 'Deselect all' : 'Select all'}</button>
       <span class="faint">{picked.size} selected</span>
-      <button class="btn small" data-cmd="quota-copy-ids" onclick={copyPicked}
+      <button class="btn small" data-copy data-cmd="quota-copy-ids" onclick={copyPicked}
         {...off("Copy the selected agents' Paseo ids, one per line", [!picked.size, 'Select agents first'])}>Copy Paseo IDs</button>
       <button data-keys="none" class="btn small" {...off(undefined, [!picked.size, 'Select agents first'], [busy, BUSY])} onclick={() => dismiss(shownIds.filter((id) => picked.has(id)), !showDismissed)}>
         {showDismissed ? 'Undismiss selected' : 'Dismiss selected'}

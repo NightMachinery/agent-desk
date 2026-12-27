@@ -54,7 +54,7 @@
     <div class="actions">
       {#if more > 0}<span class="faint more">{more} more after this</span>{/if}
       <button data-cmd="sheet-close" class="btn" onclick={() => dismissError(cur.id)}>Dismiss</button>
-      <button data-keys="none" class="btn" title="Copy what failed and the last requests, to paste to an agent or into an issue" onclick={copyLog}>Copy log</button>
+      <button data-keys="none" class="btn" title="Copy what failed and the last requests, to paste to an agent or into an issue" data-copy onclick={copyLog}>Copy log</button>
       {#each cur.actions as a (a.label)}
         <button data-keys="none" class="btn" onclick={() => run(a)}>{a.label}</button>
       {/each}

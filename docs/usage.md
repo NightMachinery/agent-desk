@@ -1011,6 +1011,10 @@ Markdown; raw HTML shows as text, and images are not loaded. A single line
 break inside a sentence flows as a soft wrap, so hard-wrapped text reads
 well on a phone; any other line break is kept. A code block has a Copy
 button at its top right (shown on hover with a mouse, always on a phone).
+A click or tap on inline code copies it: it flashes, and a toast says what was
+copied. Dragging over it still selects, code that is a link still opens, and
+a click on code in an answer option picks the option. From the keyboard,
+`y f` puts a letter on everything on screen that can be copied.
 A link to a file on disk (`[Appendix B](file:///Users/you/paper.pdf#page=7)`),
 which no browser opens from a page, is rewritten: a PDF under a home folder
 becomes a `sioyek://` link that opens it in sioyek at that page, on either

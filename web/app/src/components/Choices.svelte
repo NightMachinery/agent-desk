@@ -179,7 +179,7 @@
       {/each}
       {#if frozen}
         {#if s.text.trim()}
-          <button data-keys="none" class="frozen-note" title="Copy this note" onclick={() => copyNote(s.text.trim())}>{s.text.trim()}</button>
+          <button data-keys="none" class="frozen-note" data-copy title="Copy this note" onclick={() => copyNote(s.text.trim())}>{s.text.trim()}</button>
         {/if}
       {:else}
       <VoiceArea

@@ -410,6 +410,19 @@ textarea.input {
   padding: 0.1em 0.3em;
   border-radius: 4px;
 }
+/* Inline code a click copies (lib/copyable.js), and anything just copied. */
+.md code:not(pre code, a code, button code, summary code, label code, [role='button'] code) {
+  cursor: copy;
+}
+@media (hover: hover) {
+  .md code:not(pre code, a code, button code, summary code, label code, [role='button'] code):hover {
+    background: var(--line);
+  }
+}
+.md .copied:is(code, pre, a) {
+  background: var(--ok-soft) !important;
+  box-shadow: 0 0 0 1px var(--ok);
+}
 .md pre {
   background: var(--sunken);
   padding: 10px 12px;

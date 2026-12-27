@@ -254,7 +254,7 @@
         <div class="link">
           {#if signInUrl}
             <a class="btn primary" href={signInUrl} target="_blank" rel="noopener noreferrer" data-cmd="codex-login-open">Open the sign-in page</a>
-            <button type="button" class="btn" data-keys="none" onclick={() => { copy(signInUrl); toast('Copied the sign-in link.', 'ok', 2500); }}>Copy link</button>
+            <button type="button" class="btn" data-keys="none" data-copy onclick={() => { copy(signInUrl); toast('Copied the sign-in link.', 'ok', 2500); }}>Copy link</button>
           {:else}
             <span class="faint">Starting the login…</span>
           {/if}
@@ -266,7 +266,7 @@
               {#if l.state === 'starting'}
                 <span class="faint">starting…</span>
               {:else if l.state === 'waiting'}
-                <button type="button" class="code mono" title="Copy the code" data-keys="none" onclick={() => copyCode(l.code)}>{l.code}</button>
+                <button type="button" class="code mono" data-copy title="Copy the code" data-keys="none" onclick={() => copyCode(l.code)}>{l.code}</button>
               {:else if l.state === 'done'}
                 <span class="ok">{l.note || 'signed in'}</span>
               {:else}

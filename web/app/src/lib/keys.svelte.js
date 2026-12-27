@@ -600,8 +600,8 @@ const hintChars = 'asdfghjkl';
 
 function labels(n) {
   if (n <= hintChars.length) return [...hintChars].slice(0, n);
-  const out = [];
-  for (const a of hintChars) for (const b of hintChars) out.push(a + b);
+  let out = [...hintChars];
+  while (out.length < n) out = out.flatMap((a) => [...hintChars].map((b) => a + b));
   return out.slice(0, n);
 }
 

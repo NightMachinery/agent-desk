@@ -155,10 +155,14 @@ On a phone, or a window under 900 pixels wide, there is one pane at a time
   it works while that toast is up; each Undo button shows `u`.
 - `x`: select or unselect it.
 - `yy` copies a link to it, `yi` its id, `ya` its agent's Paseo id, `yr`
-  the session's resume command, `yp` the path, `yf` any event on screen by
-  hint, `ym` its full text as Markdown (the title as a heading, then the
+  the session's resume command, `yp` the path, `yf` anything on screen
+  that can be copied, by hint (see below), `ym` its full text as Markdown (the title as a heading, then the
   body; a question adds its default and its choices). The two icons beside
   the agent's name copy the Paseo id and the resume command too.
+- `yf` puts a letter on everything that can be copied: inline code, code
+  blocks, links (their address), ids, what each Copy button copies, and every
+  event (its id and text). Type the letter to copy it, `Esc` to cancel. It
+  works in a sheet too, such as a login's code.
 - `c` files a new task (capture).
 - `go` opens its node, `gw` shows everything its session wrote, `gt` the item
   its conversation is about.
@@ -482,6 +486,8 @@ its key when the title names none, and shows a card with its label and key
 when it has no title (not on touch, which shows no keys). Use `tip()` where
 the command differs from what `data-cmd` names, such as a hints command for
 a per-row button.
+A button that copies something also carries `data-copy`, so `y f` puts a
+letter on it (`lib/copyable.js`).
 A command that belongs to one kind of thing (a task, a deliverable, the
 Settings page) goes in that kind's context map, after the localleader.
 `ctx.context` in `keymap.js` names the kind open now: a zone tagged

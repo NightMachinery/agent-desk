@@ -125,7 +125,7 @@
         <div class="policy">
           <div class="policy-head">
             <span class="faint small">Policy (JSON)</span>
-            <button type="button" class="btn ghost small" data-keys="none" onclick={copyPolicy}>Copy</button>
+            <button type="button" class="btn ghost small" data-keys="none" data-copy onclick={copyPolicy}>Copy</button>
           </div>
           <pre class="mono">{connector.policy}</pre>
         </div>

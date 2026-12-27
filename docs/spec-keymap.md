@@ -130,7 +130,9 @@ New keys:
 - `y b` copies the address of Brave's push setting.
 
 New command: `y f` labels every event on screen with a hint, and copies the
-chosen one's text with its id in front (w-wnm8).
+chosen one's text with its id in front (w-wnm8). It now labels everything
+that can be copied: code, links, ids and Copy buttons too (w-7dwv,
+`lib/copyable.js`).
 
 ### `z` and `C-w`
 

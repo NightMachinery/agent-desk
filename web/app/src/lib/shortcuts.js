@@ -91,7 +91,7 @@ const cheatsheet = [
     rows: [
       [[k('yank-link')], 'Link to the item'],
       [[k('yank-paseo')], "Its agent's Paseo id"],
-      [[k('yank-hint')], 'Any event on screen, by hint: its id and text'],
+      [[k('yank-hint')], 'Copy anything on screen, by hint: code, a link, an id, an event'],
       [[k('yank-resume')], "Its session's resume command"],
       [[k('open-node')], 'Its node'],
       [[k('session')], 'Everything its session wrote'],

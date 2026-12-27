@@ -101,7 +101,7 @@
   <div class="key-head">
     <span class="key-name">Push to this device</span>
     <span class="head-acts">
-      <button class="btn ghost small" onclick={copyLogs} data-cmd="push-logs" title="Copy a report of this browser's push state and the desk's push log, to send with a problem">Copy logs</button>
+      <button class="btn ghost small" data-copy onclick={copyLogs} data-cmd="push-logs" title="Copy a report of this browser's push state and the desk's push log, to send with a problem">Copy logs</button>
       <span class="mono faint">this device</span>
     </span>
   </div>
@@ -117,7 +117,7 @@
         Brave sends push only through Google's push service, which it leaves off. Before Turn on, switch on “Use Google services
         for push messaging”: copy its address and paste it into the address bar (a page cannot open it), or find it in Brave's
         Settings under Privacy and security. If Turn on still fails, relaunch Brave.
-        <button class="btn ghost small" onclick={copySettings} data-cmd="push-brave-setting">Copy its address</button>
+        <button class="btn ghost small" data-copy onclick={copySettings} data-cmd="push-brave-setting">Copy its address</button>
       </div>
     {/if}
     <div class="row">
@@ -134,8 +134,8 @@
         <div><strong>Push could not be turned on here.</strong> {failure.message}</div>
         {#if failure.raw && failure.raw !== failure.message}<div class="faint">The browser said: <span class="mono">{failure.raw}</span></div>{/if}
         <div class="row">
-          <button data-cmd="push-logs" class="btn small" onclick={copyLogs}>Copy logs</button>
-          {#if brave && /brave:\/\/settings/.test(failure.message)}<button data-cmd="push-brave-setting" class="btn ghost small" onclick={copySettings}>Copy the settings address</button>{/if}
+          <button data-cmd="push-logs" class="btn small" data-copy onclick={copyLogs}>Copy logs</button>
+          {#if brave && /brave:\/\/settings/.test(failure.message)}<button data-cmd="push-brave-setting" class="btn ghost small" data-copy onclick={copySettings}>Copy the settings address</button>{/if}
           <button data-keys="none" class="btn ghost small" onclick={() => (failure = null)}>Dismiss</button>
         </div>
       </div>

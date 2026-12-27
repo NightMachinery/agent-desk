@@ -67,19 +67,19 @@
       <span class="faint">{lines.length ? 'Your picks and notes are frozen in the options above. ' : ''}{answer.trim() || reply.trim() ? 'Tap a text to copy it.' : ''}</span>
     </div>
     {#if answer.trim()}
-      <button data-keys="none" class="frozen-line text" title="Copy this text" onclick={() => copyOut(answer.trim(), 'Text')}>
+      <button data-keys="none" class="frozen-line text" data-copy title="Copy this text" onclick={() => copyOut(answer.trim(), 'Text')}>
         {#if lines.length}<span class="q faint">With your answers</span>{/if}
         <span>{answer.trim()}</span>
       </button>
     {/if}
     {#if reply.trim()}
-      <button data-keys="none" class="frozen-line text" title="Copy this message" onclick={() => copyOut(reply.trim(), 'Message')}>
+      <button data-keys="none" class="frozen-line text" data-copy title="Copy this message" onclick={() => copyOut(reply.trim(), 'Message')}>
         <span class="q faint">Message to the agent</span>
         <span>{reply.trim()}</span>
       </button>
     {/if}
     <div class="frozen-acts">
-      <button data-cmd="frozen-copy" class="btn small" title={tip('Copy it all, as the answer would have gone', 'frozen-copy')} onclick={() => copyOut(all, 'Your answer')}>Copy all</button>
+      <button data-copy data-cmd="frozen-copy" class="btn small" title={tip('Copy it all, as the answer would have gone', 'frozen-copy')} onclick={() => copyOut(all, 'Your answer')}>Copy all</button>
       <button data-cmd="frozen-discard" class="btn small ghost" title={tip('Discard it: the question can then leave the list', 'frozen-discard')} onclick={discard}>Discard</button>
     </div>
   </section>

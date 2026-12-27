@@ -106,11 +106,11 @@
           <div class="link">
             <a class="btn primary" href={login.url} target="_blank" rel="noopener noreferrer" data-cmd="login-open"
               onclick={() => setTimeout(() => codeInput?.focus(), 300)}>Open the sign-in page</a>
-            <button type="button" class="btn" data-keys="none" onclick={copyLink}>Copy link</button>
+            <button type="button" class="btn" data-keys="none" data-copy onclick={copyLink}>Copy link</button>
           </div>
         </li>
         {#if login.user_code}
-          <li>Enter this code there: <button type="button" class="code mono" title="Copy it" data-keys="none" onclick={() => copy(login.user_code)}>{login.user_code}</button></li>
+          <li>Enter this code there: <button type="button" class="code mono" data-copy title="Copy it" data-keys="none" onclick={() => copy(login.user_code)}>{login.user_code}</button></li>
         {/if}
         {#if login.flow === 'paste_code'}
           <li>

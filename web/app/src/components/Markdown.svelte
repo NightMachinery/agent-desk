@@ -17,6 +17,7 @@
   import { refs } from '../lib/refs.svelte.js';
   import { openImage } from '../lib/viewer.svelte.js';
   import { copy } from '../lib/format.js';
+  import { codeToCopy, copyShown } from '../lib/copyable.js';
   import { toast } from '../lib/toast.svelte.js';
 
   // media: the item's attachments, which the text may show inline
@@ -31,6 +32,12 @@
     if (btn) return copyCode(e, btn);
     const file = e.target.closest?.('[data-copy-path]');
     if (file) return copyPath(e, file.dataset.copyPath);
+    // Inline code: a click copies it. A drag over it selects, as ever.
+    const code = codeToCopy(e.target);
+    if (code && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && getSelection()?.isCollapsed !== false) {
+      e.stopPropagation();
+      return void copyShown(code, code.textContent);
+    }
     const img = e.target.closest?.('img[data-att]');
     if (!img || !media || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();

@@ -603,7 +603,7 @@
           ><Icon name={it.unread ? 'read' : 'unread'} /></button
         >
       {/if}
-      <button data-cmd="copy-link" class="btn ghost small mono" title={tip('Copy a link to this item', 'copy-link')} onclick={() => copyText(location.href, 'Link')}>{it.display_id}</button>
+      <button data-copy data-cmd="copy-link" class="btn ghost small mono" title={tip('Copy a link to this item', 'copy-link')} onclick={() => copyText(location.href, 'Link')}>{it.display_id}</button>
     </div>
 
     <h1 data-event={inThread ? undefined : it.display_id}>{title}</h1>
@@ -789,7 +789,7 @@
     {#if item.report}
       <div class="callout">
         <strong>Report:</strong> <span class="mono">{item.report}</span>
-        <button data-keys="none" class="btn ghost small" onclick={() => copyText(item.report, 'Path')}>Copy</button>
+        <button data-keys="none" class="btn ghost small" data-copy onclick={() => copyText(item.report, 'Path')}>Copy</button>
       </div>
     {/if}
     {#if item.file}

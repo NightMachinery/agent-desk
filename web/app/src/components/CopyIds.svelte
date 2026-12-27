@@ -15,12 +15,12 @@
 </script>
 
 {#if paseo}
-  <button data-cmd={keys ? 'copy-paseo' : undefined} class="btn ghost small iconbtn" title={t(`Copy the Paseo id ${short(paseo)}…`, 'copy-paseo')} aria-label="Copy the Paseo id" onclick={() => yank(paseo, 'Paseo id')}
+  <button data-cmd={keys ? 'copy-paseo' : undefined} class="btn ghost small iconbtn" title={t(`Copy the Paseo id ${short(paseo)}…`, 'copy-paseo')} data-copy aria-label="Copy the Paseo id" onclick={() => yank(paseo, 'Paseo id')}
     ><Icon name="idtag" /></button
   >
 {/if}
 {#if resume}
-  <button data-cmd={keys ? 'copy-resume' : undefined} class="btn ghost small iconbtn" title={t(`Copy the resume command: ${resume}`, 'copy-resume')} aria-label="Copy the resume command" onclick={() => yank(resume, 'Resume command')}
+  <button data-cmd={keys ? 'copy-resume' : undefined} class="btn ghost small iconbtn" title={t(`Copy the resume command: ${resume}`, 'copy-resume')} data-copy aria-label="Copy the resume command" onclick={() => yank(resume, 'Resume command')}
     ><Icon name="terminal" /></button
   >
 {/if}

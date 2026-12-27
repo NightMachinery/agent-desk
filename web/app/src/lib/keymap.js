@@ -2,6 +2,7 @@
 // the components), so a key and a click do exactly the same. Each command is
 // defined once with command(name, ...); keys.edn binds keys to its name, so
 // M-x, SPC SPC and help list a command even when it has no key.
+import { COPYABLE, copyElement } from './copyable.js';
 import { flushSync } from 'svelte';
 import { requestFocus } from './focus.js';
 import { ALL_CLEAR, ALL_CLEAR_KEY } from './moveon.js';
@@ -341,11 +342,12 @@ async function yank(text, what) {
   toast((await copy(text)) ? `${what} copied.` : text, 'ok');
 }
 
-// y f: hints on every event on screen (list rows, conversation entries, the
-// open item); the chosen one is copied as "id: text", so a paste carries its
-// reference. The text comes from data the page already holds, else the item
-// is fetched.
-const EVENTS = '[data-item], [data-event]';
+// y f: hints on everything on screen that can be copied (copyable.js): code,
+// links, what a Copy button copies, and every event (list rows, conversation
+// entries, the open item). An event is copied as "id: text", so a paste
+// carries its reference. The text comes from data the page already holds,
+// else the item is fetched.
+const yankAny = (el) => (el.dataset.item || el.dataset.event ? yankEvent(el) : copyElement(el));
 function shownEvent(id) {
   const it = ctx.item();
   const v = ctx.view();
@@ -757,7 +759,7 @@ C('yank-id', "Copy the item's id", () => yank(route.item, 'Id'));
 C('yank-resume', 'Copy the resume command', () => yank(ctx.item()?.resume ?? '', 'Resume command'));
 C('yank-paseo', "Copy the agent's Paseo id", () => yank(ctx.item()?.from?.paseo || ctx.view()?.target?.paseo || '', 'Paseo id'));
 C('yank-path', 'Copy the path shown', () => yank(ctx.item()?.node ?? route.path, 'Path'));
-C('yank-hint', 'Copy an event on screen by hint: its id and text', () => startHints(EVENTS, { act: yankEvent, none: 'No events on screen' }));
+C('yank-hint', 'Copy anything on screen by hint: code, a link, an id, an event with its text', () => startHints(COPYABLE, { act: yankAny, none: 'Nothing to copy here' }), { anywhere: true });
 C('yank-markdown', "Copy the open item's full text as Markdown (its title as a heading)", () => {
   const it = ctx.item();
   if (!it?.item?.event) return say('No item open');

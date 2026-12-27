@@ -305,6 +305,7 @@
   "?"       :cheatsheet
   ":"       :m-x
   "M-x"     :m-x
+  "y f"     :yank-hint
   "f"       :hints}
 
  ; Inside a text box. ESC, C-g and C-[ always leave it.
