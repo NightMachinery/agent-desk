@@ -824,9 +824,11 @@ answer or dismiss it.
 selection bar) is for "not now, but don't lose it". A deferred question,
 notice, response, deliverable or slot moves to a **Deferred** subheading at
 the end of its own section, folded until you open it (`z d` in the list).
-It stays there, read or not, until you undefer it, or until its agent
+It stays there, read or not, until you undefer it, until you dismiss it (a
+question or a deliverable; Undo puts it back there), or until its agent
 updates it: a newer text of the slot, or a newer deliverable, question or
-done report with the same `--key`. Nothing reads it but you: opening it, or opening its link, leaves
+done report with the same `--key`. Marking a whole node read dismisses
+nothing deferred. Nothing reads it but you: opening it, or opening its link, leaves
 it unread; only answering it, dismissing it or marking it read does. No
 badge counts it, a section's mark-all leaves it alone, and auto-navigation
 skips it. A deferred question keeps its agent waiting (or going ahead with

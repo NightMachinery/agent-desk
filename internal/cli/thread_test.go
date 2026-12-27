@@ -467,9 +467,18 @@ func TestDefer(t *testing.T) {
 	// ...and a newer deliverable of the same key.
 	b1 := h.ok(env, "First draft.", "deliverable", "--title", "Page", "--url", "https://example.org/p", "--key", "page")
 	h.ok(nil, "", "defer", b1)
-	h.ok(nil, "", "read", b1)
+	h.ok(nil, "", "read", "example-proj/r1/coord") // reading the node is no dismissal
 	if !listed("deliverables")[b1] {
 		t.Fatal("deliverable not deferred")
+	}
+	// Dismissing it hides it, deferred or not; taking that back defers it again.
+	h.ok(nil, "", "read", b1)
+	if _, ok := listed("deliverables")[b1]; ok {
+		t.Fatal("a dismissed deliverable stays under Deferred")
+	}
+	h.ok(nil, "", "unread", b1)
+	if !listed("deliverables")[b1] {
+		t.Fatal("a dismissal taken back loses the deferral")
 	}
 	b2 := h.ok(env, "Second draft.", "deliverable", "--title", "Page", "--url", "https://example.org/p", "--key", "page")
 	got := listed("deliverables")
@@ -480,7 +489,19 @@ func TestDefer(t *testing.T) {
 		t.Fatalf("the replaced deliverable stays: %v", got)
 	}
 
-	// A dismissed question that is deferred stays in Needs you.
+	// A question dismissed while deferred is hidden as well.
+	q0 := h.ok(env, "Which seed?", "ask", "--blocked", "--title", "Seed?")
+	h.ok(nil, "", "defer", q0)
+	h.ok(nil, "", "read", q0)
+	if _, ok := listed("needs_you")[q0]; ok {
+		t.Fatal("a question dismissed while deferred is still listed")
+	}
+	h.ok(nil, "", "unread", q0)
+	if !listed("needs_you")[q0] {
+		t.Fatal("a dismissal taken back loses the question's deferral")
+	}
+
+	// Deferring one dismissed before is a new choice: it is listed again.
 	q := h.ok(env, "Which split?", "ask", "--blocked", "--title", "Split?")
 	h.ok(nil, "", "read", q)
 	if _, ok := listed("needs_you")[q]; ok {

@@ -1667,11 +1667,11 @@ func (a *App) readMark(e store.Event, from ident.From, source string) store.Even
 
 // unreadResponses are the unread responses in the thread of item id. Open
 // question responses are left out: reading one would dismiss it, and a
-// cascade never dismisses a question.
+// cascade never dismisses a question, nor a deferred deliverable.
 func unreadResponses(d *desk.Desk, id string) []store.Event {
 	var out []store.Event
 	for _, e := range d.Thread(id, "") {
-		if desk.IsResponse(e) && d.Unread(e.ID) && !(e.Kind == "ask" && isOpen(d, e.ID)) {
+		if desk.IsResponse(e) && d.Unread(e.ID) && !(e.Kind == "ask" && isOpen(d, e.ID)) && !putOff(d, e) {
 			out = append(out, e)
 		}
 	}
@@ -1688,11 +1688,15 @@ func isOpen(d *desk.Desk, id string) bool {
 	return false
 }
 
+// putOff reports whether e is a deferred deliverable: reading it dismisses
+// it, so it goes out of Deferred only when it is read by itself.
+func putOff(d *desk.Desk, e store.Event) bool { return e.Kind == "deliverable" && d.Deferred(e) }
+
 // readMarks builds one read marker per unread item in scope.
 func (a *App) readMarks(d *desk.Desk, from ident.From, f desk.Filter) []store.Event {
 	var evs []store.Event
 	for _, e := range d.Events {
-		if d.Unread(e.ID) && f.Keep(e) {
+		if d.Unread(e.ID) && f.Keep(e) && !putOff(d, e) {
 			evs = append(evs, a.readMark(e, from, "cli"))
 		}
 	}

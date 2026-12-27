@@ -55,6 +55,7 @@ type Desk struct {
 	dismissed  map[string]bool      // questions marked read: open, but out of Needs you
 	marked     map[string]bool      // events whose latest read mark stands
 	readAt     map[string]time.Time // when that read mark was made
+	readBy     map[string]string    // the read event that made it
 	pins       []string             // pin keys, most recently pinned first
 	deferrals  map[string]string    // defer key -> the defer event that stands
 	slotByPath map[string]string    // slot path -> its current event
@@ -136,6 +137,7 @@ func Load(s *store.Store, host string, now time.Time) (*Desk, error) {
 	last := map[string]bool{}  // an event's latest read marker, unless cancelled
 	readNow := map[string]bool{}
 	d.readAt = map[string]time.Time{}
+	d.readBy = map[string]string{}
 	for i, e := range evs {
 		switch e.Kind {
 		case "set", "clear", "link":
@@ -146,8 +148,10 @@ func Load(s *store.Store, host string, now time.Time) (*Desk, error) {
 			last[e.Ref] = on
 			if on {
 				d.readAt[e.Ref] = Time(e)
+				d.readBy[e.Ref] = e.ID
 			} else {
 				delete(d.readAt, e.Ref)
+				delete(d.readBy, e.Ref)
 			}
 			// read_current's coalesce(cancel, 0) = 0: absent, null, false or 0.
 			readNow[e.Ref] = cancel == nil || cancel == false || cancel == float64(0)
@@ -274,7 +278,8 @@ func (d *Desk) DeferKey(e store.Event) string {
 // Deferred reports whether e is deferred: listed under its section's
 // Deferred until the user undefers it. An agent's update ends it: a newer
 // text of the slot, or a newer deliverable of the key, filed after the
-// deferral.
+// deferral. So does dismissing it (a question or a deliverable) after the
+// deferral; taking the dismissal back puts it under Deferred again.
 func (d *Desk) Deferred(e store.Event) bool {
 	id, ok := d.deferrals[d.DeferKey(e)]
 	if !ok {
@@ -283,6 +288,9 @@ func (d *Desk) Deferred(e store.Event) bool {
 	// So does the user's answer: a question answered after it was put off
 	// waits for nothing.
 	if e.Kind == "ask" && d.answers[e.ID] > id {
+		return false
+	}
+	if (e.Kind == "ask" || e.Kind == "deliverable") && d.readBy[e.ID] > id {
 		return false
 	}
 	newest := e.ID
