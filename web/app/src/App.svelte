@@ -30,7 +30,6 @@
   import { watchCache } from './lib/cache.svelte.js';
   import Settings from './components/Settings.svelte';
   import SetEditor from './components/SetEditor.svelte';
-  import CodexAccounts from './components/CodexAccounts.svelte';
   import { setsUi } from './lib/sets.svelte.js';
   import { layout, screen, shows, columns, setHidden, setSide, setListWidth, saveLayout, SIDE_MIN, SIDE_MAX, SIDE_DEFAULT, LIST_MIN, DETAIL_MIN, SPLIT_DEFAULT, RAIL } from './lib/layout.svelte.js';
   import { snapPane } from './lib/panesnap.js';
@@ -342,7 +341,7 @@
   // Close the drawer whenever the view changes, the Sync page opens (the
   // machine name in the drawer opens it), or the set editor opens over it.
   $effect(() => {
-    route.path, route.session, route.host, route.sync, route.spend, route.secrets, route.bin, route.storage, route.gate, setsUi.open;
+    route.path, route.session, route.host, route.sync, route.spend, route.secrets, route.bin, route.storage, route.codex, setsUi.open;
     drawer = false;
   });
 
@@ -362,7 +361,7 @@
     route.secrets;
     route.bin;
     route.storage;
-    route.gate;
+    route.codex;
     keys.pane;
     keys.mode;
     keys.tick;
@@ -455,7 +454,7 @@
       const a = t?.closest('a[href^="#"]');
       if (!a || (from !== 'side' && from !== 'list')) return;
       const q = new URLSearchParams(a.getAttribute('href').split('?')[1] ?? '');
-      keys.pane = ['item', 'settings', 'verbatim', 'tasks', 'sync', 'spend', 'secrets', 'bin', 'storage', 'gate'].some((k) => q.has(k)) ? 'detail' : 'list';
+      keys.pane = ['item', 'settings', 'verbatim', 'tasks', 'sync', 'spend', 'secrets', 'bin', 'storage', 'codex', 'gate'].some((k) => q.has(k)) ? 'detail' : 'list';
     };
     document.addEventListener('click', follow);
     return () => document.removeEventListener('click', follow);
@@ -525,8 +524,8 @@
       <LazyPanel view={import('./components/Bin.svelte')} stamp={view?.stamp} />
     {:else if route.storage}
       <LazyPanel view={import('./components/Storage.svelte')} stamp={view?.stamp} />
-    {:else if route.gate}
-      <LazyPanel view={import('./components/Gate.svelte')} stamp={view?.stamp} />
+    {:else if route.codex}
+      <LazyPanel view={import('./components/Codex.svelte')} stamp={view?.stamp} />
     {:else if view?.node}
       <LazyPanel view={import('./components/NodePanel.svelte')} node={view.node} target={view.target} conversations={view.conversations ?? []} stamp={view.stamp} onchange={refresh} />
     {:else}
@@ -553,7 +552,6 @@
 <Tooltip />
 
 <SetEditor sets={globalView?.sets ?? []} paths={globalView?.paths ?? []} onchange={refresh} />
-<CodexAccounts />
 
 <div class="toasts" class:docked class:corner={screen.wide} class:shown={toasts.length > 0} aria-live="polite" bind:this={toastsEl} bind:offsetHeight={toastsH} style:bottom={toastLift || null}>
   {#each toasts as t (t.id)}

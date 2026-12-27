@@ -1,9 +1,9 @@
 <script>
-  // The Codex gate page: which programs on another machine use this one's
-  // Codex accounts, in which order, and how much of each stays free, as GET
-  // api/gate tells it. Each change writes one setting (POST api/gate).
+  // Two parts of the Codex page: how much of each account stays free, and
+  // which programs on another machine use this one's Codex accounts, in which
+  // order (the Codex gate), as GET api/gate tells it. Each change writes one setting (POST api/gate).
   import { get, post } from '../lib/api.js';
-  import { go } from '../lib/route.svelte.js';
+  import { runCommand } from '../lib/keys.svelte.js';
   import { ageText } from '../lib/format.js';
   import { failed } from '../lib/errors.svelte.js';
   import { toast } from '../lib/toast.svelte.js';
@@ -121,19 +121,32 @@
   {/if}
 {/snippet}
 
-<section class="gate-page">
-  <div class="bar">
-    <button data-cmd="close" class="btn ghost small" onclick={() => go({ gate: false })}>← Back</button>
-  </div>
-  <h1>Codex gate</h1>
-  <p class="faint lede">
-    Programs on another machine use your Codex accounts through a gate there. They get answers, never a login: the gate holds only tokens that end by themselves, and no account with Gmail or
-    another app connected.
-  </p>
+<section class="gate">
   {#if error}<p class="err" role="alert">Could not read it: {error}</p>{/if}
   {#if !doc}
     {#if !error}<p class="faint">Reading…</p>{/if}
   {:else}
+    <h2 id="codex-free">Kept free</h2>
+    <p class="faint small">What stays free of each account, whoever used the rest. It counts for the Paseo agents on every machine, and for the programs below unless one has its own share. <button data-cmd="quota-reserve" type="button" class="btn small ghost" title="The same as text, with the Claude seats and one machine at a time (the setting quota.reserve)" onclick={() => runCommand('quota-reserve')}>As text, with Claude…</button></p>
+    <ul>
+      {#each doc.accounts as a (a.alias)}
+        {@const st = loginState(doc, a.alias)}
+        {@const listed = doc.programs.some((p) => p.accounts.some((x) => x.name === a.alias))}
+        <li>
+          <div class="head">
+            <span class="name">{a.alias}</span>
+            <span class="faint small">{[a.plan, usedText(doc, a.alias)].filter(Boolean).join(' · ')}</span>
+          </div>
+          {#if listed}<div class="small" class:err={st.bad} class:faint={!st.bad}>{st.text}</div>{:else}<div class="small faint">no program uses it</div>{/if}
+          {@render shares('', a.alias, a.kept, 50)}
+        </li>
+      {/each}
+    </ul>
+
+    <h2 id="codex-gate">Programs on another machine</h2>
+    <p class="faint small">
+      They use your Codex accounts through a gate there, and get answers, never a login: the gate holds only tokens that end by themselves, and no account with Gmail or another app connected.
+    </p>
     <form
       class="now"
       onsubmit={(e) => {
@@ -162,7 +175,6 @@
       {:else if !doc.gate.at.startsWith('0001')}<p class="faint small">In step {ageText(doc.gate.at, Date.now())} ago.{doc.gate.state?.stopped ? ' The gate was stopped by its own switch.' : ''}</p>{/if}
     {/if}
 
-    <h2>Programs</h2>
     <ul>
       {#each doc.programs as p (p.name)}
         {@const st = programState(doc, p.name)}
@@ -215,35 +227,15 @@
       <input class="input" bind:value={adding} placeholder="Name of a program" autocapitalize="off" spellcheck="false" aria-label="Name of a new program" />
       <button class="btn small" data-cmd="gate-program-add" {...off(undefined, [busy, BUSY], [!/^[a-z0-9][a-z0-9-]{0,31}$/.test(adding.trim()), 'Type a name first: small letters, digits, hyphens'], [doc.programs.some((p) => p.name === adding.trim()), 'There is one of that name'])}>Add program</button>
     </form>
-
-    <h2>Accounts</h2>
-    <p class="faint small">What stays free of each, whoever used the rest. It counts everywhere: for these programs, and for the Paseo agents on every machine. A program's own share, above, comes first.</p>
-    <ul>
-      {#each doc.accounts as a (a.alias)}
-        {@const st = loginState(doc, a.alias)}
-        {@const listed = doc.programs.some((p) => p.accounts.some((x) => x.name === a.alias))}
-        <li>
-          <div class="head">
-            <span class="name">{a.alias}</span>
-            <span class="faint small">{[a.plan, usedText(doc, a.alias)].filter(Boolean).join(' · ')}</span>
-          </div>
-          {#if listed}<div class="small" class:err={st.bad} class:faint={!st.bad}>{st.text}</div>{:else}<div class="small faint">no program uses it</div>{/if}
-          {@render shares('', a.alias, a.kept, 50)}
-        </li>
-      {/each}
-    </ul>
   {/if}
 </section>
 
 <style>
-  .gate-page {
-    padding: max(16px, calc(env(safe-area-inset-top) - var(--toastbar-h, 0px))) 20px 40px;
-    max-width: 760px;
+  .gate {
     display: flex;
     flex-direction: column;
     gap: 10px;
   }
-  .bar,
   .now,
   .head,
   .shares,
@@ -268,21 +260,8 @@
     width: auto;
     max-width: 100%;
   }
-  h1 {
-    margin: 4px 0 0;
-  }
-  h2 {
-    margin: 12px 0 0;
-    font-size: 12px;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--muted);
-  }
   p {
     margin: 0;
-  }
-  .lede {
-    font-size: 13px;
   }
   .small {
     font-size: 12.5px;

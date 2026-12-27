@@ -1,4 +1,4 @@
-// The Codex accounts dialog's logic (components/CodexAccounts.svelte): the
+// The logic of the Codex page's accounts (components/CodexAccounts.svelte): the
 // accounts of every machine as one row per account, which sign-ins are
 // still missing, and the order to make them in. Server:
 // internal/cli/codexaccounts.go.

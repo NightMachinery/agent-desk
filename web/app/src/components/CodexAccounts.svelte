@@ -2,7 +2,7 @@
   // Codex accounts (server: internal/cli/codexaccounts.go, login.go,
   // codexrotate.go). Several ChatGPT accounts stay signed in on each
   // machine; one is in use there, and rotation switches to another when it
-  // runs out. The dialog lists every machine's accounts (one row per
+  // runs out. This part of the Codex page lists every machine's accounts (one row per
   // account, one cell per machine), signs them in with Codex's device code,
   // switches the one in use, and holds the rotation switch and the one that
   // has the hub keep every other machine's logins (codexpush.go).
@@ -11,17 +11,15 @@
   // the browser is signed in to decides which account a code signs in: for
   // one account it starts the login on every machine that lacks it and shows
   // all their codes together. A login ends by itself once the browser
-  // sign-in is done, so the dialog only watches (login-status) and moves on.
-  // Closing it cancels the logins still open.
+  // sign-in is done, so the page only watches (login-status) and moves on.
+  // Leaving it cancels the logins still open.
+  import { onDestroy } from 'svelte';
   import { get, post } from '../lib/api.js';
   import { toast } from '../lib/toast.svelte.js';
   import { failed } from '../lib/errors.svelte.js';
   import { copy } from '../lib/format.js';
   import { off } from '../lib/why.js';
-  import { codexUi } from '../lib/codex.svelte.js';
   import { hostOrder, accountRows, loginSteps, cellState, aliasProblem, signedIn, pushTargets, pushNote } from '../lib/codexaccounts.js';
-  import Sheet from './Sheet.svelte';
-  import { runCommand } from '../lib/keys.svelte.js';
 
   const POLL_MS = 2500;
 
@@ -35,12 +33,6 @@
   let adding = $state('');
   let busy = $state('');
   let now = $state(Date.now());
-  // The quota reserve (quota.reserve), shown so it is found from here.
-  let reserveValue = $state(/** @type {string | null} */ (null));
-  $effect(() => {
-    if (!codexUi.open) return;
-    get('reserve').then((r) => (reserveValue = r?.value ?? 'off'), () => (reserveValue = 'off'));
-  });
 
   // The sign-in under way: its steps (one per account), the one shown, and
   // that step's logins, one per machine.
@@ -85,11 +77,10 @@
   }
 
   $effect(() => {
-    if (!codexUi.open) return;
-    loaded = false;
     load().then(() => hostOrder(data.machines, data.host).forEach(refresh));
     const clock = setInterval(() => (now = Date.now()), 30000);
-    return () => clearInterval(clock);
+    const again = setInterval(() => !steps.length && !busy && document.visibilityState === 'visible' && load(), 60000);
+    return () => (clearInterval(clock), clearInterval(again));
   });
 
   async function toggleRotation(e) {
@@ -196,7 +187,7 @@
     }
   }
   $effect(() => {
-    if (!codexUi.open || !waiting) return;
+    if (!waiting) return;
     const t = setInterval(poll, POLL_MS);
     return () => clearInterval(t);
   });
@@ -227,10 +218,7 @@
     logins = [];
   }
 
-  function close() {
-    stopSignIn();
-    codexUi.open = false;
-  }
+  onDestroy(cancelOpen);
 
   function copyCode(code) {
     copy(code);
@@ -238,7 +226,7 @@
   }
 </script>
 
-<Sheet title="Codex accounts" done="" width={720} bind:open={() => codexUi.open, (v) => { if (!v) close(); }}>
+<h2 id="codex-accounts">Accounts</h2>
   <div class="codex">
     <label class="rotation">
       <input type="checkbox" data-cmd="codex-rotation-toggle" checked={rotation === 'on'} disabled={!rotation || busy === 'rotation'} onchange={toggleRotation} />
@@ -357,15 +345,10 @@
         <input class="input mono" bind:value={adding} placeholder="a short name for another account" autocomplete="off" autocapitalize="off" spellcheck="false" />
         <button type="submit" class="btn small" data-keys="none" {...off('Add an account to sign in', [!!aliasProblem(adding.trim(), rows), aliasProblem(adding.trim(), rows)])}>Add account</button>
       </form>
-      <p class="small reserve">
-        <span>Kept for your own chats (web, apps): {reserveValue === null ? '…' : reserveValue === 'off' || !reserveValue ? 'nothing; agents may use every account to its limit' : reserveValue}.</span>
-        <button data-cmd="quota-reserve" type="button" class="btn small ghost" title="Keep a share of chosen accounts for your own chats: Paseo agents stop short of it (the setting quota.reserve)" onclick={() => runCommand('quota-reserve')}>Set the reserve…</button>
-      </p>
       <p class="faint small">{push.on.length ? `Sign accounts in on ${hub}: the other machines get theirs from it.` : 'Each machine keeps its own logins: an account is signed in once per machine.'} Only its email, plan and quota are shown here.</p>
     {/if}
 
     <footer>
-      <button data-cmd="sheet-close" type="button" class="btn" onclick={close}>Close</button>
       <button type="button" class="btn primary" data-cmd="codex-login-all"
         {...off('Sign in every account on every machine that lacks it, one account at a time', [steps.length > 0, 'A sign-in is under way'], [!missing.length, 'Every account is signed in on every machine in touch'])}
         onclick={() => signIn(missing)}>
@@ -373,7 +356,6 @@
       </button>
     </footer>
   </div>
-</Sheet>
 
 <style>
   .codex {
@@ -544,11 +526,5 @@
     height: 96px;
     border-radius: 10px;
     background: var(--sunken);
-  }
-  .reserve {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 10px;
   }
 </style>

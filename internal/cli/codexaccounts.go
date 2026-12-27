@@ -3,7 +3,7 @@ package cli
 // Several Codex (ChatGPT) accounts on one machine. Each is signed in once
 // and kept as a snapshot beside the Codex home's live login
 // (internal/codexacct); the active account is the one whose login is live,
-// and Use makes another one active. The dashboard's Codex accounts dialog
+// and Use makes another one active. The dashboard's Codex page
 // lists every machine's accounts, signs them in with Codex's device code
 // (login.go, provider codex-account:<alias>) and switches the active one;
 // `agent-desk codex` does the same from a terminal. Rotation

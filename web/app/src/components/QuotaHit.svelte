@@ -31,7 +31,7 @@
   import { off, BUSY } from '../lib/why.js';
   import { failed } from '../lib/errors.svelte.js';
   import { href } from '../lib/route.svelte.js';
-  import { openCodexAccounts } from '../lib/codex.svelte.js';
+  import { openCodex } from '../lib/codex.svelte.js';
 
   let { why = 'quota', stamp = '', path = '', collapsed = false, count = $bindable(0), hiddenCount = $bindable(0) } = $props();
   const failedHere = $derived(why === 'error');
@@ -292,7 +292,7 @@
             onclick={() => act(a, 'resume', 'Told it to carry on.')}>Resume</button>
         {/if}
         {#if String(a.provider ?? '').startsWith('codex')}
-          <button data-cmd="codex-accounts" class="btn small" title="The ChatGPT accounts Codex is signed in to on each machine: sign more in, switch the one in use, or turn rotation on" onclick={openCodexAccounts}>Codex accounts…</button>
+          <button data-cmd="codex-accounts" class="btn small" title="The ChatGPT accounts Codex is signed in to on each machine: sign more in, switch the one in use, or turn rotation on" onclick={() => openCodex('accounts')}>Codex accounts…</button>
         {/if}
         {#if a.parent && !a.parent.stopped}
           <button data-cmd="quota-ask-parent" class="btn small" {...off(`Message its parent: archive it and give its role to a new subagent${failedHere ? '' : ' on an account with quota left'}, recovering its partial work and minding its own subagents (prompt: reassign-role.md)`, [busy, BUSY])}

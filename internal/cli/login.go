@@ -14,7 +14,7 @@ package cli
 // it ends on, a 127.0.0.1 address that fails to load away from that Mac, is
 // pasted back whole (flow paste_url).
 //
-// The Codex accounts dialog signs in one stored Codex account (provider
+// The Codex page signs in one stored Codex account (provider
 // codex-account:<alias>, codexacct): Codex's own device-code login, run in
 // a private, empty Codex home so the live login is untouched while the user
 // signs in. It ends by itself once the browser sign-in is done; the server

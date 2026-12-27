@@ -22,7 +22,7 @@ import {
   commands, commandItems, keysOf, keyFor, applies, describeKey, describeCommand, setVisual, syncMode, selectedField, selectField,
 } from './keys.svelte.js';
 import { failed } from './errors.svelte.js';
-import { openCodexAccounts, codexUi } from './codex.svelte.js';
+import { openCodex } from './codex.svelte.js';
 import { killBackward } from './killbackward.js';
 import { foldEntries } from './entryfold.svelte.js';
 import { PLACES, load as loadRecent, use as useRecent, byRecent } from './recent.js';
@@ -537,9 +537,8 @@ function orderCard(cmd) {
   go({ path: '', settings: true, item: '', session: '' });
   let tries = 0;
   const focus = () => {
-    // Not a button for the same command in a sheet still closing.
-    const el = cmdEl(cmd);
-    if (el?.closest('[role="dialog"]') && ++tries < 40) return setTimeout(focus, 50);
+    // The one in Settings: the page being left may have a button for the same command.
+    const el = [...document.querySelectorAll(`.settings-page [data-cmd="${cmd}"]`)].find((x) => x.getClientRects().length);
     if (el) {
       el.scrollIntoView({ block: 'center' });
       el.focus();
@@ -551,11 +550,8 @@ C('section-order', "Order the list's sections (Settings; every device)", () => o
 C('nav-criteria', 'Auto-navigation: order the criteria n and moving on go by (fewer views, kind, nearness, age; Settings; every device)', () => orderCard('nav-criteria'));
 C('nav-criteria-reset', 'Auto-navigation: put the criteria back in the default order', () => setNav({ order: null }));
 C('nav-order', 'Auto-navigation: order the kinds n and moving on go to first (Settings; every device)', () => orderCard('nav-order'));
-C('quota-reserve', 'Quota reserve: keep a share of chosen accounts (a Codex account, a Claude seat) for your own chats on the web or in the apps; Paseo agents stop short of it (Settings)', () => {
-  codexUi.open = false;
-  orderCard('quota-reserve');
-}, { anywhere: true }); // also from the Codex accounts sheet's button
-C('settings-share', 'Settings the other machines copy from this one: Paseo, Codex, Claude Code (Settings)', () => orderCard('settings-share'));
+C('quota-reserve', 'Quota reserve: keep a share of chosen accounts (a Codex account, a Claude seat) for your own chats on the web or in the apps; Paseo agents stop short of it (Settings)', () => orderCard('quota-reserve'), { anywhere: true });
+C('settings-share', 'Settings the other machines copy from this one: Paseo, Claude Code (Settings; Codex has its own page)', () => orderCard('settings-share'));
 C('reminders', 'Reminders to agents and the prompt templates the desk sends (Settings)', () => orderCard('reminders'));
 C('nav-order-reset', 'Auto-navigation: put the kinds back in the default order', () => setNav({ kinds: null }));
 C('nav-views', 'Auto-navigation: toggle fewer views first', () => {
@@ -624,14 +620,11 @@ C('storage', 'Storage: what old sessions and builds take, and clean it up', () =
 C('storage-clean', 'Storage page: clean up now (asks to confirm)', () => click('storage-clean'), tagged('storage-clean', 'the Storage page'));
 C('storage-daily', 'Storage page: clean up once a day, on or off', () => click('storage-daily'), tagged('storage-daily', 'the Storage page'));
 C('storage-restore', 'Storage page: put the session in focus back', () => focusedClick('[data-swept]', 'storage-restore'), tagged('storage-restore', 'the Storage page'));
-C('codex-gate', "Codex gate: which programs on another machine use these Codex accounts, how much stays free, overrides, pause", () => {
-  codexUi.open = false;
-  go({ item: '', gate: true });
-}, { anywhere: true });
-C('gate-pause', 'Codex gate page: stop every program, or let them go on', () => click('gate-pause'), tagged('gate-pause', 'the Codex gate page'));
-C('gate-program-add', 'Codex gate page: add a program', () => click('gate-program-add'), tagged('gate-program-add', 'the Codex gate page'));
-C('gate-program-pause', 'Codex gate page: stop the program in focus, or let it go on', () => focusedClick('[data-program]', 'gate-program-pause'), tagged('gate-program-pause', 'the Codex gate page'));
-C('gate-program-remove', 'Codex gate page: remove the program in focus (asks to confirm)', () => focusedClick('[data-program]', 'gate-program-remove'), tagged('gate-program-remove', 'the Codex gate page'));
+C('codex-gate', "Codex page, at the gate: which programs on another machine use these accounts, how much each leaves free, overrides, pause", () => openCodex('gate'), { anywhere: true });
+C('gate-pause', 'Codex page: stop every program, or let them go on', () => click('gate-pause'), tagged('gate-pause', 'the Codex page'));
+C('gate-program-add', 'Codex page: add a program', () => click('gate-program-add'), tagged('gate-program-add', 'the Codex page'));
+C('gate-program-pause', 'Codex page: stop the program in focus, or let it go on', () => focusedClick('[data-program]', 'gate-program-pause'), tagged('gate-program-pause', 'the Codex page'));
+C('gate-program-remove', 'Codex page: remove the program in focus (asks to confirm)', () => focusedClick('[data-program]', 'gate-program-remove'), tagged('gate-program-remove', 'the Codex page'));
 C('node-delete', 'Delete this project, run or role, with everything under it, into the bin (shows what it takes, asks to confirm)', () => click('node-delete'), tagged('node-delete', 'a node page'));
 C('spend-days-7', 'Spend: show the last 7 days', () => click('spend-days-7'), tagged('spend-days-7', 'the Spend page'));
 C('spend-days-14', 'Spend: show the last 14 days', () => click('spend-days-14'), tagged('spend-days-14', 'the Spend page'));
@@ -788,11 +781,12 @@ C('quota-open-node', "Out of quota: open the first agent's desk node (its role)"
 C('quota-archive', 'Out of quota: archive the first agent in Paseo', () => click('quota-archive'), tagged('quota-archive', 'an agent out of quota'));
 C('quota-resume', 'Stopped by an error: tell the agent to carry on (once its account is logged in again, for a login error)', () => click('quota-resume'), tagged('quota-resume', 'an agent stopped by an error'));
 C('quota-login', 'Stopped by an error: log the logged-out agent\'s provider in again (sign-in link, then paste the code)', () => click('quota-login'), tagged('quota-login', 'a logged-out agent'));
-C('codex-accounts', 'Codex accounts: sign several ChatGPT accounts in on every machine, switch the one in use, and turn rotation on or off', openCodexAccounts);
-C('codex-login-all', 'Codex accounts: sign in every account on every machine that lacks it, one account at a time', () => click('codex-login-all'), tagged('codex-login-all', 'the open Codex accounts dialog'));
-C('codex-login-open', "Codex accounts: open Codex's sign-in page, where the codes are entered", () => click('codex-login-open'), tagged('codex-login-open', 'a sign-in under way in the Codex accounts dialog'));
-C('codex-rotation-toggle', 'Codex accounts: turn rotation on or off (switch to another account when the one in use runs out)', () => click('codex-rotation-toggle'), tagged('codex-rotation-toggle', 'the open Codex accounts dialog'));
-C('codex-push-toggle', "Codex accounts: let the hub keep the other machines' logins, or have each machine keep its own", () => click('codex-push-toggle'), tagged('codex-push-toggle', 'the open Codex accounts dialog, on machines that sync through a hub'));
+C('codex-accounts', 'Codex: the accounts on every machine, rotation, who keeps the logins, what stays free, the programs elsewhere, shared settings', () => openCodex());
+C('codex-share-toggle', "Codex page: let the other machines copy the hub's Codex settings, or keep their own", () => click('codex-share-toggle'), tagged('codex-share-toggle', 'the Codex page'));
+C('codex-login-all', 'Codex accounts: sign in every account on every machine that lacks it, one account at a time', () => click('codex-login-all'), tagged('codex-login-all', 'the Codex page'));
+C('codex-login-open', "Codex accounts: open Codex's sign-in page, where the codes are entered", () => click('codex-login-open'), tagged('codex-login-open', 'a sign-in under way on the Codex page'));
+C('codex-rotation-toggle', 'Codex accounts: turn rotation on or off (switch to another account when the one in use runs out)', () => click('codex-rotation-toggle'), tagged('codex-rotation-toggle', 'the Codex page'));
+C('codex-push-toggle', "Codex accounts: let the hub keep the other machines' logins, or have each machine keep its own", () => click('codex-push-toggle'), tagged('codex-push-toggle', 'the Codex page, on machines that sync through a hub'));
 C('login-open', 'Log in dialog: open the provider\'s sign-in page', () => click('login-open'), tagged('login-open', 'an open Log in dialog'));
 C('quota-replace', 'Out of quota: replace the first agent (pick its provider, model and effort)', () => click('quota-replace'), tagged('quota-replace', 'an agent out of quota that can be replaced'));
 C('quota-dismiss', 'Out of quota: dismiss the agent (hidden until it runs and stops again)', () => click('quota-dismiss'), tagged('quota-dismiss', 'an agent out of quota'));

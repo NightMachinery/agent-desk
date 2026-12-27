@@ -208,10 +208,11 @@ entry reuses the letter of its short key (`p` pins, so `SPC b p` pins).
   page (how this desk syncs with your other machines; clicking this
   machine's name at the top of the sidebar opens it too), `u` the Spend
   page (what OpenCode's calls cost, and each seat's credit), `c` the Codex
-  accounts dialog (the ChatGPT accounts signed in on each machine, and
-  rotation between them), `g` the Codex gate (the programs on another
-  machine that use these accounts, and how much stays free), `p` the switches that make your other machines
-  copy this one's Paseo, Codex and Claude Code settings (in Settings).
+  page (the ChatGPT accounts signed in on each machine, rotation between
+  them, how much stays free, the programs on another machine that use them,
+  and Codex's shared settings), `g` the same page at those programs, `p` the
+  switches that make your other machines copy this one's Paseo and Claude
+  Code settings (in Settings).
 - `SPC q`: the session: `r` reload the page (also `g R`), `s` take the screen
   back from an agent holding the lock.
 - `SPC s s` search, `SPC s c` clear the search; `/` searches too.

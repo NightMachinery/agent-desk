@@ -14,7 +14,8 @@
   import { off, BUSY } from '../lib/why.js';
   import { keyFor } from '../lib/keys.svelte.js';
   import { failed } from '../lib/errors.svelte.js';
-  import { openCodexAccounts } from '../lib/codex.svelte.js';
+  import ShareState from './ShareState.svelte';
+  import { openCodex } from '../lib/codex.svelte.js';
   const lingerChoices = [0, 15, 30, 60, 120, 300];
   const lingerText = (n) => (n === 0 ? 'Drop it at once' : n < 60 ? `${n} seconds` : n === 60 ? '1 minute' : `${n / 60} minutes`);
 
@@ -122,17 +123,13 @@
   /** Paseo's agents.defaultSendBehavior on this machine (api/paseo-send):
    * how a message from another agent reaches a busy one. null before it is read. */
   let paseoSend = $state(null);
-  /** Whether the other machines copy this one's Paseo, Codex and Claude Code
+  /** Whether the other machines copy this one's Paseo and Claude Code
    * settings, which, and how each stands (api/settings-share). null before
    * it is read. */
   let share = $state(null);
-  const shareNames = { 'paseo.share': 'paseo', 'codex.share': 'codex', 'claude.share': 'claude' };
-  // What each program's list covers and leaves out, after "Copied from HOST: ".
-  const shareCovers = {
-    paseo: 'how agents behave, which tools they get, and the agent profiles (added or updated; a machine keeps its own); never listen addresses, providers or plugins.',
-    codex: 'model, effort, context window, compaction and a few display choices; never approvals, sandbox, hooks, MCP servers, project trust, plugins or logins. New sessions use them; running ones keep theirs.',
-    claude: 'model, effort, compaction, output style and notices; never permissions, hooks, env, plugins, status line or logins.',
-  };
+  const shareNames = { 'paseo.share': 'paseo', 'claude.share': 'claude' };
+  // These have the Codex page, which one row here opens.
+  const onCodexPage = ['codex.rotation', 'codex.gate', 'codex.programs', 'codex.push', 'codex.share'];
 
   const classNames = {
     '*': 'All kinds',
@@ -154,13 +151,8 @@
     'notify.push': 'When to push (to every device with push turned on)',
     'auto-continue.main': 'Auto-continue for main agents',
     'auto-continue.subagents': 'Auto-continue for subagents',
-    'codex.rotation': 'Codex rotation (switch account when one runs out)',
     'quota.reserve': 'Quota kept free (agents and gate apps stop short of it)',
-    'codex.gate': 'Codex gate: the machine whose programs use these Codex accounts',
-    'codex.programs': 'Codex gate: which program may use which accounts',
-    'codex.push': "Codex: the machines whose logins the hub keeps",
     'paseo.share': "Other machines copy this one's Paseo settings",
-    'codex.share': "Other machines copy this one's Codex settings",
     'resets.auto-use': 'Use a Codex reset in its last hour (else it is lost)',
     'claude.share': "Other machines copy this one's Claude Code settings",
     'sweep.daily': 'Clean up old sessions and replaced builds once a day (the Storage page, SPC o d)',
@@ -245,8 +237,8 @@
   {#if error}
     <div class="empty">{error}</div>
   {:else if view}
-    <!-- codex.rotation is read at the global scope only (a machine's accounts are not a project's), so a project's page leaves it out. -->
-    {#each view.keys.filter((k) => !(['codex.rotation', 'quota.reserve', 'codex.gate', 'codex.programs', 'codex.push', 'resets.auto-use', 'sweep.daily'].includes(k.key) || shareNames[k.key]) || !path) as k (k.key)}
+    <!-- Read at the global scope only, so a project's page leaves them out. -->
+    {#each view.keys.filter((k) => !(['quota.reserve', 'resets.auto-use', 'sweep.daily'].includes(k.key) || shareNames[k.key]) || !path).filter((k) => !onCodexPage.includes(k.key)) as k (k.key)}
       <div class="key">
         <div class="key-head">
           <span class="key-name">{view.remote_label ? (keyNames[k.key] || k.key).replace('Phone', view.remote_label) : keyNames[k.key] || k.key}</span>
@@ -272,19 +264,13 @@
             {/each}
             {#if reserveNow.error}<div class="small faint">On {reserveNow.host}: {reserveNow.error}</div>{/if}
           {/if}
-        {:else if k.key === 'codex.gate' || k.key === 'codex.programs' || k.key === 'codex.push'}
-          <div class="dest">
-            <span class="mono">{k.value}</span>
-            {#if k.key === 'codex.push'}<button data-cmd="codex-accounts" class="btn small" onclick={openCodexAccounts}>Codex accounts…</button>{/if}
-            {#if k.key === 'codex.gate'}<button data-cmd="codex-gate" class="btn small" onclick={() => go({ item: '', gate: true })}>Open its page</button>{/if}
-          </div>
         {:else}
           <select class="input" data-cmd={k.key === 'paseo.share' ? 'settings-share' : undefined} value={k.value} disabled={busy} onchange={(e) => save(k, e.currentTarget.value)}>
             {#each choices(k) as v (v)}<option value={v}>{valueText(k.key, v, true)}</option>{/each}
           </select>
         {/if}
         <div class="origin">
-          <span class="faint">{originText(k.origin, path)}{k.classless && cls !== '*' ? ' · the same for every kind' : ''}{k.key.startsWith('auto-continue.') ? ' · an agent with its own choice keeps it' : ''}{k.key === 'codex.rotation' ? ' · the accounts are signed in under Codex accounts (SPC o c)' : ''}</span>
+          <span class="faint">{originText(k.origin, path)}{k.classless && cls !== '*' ? ' · the same for every kind' : ''}{k.key.startsWith('auto-continue.') ? ' · an agent with its own choice keeps it' : ''}</span>
           {#if k.here}<button data-keys="none" class="btn ghost small" {...off(undefined, [busy, BUSY])} onclick={() => save(k, null)}>Reset to inherited</button>{/if}
         </div>
         {#if k.differs?.length}
@@ -298,7 +284,7 @@
           </div>
         {/if}
         {#if shareNames[k.key] && share}
-          {@render shareState(shareNames[k.key], k.value === 'on')}
+          <div class="paseo-sub"><ShareState {share} name={shareNames[k.key]} on={k.value === 'on'} /></div>
         {/if}
         <!-- Paseo's own setting, for messages agents send each other: a machine's daemon, so global only. -->
         {#if k.key === 'deliver.behavior' && !path && paseoSend}
@@ -339,6 +325,13 @@
   {/if}
 
   {#if !path}
+    <div class="key">
+      <div class="key-head">
+        <span class="key-name">Codex</span>
+        <button data-cmd="codex-accounts" class="btn small" onclick={() => openCodex()}>Open its page</button>
+      </div>
+      <div class="origin"><span class="faint">Accounts and rotation, who keeps the logins, the programs on another machine, and the settings the machines share.</span></div>
+    </div>
     <div class="key" id="section-order">
       <div class="key-head">
         <span class="key-name">Order of the list's sections</span>
@@ -485,45 +478,6 @@
   {/if}
 </div>
 
-{#snippet shareState(name, on)}
-  {@const p = share.programs?.[name]}
-  <div class="paseo-sub">
-    {#if share.error || !p}
-      <div class="note faint">{share.error || 'Nothing is known about these settings.'}</div>
-    {:else if share.hub && share.hub !== share.host}
-      <div class="note faint">Read on the hub, {share.hub}: this machine copies {share.hub}'s {p.label} settings while it is on there.</div>
-    {:else}
-      <div class="note faint">
-        Copied from {share.host}: {shareCovers[name]}
-        {#if !share.hub}No sync hub is set, so no machine copies them.{/if}
-      </div>
-      <details class="note faint">
-        <summary>The {p.paths.length} settings</summary>
-        <span class="mono">{p.paths.join(', ')}</span>
-      </details>
-      {#if p.error}<div class="small share-row"><span class="bad">{share.host}'s {p.label} settings could not be read: {p.error}</span></div>{/if}
-      {#each p.machines as m (m.host)}
-        {@const pass = m.pass}
-        <div class="small share-row">
-          <strong>{m.host}</strong>
-          {#if m.unknown}<span class="faint">says nothing about these: its agent-desk is older</span>
-          {:else if m.error}<span class="faint">its {p.label} settings could not be read: {m.error}</span>
-          {:else if p.error}<span class="faint">not compared</span>
-          {:else if !m.differ?.length}<span class="ok">in step</span>
-          {:else if m.link}<span class="faint">differs in {m.differ.join(', ')}. Its settings file links to <span class="mono">{m.link}</span>, so the desk never writes it: bring that file up to date there</span>
-          {:else if on && pass?.error}<span class="bad">not in step: {pass.error}</span>
-          {:else}<span class="faint">differs in {m.differ.join(', ')}{on ? '; copies them on its next exchange' : ''}</span>{/if}
-          {#if m.link && !m.differ?.length && !m.error}<span class="faint">· through <span class="mono">{m.link}</span>, a linked file the desk never writes</span>{/if}
-          {#if pass?.skipped?.length}<span class="faint">· without {pass.skipped.join(', ')}: it lacks their provider</span>{/if}
-          {#if pass?.changed?.length && !pass.error}<span class="faint">· last set {pass.changed.length} at {new Date(pass.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>{/if}
-        </div>
-      {:else}
-        <div class="small faint">No other machine has been in touch in the last few minutes.</div>
-      {/each}
-    {/if}
-  </div>
-{/snippet}
-
 <style>
   .org-acts {
     display: flex;
@@ -625,24 +579,8 @@
     padding-top: 8px;
     border-top: 1px solid var(--line);
   }
-  .share-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    font-size: 12.5px;
-  }
-  .share-row .ok {
-    color: var(--ok);
-  }
-  .share-row .bad {
-    color: var(--blocked);
-  }
   .paseo-sub .note {
     font-size: 12px;
-  }
-  .paseo-sub .note .mono,
-  .share-row .mono {
-    overflow-wrap: anywhere;
   }
   .dest {
     display: flex;

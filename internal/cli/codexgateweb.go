@@ -1,6 +1,6 @@
 package cli
 
-// The dashboard's Codex gate page: GET api/gate shows what the settings ask
+// The dashboard's Codex page: GET api/gate shows what the settings ask
 // of the gate and what it last said; POST api/gate changes one thing and
 // writes the setting it belongs to.
 

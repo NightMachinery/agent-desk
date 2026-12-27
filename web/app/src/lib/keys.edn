@@ -420,10 +420,10 @@
            :compose                                 ; i does it, and returns to the box Esc left
            :deferred-launch :deferred-launch-top     ; they start agents: by name only
            :login-open                              ; Tab and Enter reach it in its dialog
-           :codex-login-all :codex-login-open :codex-rotation-toggle :codex-push-toggle ; the same, in the Codex accounts dialog
+           :codex-login-all :codex-login-open :codex-rotation-toggle :codex-push-toggle :codex-share-toggle ; the same, on the Codex page
            :deliverable-telegram                    ; by name only, beside the download
            :secret-revoke                           ; cannot be undone: by name only, and it confirms
            :frozen-discard                          ; by name only, beside Copy all
            :bin-restore :bin-purge                  ; the same, on the Bin page
            :storage-clean :storage-daily :storage-restore ; and on the Storage page
-           :gate-pause :gate-program-add :gate-program-pause :gate-program-remove]} ; and on the Codex gate page
+           :gate-pause :gate-program-add :gate-program-pause :gate-program-remove]} ; and on the Codex page

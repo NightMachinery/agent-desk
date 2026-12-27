@@ -2140,9 +2140,9 @@ Codex gate there (The Codex gate, below). `~2026-12-31T18:00Z` at the end of an
 entry lets it end by itself. The most specific entry counts: an app's before
 a machine's, a machine's before an account's, an account's before `all`, a
 window's last. It does not matter who used the rest. The global Settings page has a field for it
-(M-x `quota-reserve`, `SPC o q`, or **Set the reserve…** in the Codex
-accounts dialog, which shows the current value), and says which accounts
-are past their reserve and which agents are paused.
+(M-x `quota-reserve`, `SPC o q`), and says which accounts
+are past their reserve and which agents are paused. For the Codex accounts,
+the Codex page (`SPC o c`) sets the same with a number for each.
 
 Each machine's desk server checks once a minute:
 
@@ -2387,25 +2387,35 @@ about 10 days, for the machines and the gate you name.
 
 ### In the dashboard
 
-The **Codex accounts** dialog (`SPC o c`, the button on the Spend page, or
-"Codex accounts…" on a stopped Codex agent's card) shows one row per account
-and one column per machine, with what each machine holds: in use, its quota,
-or not signed in. Each cell has **Sign in**, **Use** and **Forget** for that
-account on that machine, so a login on the other Mac is started from here
-too.
+The **Codex** page (`SPC o c`, the button on the Spend page, or "Codex
+accounts…" on a stopped Codex agent's card) holds everything about these
+accounts, in four parts with a button for each at the top:
+
+- **Accounts**: who is signed in where, rotation, and whether the hub keeps
+  the logins of the other machines.
+- **Kept free**: how much of each account stays for you (Quota reserve).
+- **Programs on another machine**: The Codex gate, below. `SPC o g` opens the
+  page here.
+- **Settings**: whether the other machines copy the hub's Codex settings (The
+  hub's settings on every machine).
+
+Accounts shows one row per account and one column per machine, with what each
+machine holds: in use, its quota, or not signed in. Each cell has **Sign in**,
+**Use** and **Forget** for that account on that machine, so a login on the
+other Mac is started from here too.
 
 **Sign in everything missing** walks the accounts one at a time, because the
 browser's ChatGPT account decides which account a code signs in. For one
 account it starts the login on every machine that lacks it and shows only
 what you need: **Open** and **Copy link** for the sign-in page (the desk
 never opens it for you) and one code per machine. How you sign in there is
-up to you. Each code turns into "signed in" by itself, and the dialog moves
+up to you. Each code turns into "signed in" by itself, and the page moves
 on to the next account. With three accounts and two machines that is six
-codes in three rounds. **Add account** names a new one first. Closing the
-dialog cancels the logins still open.
+codes in three rounds. **Add account** names a new one first. Leaving the
+page cancels the logins still open.
 
-The **Rotation** switch at the top is the setting `codex.rotation` (below).
-The dialog also says when a machine left an account and why, when rotation
+The **Rotation** switch is the setting `codex.rotation` (below).
+The page also says when a machine left an account and why, when rotation
 is waiting for an account to come back, and when Codex on a machine is
 signed in to an account no alias holds.
 
@@ -2439,8 +2449,8 @@ winning, when the run starts and ends and every minute while it runs.
     agent-desk pref set codex.push 'laptop'     # the machines, as the desk names them; off by default
 
 The machines named get every Codex account from the sync hub, so you sign an
-account in once, on the hub. The switch for it is in the Codex accounts
-dialog; agents cannot change it.
+account in once, on the hub. The switch for it is on the Codex page;
+agents cannot change it.
 
 - **What they get** is each account's access token, over the desk sync,
   within about a minute of a change. It is stored where Codex reads its
@@ -2455,8 +2465,8 @@ dialog; agents cannot change it.
   long may need a new sign-in.
 - **Names count.** An account has to have the same name on both machines.
   One stored under another name, or another account under the name, is left
-  alone, and the dialog says so.
-- `agent-desk codex accounts` and the dialog show until when each token is
+  alone, and the page says so.
+- `agent-desk codex accounts` and the page show until when each token is
   good. An account that gets its login this way is forgotten on the hub.
 
 ### The Codex gate
@@ -2472,7 +2482,7 @@ you set two settings, and `quota.reserve` says how much stays free:
     agent-desk pref set quota.reserve 'codex:plus=35, codex:plus@vps.bot=0~2026-12-31T18:00Z'
     agent-desk codex gate                                   # what that comes to, and what the gate last said
 
-The **Codex gate** page (`SPC o g`, M-x `codex-gate`) does the same with
+The **Codex** page (`SPC o g`, M-x `codex-gate`) does the same with
 buttons: the programs with their accounts in order, what stays free of each
 account, **Allow all for a day** for one program, a stop for one program or
 all, and what the gate says of each. Agents can read all this, not change it.
@@ -2513,7 +2523,7 @@ again: its process still holds the dead tokens, and agent-quotas'
 auto-continue resumes only agents stopped at a usage limit. So each
 machine's desk server, once a minute and whatever `codex.rotation` says,
 restarts every such agent whose failed turn began before the live login was
-last renewed (a sign-in in the dialog or in a terminal, or a renewal by
+last renewed (a sign-in on the Codex page or in a terminal, or a renewal by
 another Codex process), and tells it to carry on. Only agents with
 auto-continue on are touched, and none you dismissed; one that fails again
 stopped after the renewal and is left alone, so a login that is still
@@ -2529,7 +2539,7 @@ Turn priming down with `codex.prime` (`all`, `weekly` or `off`) in
 agent-quotas' config. Details: agent-quotas' `docs/design.md`, "Priming".
 
 With the setting `codex.rotation` on (`agent-desk pref set codex.rotation
-on`, the switch in the Codex accounts dialog, or global Settings), a machine with at least two accounts signed in switches
+on`, or the switch on the Codex page), a machine with at least two accounts signed in switches
 by itself when the active account runs out, so the Codex agents stopped at
 the limit carry on with another account's quota instead of waiting for the
 reset. The setting travels with the desk sync, so one switch covers every
@@ -2933,8 +2943,8 @@ changing `[sync]`. What it does:
 
 Each machine has its own Paseo `config.json`, Codex `config.toml` and Claude
 Code `settings.json`, so a setting changed on the hub leaves the others as
-they were. Three switches in the hub's global Settings (`SPC o p`), one per
-program, make each machine that syncs with the hub copy a fixed list of
+they were. Three switches on the hub, one per program (Paseo and Claude Code
+in its global Settings, `SPC o p`; Codex on the Codex page, `SPC o c`), make each machine that syncs with the hub copy a fixed list of
 settings: within about a minute of a change, and again on its first exchange
 after being away. **Other machines copy this one's ... settings** are
 `paseo.share`, `codex.share` and `claude.share`; all are off until you turn

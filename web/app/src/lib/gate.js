@@ -1,4 +1,4 @@
-// What the Codex gate page says of a program and an account
+// What the Codex page says of a program and an account
 // (components/Gate.svelte), from GET api/gate.
 
 /** Why an account is not at the gate, or since when it is; bad marks a
