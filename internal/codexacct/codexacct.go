@@ -104,6 +104,10 @@ type Account struct {
 	Active bool `json:"active"`
 	// Problem says why the snapshot cannot be used ("" when it can).
 	Problem string `json:"problem,omitempty"`
+	// Pushed: another machine keeps this login and sent its access token,
+	// which ends at Ends unless a newer one comes (pushed.go).
+	Pushed bool      `json:"pushed,omitempty"`
+	Ends   time.Time `json:"ends,omitzero"`
 }
 
 func snapshotPath(home, alias string) string {
@@ -211,9 +215,11 @@ func List(home string) ([]Account, error) {
 			continue
 		}
 		a := Account{Alias: alias}
-		id, _, err := readIdentity(filepath.Join(home, name))
+		id, b, err := readIdentity(filepath.Join(home, name))
 		if err != nil {
 			a.Problem = err.Error()
+		} else if pushed(b) {
+			a.Pushed, a.Ends = true, expiry(b)
 		}
 		a.Identity = id
 		a.Active = err == nil && hasLive && id.Same(live)
@@ -458,6 +464,9 @@ func Remove(home, alias string) error {
 		return errNoAccount(alias)
 	}
 	if err != nil {
+		return err
+	}
+	if err := os.Remove(ownPath(home, alias)); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
 	// Its own home goes too: its login, and the links (not what they point to).

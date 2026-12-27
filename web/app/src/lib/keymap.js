@@ -792,6 +792,7 @@ C('codex-accounts', 'Codex accounts: sign several ChatGPT accounts in on every m
 C('codex-login-all', 'Codex accounts: sign in every account on every machine that lacks it, one account at a time', () => click('codex-login-all'), tagged('codex-login-all', 'the open Codex accounts dialog'));
 C('codex-login-open', "Codex accounts: open Codex's sign-in page, where the codes are entered", () => click('codex-login-open'), tagged('codex-login-open', 'a sign-in under way in the Codex accounts dialog'));
 C('codex-rotation-toggle', 'Codex accounts: turn rotation on or off (switch to another account when the one in use runs out)', () => click('codex-rotation-toggle'), tagged('codex-rotation-toggle', 'the open Codex accounts dialog'));
+C('codex-push-toggle', "Codex accounts: let the hub keep the other machines' logins, or have each machine keep its own", () => click('codex-push-toggle'), tagged('codex-push-toggle', 'the open Codex accounts dialog, on machines that sync through a hub'));
 C('login-open', 'Log in dialog: open the provider\'s sign-in page', () => click('login-open'), tagged('login-open', 'an open Log in dialog'));
 C('quota-replace', 'Out of quota: replace the first agent (pick its provider, model and effort)', () => click('quota-replace'), tagged('quota-replace', 'an agent out of quota that can be replaced'));
 C('quota-dismiss', 'Out of quota: dismiss the agent (hidden until it runs and stops again)', () => click('quota-dismiss'), tagged('quota-dismiss', 'an agent out of quota'));

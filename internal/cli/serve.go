@@ -278,6 +278,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/credentials", s.apiCredentialPut)
 	mux.HandleFunc("GET /api/sync/credentials", s.apiSyncCredentials)
 	mux.HandleFunc("GET /api/sync/spend", s.apiSyncSpend)
+	mux.HandleFunc("GET /api/sync/codex-logins", s.apiSyncCodexLogins)
 	mux.HandleFunc("POST /api/sync/credentials", s.apiSyncCredentials)
 	mux.HandleFunc("POST /api/cache", s.action(s.apiCachePolicy))
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {

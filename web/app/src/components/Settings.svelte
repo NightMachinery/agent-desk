@@ -14,6 +14,7 @@
   import { off, BUSY } from '../lib/why.js';
   import { keyFor } from '../lib/keys.svelte.js';
   import { failed } from '../lib/errors.svelte.js';
+  import { openCodexAccounts } from '../lib/codex.svelte.js';
   const lingerChoices = [0, 15, 30, 60, 120, 300];
   const lingerText = (n) => (n === 0 ? 'Drop it at once' : n < 60 ? `${n} seconds` : n === 60 ? '1 minute' : `${n / 60} minutes`);
 
@@ -157,6 +158,7 @@
     'quota.reserve': 'Quota kept free (agents and gate apps stop short of it)',
     'codex.gate': 'Codex gate: the machine whose programs use these Codex accounts',
     'codex.programs': 'Codex gate: which program may use which accounts',
+    'codex.push': "Codex: the machines whose logins the hub keeps",
     'paseo.share': "Other machines copy this one's Paseo settings",
     'codex.share': "Other machines copy this one's Codex settings",
     'resets.auto-use': 'Use a Codex reset in its last hour (else it is lost)',
@@ -244,7 +246,7 @@
     <div class="empty">{error}</div>
   {:else if view}
     <!-- codex.rotation is read at the global scope only (a machine's accounts are not a project's), so a project's page leaves it out. -->
-    {#each view.keys.filter((k) => !(['codex.rotation', 'quota.reserve', 'codex.gate', 'codex.programs', 'resets.auto-use', 'sweep.daily'].includes(k.key) || shareNames[k.key]) || !path) as k (k.key)}
+    {#each view.keys.filter((k) => !(['codex.rotation', 'quota.reserve', 'codex.gate', 'codex.programs', 'codex.push', 'resets.auto-use', 'sweep.daily'].includes(k.key) || shareNames[k.key]) || !path) as k (k.key)}
       <div class="key">
         <div class="key-head">
           <span class="key-name">{view.remote_label ? (keyNames[k.key] || k.key).replace('Phone', view.remote_label) : keyNames[k.key] || k.key}</span>
@@ -270,9 +272,10 @@
             {/each}
             {#if reserveNow.error}<div class="small faint">On {reserveNow.host}: {reserveNow.error}</div>{/if}
           {/if}
-        {:else if k.key === 'codex.gate' || k.key === 'codex.programs'}
+        {:else if k.key === 'codex.gate' || k.key === 'codex.programs' || k.key === 'codex.push'}
           <div class="dest">
             <span class="mono">{k.value}</span>
+            {#if k.key === 'codex.push'}<button data-cmd="codex-accounts" class="btn small" onclick={openCodexAccounts}>Codex accounts…</button>{/if}
             {#if k.key === 'codex.gate'}<button data-cmd="codex-gate" class="btn small" onclick={() => go({ item: '', gate: true })}>Open its page</button>{/if}
           </div>
         {:else}

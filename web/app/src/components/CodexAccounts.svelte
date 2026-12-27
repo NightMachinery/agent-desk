@@ -4,7 +4,8 @@
   // machine; one is in use there, and rotation switches to another when it
   // runs out. The dialog lists every machine's accounts (one row per
   // account, one cell per machine), signs them in with Codex's device code,
-  // switches the one in use, and holds the rotation switch.
+  // switches the one in use, and holds the rotation switch and the one that
+  // has the hub keep every other machine's logins (codexpush.go).
   //
   // Signing in walks the accounts one at a time, because the ChatGPT account
   // the browser is signed in to decides which account a code signs in: for
@@ -18,7 +19,7 @@
   import { copy } from '../lib/format.js';
   import { off } from '../lib/why.js';
   import { codexUi } from '../lib/codex.svelte.js';
-  import { hostOrder, accountRows, loginSteps, cellState, aliasProblem, signedIn } from '../lib/codexaccounts.js';
+  import { hostOrder, accountRows, loginSteps, cellState, aliasProblem, signedIn, pushTargets, pushNote } from '../lib/codexaccounts.js';
   import Sheet from './Sheet.svelte';
   import { runCommand } from '../lib/keys.svelte.js';
 
@@ -28,6 +29,8 @@
   let loaded = $state(false);
   let error = $state('');
   let rotation = $state(''); // the setting codex.rotation: on, off, or '' before it is read
+  let pushValue = $state('off'); // the setting codex.push
+  let hub = $state(''); // '' until read, and where no machine is the hub
   let extra = $state(/** @type {string[]} */ ([])); // accounts added here, signed in nowhere yet
   let adding = $state('');
   let busy = $state('');
@@ -47,7 +50,8 @@
 
   const hosts = $derived(hostOrder(data.machines, data.host));
   const rows = $derived(accountRows(data.machines, hosts, extra));
-  const missing = $derived(loginSteps(rows, hosts));
+  const push = $derived(pushTargets(hosts, hub, pushValue));
+  const missing = $derived(loginSteps(rows, hosts, push.on));
   const step = $derived(steps[stepAt] ?? null);
   const waiting = $derived(logins.some((l) => l.state === 'starting' || l.state === 'waiting'));
   const signInUrl = $derived(logins.find((l) => l.url)?.url ?? '');
@@ -55,9 +59,11 @@
 
   async function load() {
     try {
-      const [quota, prefs] = await Promise.all([get('quota', { unfocused: 1 }), get('prefs', { path: '', class: '' })]);
+      const [quota, prefs, share] = await Promise.all([get('quota', { unfocused: 1 }), get('prefs', { path: '', class: '' }), get('settings-share').catch(() => null)]);
       data = { host: quota.host ?? '', machines: quota.machines ?? {} };
       rotation = prefs.keys?.find((k) => k.key === 'codex.rotation')?.value ?? 'off';
+      pushValue = prefs.keys?.find((k) => k.key === 'codex.push')?.value ?? 'off';
+      hub = share?.hub ?? '';
       error = '';
     } catch (e) {
       error = e.message;
@@ -96,6 +102,23 @@
     } catch (err) {
       failed(err);
       if (e?.currentTarget) e.currentTarget.checked = rotation === 'on';
+    } finally {
+      busy = '';
+    }
+  }
+
+  async function togglePush(e) {
+    const on = push.on.length === 0;
+    busy = 'push';
+    try {
+      const value = on ? push.all.join(',') : 'off';
+      await post('pref', { scope: '', key: 'codex.push', value });
+      const names = push.all.join(', ');
+      pushValue = value;
+      toast(on ? `${hub} now keeps the logins for ${names}. They arrive there within about two minutes.` : `${names} will use its own logins again, within about two minutes.`, 'ok', 6000);
+    } catch (err) {
+      failed(err);
+      if (e?.currentTarget) e.currentTarget.checked = push.on.length > 0;
     } finally {
       busy = '';
     }
@@ -224,6 +247,15 @@
         <span class="faint">When the account in use runs out, switch to another one that has quota, and let the stopped Codex agents carry on. Every machine does it for itself.</span>
       </span>
     </label>
+    {#if push.all.length}
+      <label class="rotation">
+        <input type="checkbox" data-cmd="codex-push-toggle" checked={push.on.length > 0} disabled={!loaded || busy === 'push'} onchange={togglePush} />
+        <span>
+          <b>{hub} keeps the logins for {(push.on.length ? push.on : push.all).join(', ')}</b>
+          <span class="faint">You then sign each account in on {hub} only. It renews the logins and sends a token that lasts about 10 days, never what renews it. With {hub} off, Codex goes on elsewhere for about a week. A machine's own logins are kept, and come back when you turn this off.</span>
+        </span>
+      </label>
+    {/if}
 
     {#if error}<p class="err">{error}</p>{/if}
 
@@ -282,11 +314,14 @@
           {#each hosts as host (host)}
             {@const cell = r.cells[host]}
             {@const st = cellState(cell, data.machines[host]?.codex?.rotation, now)}
+            {@const fed = pushNote(r.alias, cell, data.machines[host]?.codex?.push, now)}
             <div class="cell {st.kind}">
               <span class="state">{st.text}</span>
+              {#if fed.text}<span class="faint small">{fed.text}</span>{/if}
+              {#if fed.bad}<span class="bad small">{fed.bad}</span>{/if}
               {#if cell && cell.email && cell.email !== r.email}<span class="faint small">{cell.email}</span>{/if}
               <span class="acts">
-                {#if !signedIn(cell) || st.kind === 'problem'}
+                {#if !push.on.includes(host) && (!signedIn(cell) || st.kind === 'problem' || fed.bad)}
                   <button type="button" class="btn small primary" data-keys="none"
                     {...off(`Sign ${r.alias} in on ${host} with a device code`, [steps.length > 0, 'Wait: a sign-in is under way'])}
                     onclick={() => signIn([{ alias: r.alias, email: r.email, hosts: [host] }])}>Sign in</button>
@@ -296,7 +331,7 @@
                     {...off(`Make ${r.alias} the account Codex uses on ${host}. A Codex process already running keeps its account until it is restarted.`, [busy, 'Wait: the last request is still running'])}
                     onclick={() => act('codex-use', r.alias, host)}>Use</button>
                 {/if}
-                {#if cell}
+                {#if cell && !(cell.pushed && push.on.includes(host))}
                   <button type="button" class="btn small ghost" data-keys="none"
                     {...off(`Drop the login of ${r.alias} stored on ${host}`, [busy, 'Wait: the last request is still running'])}
                     onclick={() => act('codex-forget', r.alias, host, `Forget the login of account ${r.alias} on ${host}?${cell.active ? ' It is in use there: Codex keeps using it until another account is used.' : ''}`)}>Forget</button>
@@ -310,6 +345,7 @@
       {#each hosts as host (host)}
         {@const m = data.machines[host]?.codex}
         {#if m?.error}<p class="err">{here(host)}: {m.error}</p>{/if}
+        {#if m?.push?.error}<p class="err">{here(host)}: no new logins: {m.push.error}</p>{/if}
         {#if m?.stray}<p class="note">{here(host)}: Codex is signed in as <b>{m.stray}</b>, which no account here holds. Signing an account in with that ChatGPT account adopts it.</p>{/if}
         {#if m?.rotation?.note}<p class="note">{here(host)}: {m.rotation.note}</p>{/if}
         {#if m?.rotation?.last}
@@ -325,7 +361,7 @@
         <span>Kept for your own chats (web, apps): {reserveValue === null ? '…' : reserveValue === 'off' || !reserveValue ? 'nothing; agents may use every account to its limit' : reserveValue}.</span>
         <button data-cmd="quota-reserve" type="button" class="btn small ghost" title="Keep a share of chosen accounts for your own chats: Paseo agents stop short of it (the setting quota.reserve)" onclick={() => runCommand('quota-reserve')}>Set the reserve…</button>
       </p>
-      <p class="faint small">Each machine keeps its own logins: an account is signed in once per machine. Only its email, plan and quota are shown here; no login leaves its machine.</p>
+      <p class="faint small">{push.on.length ? `Sign accounts in on ${hub}: the other machines get theirs from it.` : 'Each machine keeps its own logins: an account is signed in once per machine.'} Only its email, plan and quota are shown here.</p>
     {/if}
 
     <footer>

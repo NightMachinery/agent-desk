@@ -131,6 +131,44 @@ func (r Renewer) Renew(ctx context.Context, home, alias string) (Renewed, error)
 	return Renewed{Account: accountOf(home, alias, got), Expires: expiry(fresh)}, nil
 }
 
+// renewRetry is how long a renewal that failed for a passing reason waits
+// before the next try.
+const renewRetry = 30 * time.Minute
+
+// FailedRenewal keeps a renewal from being tried again too soon, or at all
+// when only signing in helps.
+type FailedRenewal struct {
+	Login  time.Time `json:"login"` // the login's last_refresh
+	At     time.Time `json:"at"`
+	SignIn bool      `json:"sign_in"`
+	Reason string    `json:"reason"`
+}
+
+// KeepFresh renews alias's login when it is due. A failure is noted in
+// failed, by alias, and tried again after a while; the login may still be
+// good then. The error is only that the account cannot be read.
+func (r Renewer) KeepFresh(ctx context.Context, home, alias string, failed map[string]FailedRenewal, now time.Time) (Access, error) {
+	acc, err := AccessOf(home, alias)
+	if err != nil {
+		return acc, err
+	}
+	f, had := failed[alias]
+	if had && !f.Login.Equal(acc.LastRefresh) {
+		delete(failed, alias) // signed in again, or renewed by Codex
+		had = false
+	}
+	if !acc.RenewDue(now) || had && (f.SignIn || now.Sub(f.At) < renewRetry) {
+		return acc, nil
+	}
+	if _, err := r.Renew(ctx, home, alias); err != nil {
+		var re *RenewError
+		failed[alias] = FailedRenewal{Login: acc.LastRefresh, At: now, Reason: err.Error(), SignIn: errors.As(err, &re) && re.SignIn}
+	} else {
+		delete(failed, alias)
+	}
+	return AccessOf(home, alias)
+}
+
 func accountOf(home, alias string, id Identity) Account {
 	live, ok := Live(home)
 	return Account{Alias: alias, Identity: id, Active: ok && live.Same(id)}

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hostOrder, accountRows, loginSteps, cellState, aliasProblem, signedIn } from './codexaccounts.js';
+import { hostOrder, accountRows, loginSteps, cellState, aliasProblem, signedIn, pushTargets, pushNote } from './codexaccounts.js';
 
 const acc = (alias, email, more = {}) => ({ alias, email, plan: 'plus', active: false, ...more });
 const machines = {
@@ -62,6 +62,26 @@ test('a cell in words', () => {
   assert.deepEqual(dead, { kind: 'problem', text: 'in use · its login failed: sign in again' });
   // A mark whose time has passed says nothing.
   assert.equal(cellState(acc('a', 'x', { quota: { verdict: 'usable' } }), { spent: { a: at(-1) }, why: { a: 'out of quota' } }, now).kind, 'ready');
+});
+
+test('a machine that gets its logins from the hub needs no sign-in', () => {
+  const hosts = hostOrder(machines, 'mb2');
+  assert.deepEqual(loginSteps(accountRows(machines, hosts), hosts, ['scion']), [{ alias: 'c', email: '', hosts: ['mb2'] }]);
+});
+
+test('the machines the hub can keep logins for', () => {
+  assert.deepEqual(pushTargets(['mb2', 'scion'], 'mb2', 'off'), { all: ['scion'], on: [] });
+  assert.deepEqual(pushTargets(['mb2'], 'mb2', 'scion, box'), { all: ['box', 'scion'], on: ['scion', 'box'] });
+  assert.deepEqual(pushTargets(['mb2'], '', 'off'), { all: [], on: [] });
+});
+
+test('a login from the hub says until when it is good', () => {
+  const now = Date.UTC(2026, 11, 27, 12);
+  const cell = acc('a', 'x', { pushed: true, ends: '2027-01-05T12:00:00Z' });
+  assert.deepEqual(pushNote('a', cell, { from: 'mb2' }, now), { text: 'login from mb2, good until 5 Jan', bad: '' });
+  assert.equal(pushNote('a', cell, { from: 'mb2', problems: { a: 'sign in again' } }, now).bad, 'sign in again');
+  assert.equal(pushNote('a', cell, null, now + 20 * 86400e3).bad, 'its login from another machine has ended');
+  assert.deepEqual(pushNote('a', acc('a', 'x'), null, now), { text: '', bad: '' });
 });
 
 test('a new account name', () => {

@@ -130,6 +130,7 @@ func (s *server) gateLoop(ctx context.Context) {
 		if err != nil {
 			continue
 		}
+		s.keepForPush(ctx, app, d)
 		var said []string
 		plan, err := app.gatePlan(d)
 		switch {

@@ -13,10 +13,6 @@ import (
 	"github.com/NightMachinery/agent-desk/internal/codexacct"
 )
 
-// renewRetry is how long a renewal that failed for a passing reason waits
-// before the next try.
-const renewRetry = 30 * time.Minute
-
 // appsEvery is how often an account's connected apps are looked at again.
 const appsEvery = 30 * time.Minute
 
@@ -35,7 +31,7 @@ type Memory struct {
 	// Problems says what is wrong with an account here, by alias.
 	Problems map[string]string `json:"problems,omitempty"`
 	// Renewals that failed, by alias.
-	Renewals map[string]FailedRenewal `json:"renewals,omitempty"`
+	Renewals map[string]codexacct.FailedRenewal `json:"renewals,omitempty"`
 	// Apps: what each account had connected when last asked, by alias.
 	Apps map[string]AppsSeen `json:"apps,omitempty"`
 	// State is what the gate last said.
@@ -54,15 +50,6 @@ type AppsSeen struct {
 	Whose     string    `json:"whose"`
 	At        time.Time `json:"at"`
 	Connected []string  `json:"connected,omitempty"`
-}
-
-// FailedRenewal keeps a renewal from being tried again too soon, or at all
-// when only signing in helps.
-type FailedRenewal struct {
-	Login  time.Time `json:"login"` // the login's last_refresh
-	At     time.Time `json:"at"`
-	SignIn bool      `json:"sign_in"`
-	Reason string    `json:"reason"`
 }
 
 // Digest identifies the rules a plan asks for.
@@ -102,7 +89,7 @@ func (p Pass) Run(ctx context.Context, plan Plan, mem Memory) (Memory, error) {
 		mem.Apps = map[string]AppsSeen{}
 	}
 	if mem.Renewals == nil {
-		mem.Renewals = map[string]FailedRenewal{}
+		mem.Renewals = map[string]codexacct.FailedRenewal{}
 	}
 	err := p.run(ctx, plan, &mem, now)
 	if err != nil {
@@ -171,29 +158,10 @@ func (p Pass) run(ctx context.Context, plan Plan, mem *Memory, now time.Time) er
 // account renews alias's login when it is due and sends its token when the
 // gate has not got it. A problem of the login itself is noted, not returned.
 func (p Pass) account(ctx context.Context, alias string, at AccountState, known bool, mem *Memory, now time.Time) (bool, error) {
-	acc, err := codexacct.AccessOf(p.Home, alias)
+	acc, err := p.Renewer.KeepFresh(ctx, p.Home, alias, mem.Renewals, now)
 	if err != nil {
 		mem.Problems[alias] = err.Error()
 		return false, nil
-	}
-	failed, had := mem.Renewals[alias]
-	if had && !failed.Login.Equal(acc.LastRefresh) {
-		delete(mem.Renewals, alias) // signed in again, or renewed by Codex
-		had = false
-	}
-	if acc.RenewDue(now) && !(had && (failed.SignIn || now.Sub(failed.At) < renewRetry)) {
-		if _, err := p.Renewer.Renew(ctx, p.Home, alias); err != nil {
-			f := FailedRenewal{Login: acc.LastRefresh, At: now, Reason: err.Error()}
-			var re *codexacct.RenewError
-			f.SignIn = errors.As(err, &re) && re.SignIn
-			mem.Renewals[alias] = f
-		} else {
-			delete(mem.Renewals, alias)
-		}
-		if acc, err = codexacct.AccessOf(p.Home, alias); err != nil {
-			mem.Problems[alias] = err.Error()
-			return false, nil
-		}
 	}
 	if f, ok := mem.Renewals[alias]; ok {
 		mem.Problems[alias] = f.Reason

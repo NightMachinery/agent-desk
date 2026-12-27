@@ -1296,6 +1296,9 @@ The settings:
   one's Codex accounts, and which program may use which (`off`, the built-in
   value). They are read globally, on the hub; see The Codex gate under Codex
   accounts.
+- `codex.push`: the machines whose Codex logins the sync hub keeps, by name
+  and separated by commas (`off`, the built-in value). It is read globally;
+  see One login for every machine under Codex accounts.
 - `bin.days`: how many days the recycle bin keeps what you delete before
   erasing it, 1 to 365 (7, the built-in value). It is read globally only;
   see Deleting from the desk.
@@ -2376,10 +2379,11 @@ digits and hyphens.
   session after quitting and `codex resume`.
 
 Each machine has its own accounts: sign every account in on every machine
-that should use it. The desk never copies a login between machines, and no
-token reaches the dashboard, only the account's email, plan and quota. The
-one thing that leaves the machine is a short-lived token for a gate you set
-up (The Codex gate, below).
+that should use it, or have the sync hub keep the logins (One login for every
+machine, below). The desk never copies what renews a login to another
+machine, and no token reaches the dashboard, only the account's email, plan
+and quota. What can leave a machine is a token that ends by itself after
+about 10 days, for the machines and the gate you name.
 
 ### In the dashboard
 
@@ -2429,6 +2433,31 @@ history), so `codex resume` finds the session. A refresh token works once,
 so its login and the stored one are kept in step, the newest refresh
 winning, when the run starts and ends and every minute while it runs.
 `agent-desk codex home <alias>|auto` is the step the functions take.
+
+### One login for every machine
+
+    agent-desk pref set codex.push 'laptop'     # the machines, as the desk names them; off by default
+
+The machines named get every Codex account from the sync hub, so you sign an
+account in once, on the hub. The switch for it is in the Codex accounts
+dialog; agents cannot change it.
+
+- **What they get** is each account's access token, over the desk sync,
+  within about a minute of a change. It is stored where Codex reads its
+  login, so everything that uses Codex there goes on as before, rotation
+  included. What renews the login stays on the hub: the two machines cannot
+  sign each other out.
+- **The hub renews** each login every 3 days, and a token lasts about 10. With
+  the hub away, the machines go on for at least about a week.
+- **A machine's own logins are kept aside** (`.agent-desk-auth-own-<alias>.json`
+  in its Codex home) and come back within about a minute when the setting no
+  longer names it, or when the hub forgets the account. One left unused for
+  long may need a new sign-in.
+- **Names count.** An account has to have the same name on both machines.
+  One stored under another name, or another account under the name, is left
+  alone, and the dialog says so.
+- `agent-desk codex accounts` and the dialog show until when each token is
+  good. An account that gets its login this way is forgotten on the hub.
 
 ### The Codex gate
 

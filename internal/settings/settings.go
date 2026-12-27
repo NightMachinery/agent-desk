@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -24,7 +25,7 @@ import (
 
 // Keys are the settings there are, in display order.
 var Keys = []string{"deliver.behavior", "notify.desktop", "notify.remote", "notify.remote.dest", "notify.push",
-	"auto-continue.main", "auto-continue.subagents", "codex.rotation", "quota.reserve", "codex.gate", "codex.programs", "bin.days", "paseo.share", "codex.share", "claude.share", "resets.auto-use", "sweep.daily"}
+	"auto-continue.main", "auto-continue.subagents", "codex.rotation", "quota.reserve", "codex.gate", "codex.programs", "codex.push", "bin.days", "paseo.share", "codex.share", "claude.share", "resets.auto-use", "sweep.daily"}
 
 // Classes are the kinds of event a setting can be set for, besides Any.
 var Classes = []string{"ask-blocked", "stopped", "reset", "ask-default", "response", "deliverable", "tell-notify", "tell", "done"}
@@ -38,7 +39,7 @@ const Any = "*"
 // the share settings and sweep.daily about the machines' own programs.
 func Classless(key string) bool {
 	return key == "deliver.behavior" || strings.HasPrefix(key, "auto-continue.") || key == "codex.rotation" || key == "quota.reserve" ||
-		key == "codex.gate" || key == "codex.programs" ||
+		key == "codex.gate" || key == "codex.programs" || key == "codex.push" ||
 		key == "bin.days" || strings.HasSuffix(key, ".share") || key == "resets.auto-use" || key == "sweep.daily"
 }
 
@@ -87,6 +88,9 @@ func Check(key, value string) error {
 	case "codex.programs":
 		_, err := codexgate.ParsePrograms(value)
 		return err
+	case "codex.push":
+		_, err := PushTo(value)
+		return err
 	case "bin.days":
 		if _, err := BinDays(value); err != nil {
 			return err
@@ -99,6 +103,24 @@ func Check(key, value string) error {
 		return nil
 	}
 	return fmt.Errorf("no setting %q; the settings are %s", key, strings.Join(Keys, ", "))
+}
+
+// PushTo reads codex.push: the machines, as the desk names them, that get
+// their Codex logins from the sync hub.
+func PushTo(value string) ([]string, error) {
+	if value = strings.TrimSpace(value); value == "" || value == "off" {
+		return nil, nil
+	}
+	var out []string
+	for _, h := range strings.Split(value, ",") {
+		if h = strings.TrimSpace(h); !hostName.MatchString(h) || h == "on" {
+			return nil, fmt.Errorf("codex.push is off, or the names of machines separated by commas, not %q", value)
+		}
+		if !slices.Contains(out, h) {
+			out = append(out, h)
+		}
+	}
+	return out, nil
 }
 
 // BinDays reads bin.days: how many whole days the recycle bin keeps what
@@ -139,7 +161,7 @@ func BuiltIn(key, class string) string {
 	case "quota.reserve":
 		// No account keeps a share for the user until they name it.
 		return "off"
-	case "codex.gate", "codex.programs":
+	case "codex.gate", "codex.programs", "codex.push":
 		// Sending a login to another machine is the user's to turn on.
 		return "off"
 	case "bin.days":

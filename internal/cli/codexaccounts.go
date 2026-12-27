@@ -54,7 +54,9 @@ type CodexMachine struct {
 	Stray string `json:"stray,omitempty"`
 	// Rotation is what rotation did and waits for here (codexrotate.go).
 	Rotation *CodexRotation `json:"rotation,omitempty"`
-	Error    string         `json:"error,omitempty"`
+	// Push: the hub's logins sent from or to this machine (codexpush.go).
+	Push  *CodexPush `json:"push,omitempty"`
+	Error string     `json:"error,omitempty"`
 }
 
 func (a *App) codexHome() string { return codexacct.Home(a.Env.Getenv, a.Env.Home) }
@@ -137,6 +139,10 @@ func (a *App) codexMachineWith(quotas map[string]CodexQuota) CodexMachine {
 		st.dropReadBack(m.Accounts)
 		m.Rotation = st.view(a.Now())
 	}
+	if p := a.loadCodexPush(); p.From != "" || len(p.To) > 0 {
+		p.At, p.Renewals = time.Time{}, nil // changes every minute; the problems say it
+		m.Push = &p
+	}
 	return m
 }
 
@@ -186,12 +192,7 @@ func (s *server) runCodexAct(app *App, act stoppedAct) (string, error) {
 		return app.codexUse(ctx, act.Profile)
 	case "codex-forget":
 		defer s.expireQuota()
-		defer func() { _ = app.writeCodexShell() }()
-		if err := codexacct.Remove(app.codexHome(), act.Profile); err != nil {
-			return "", err
-		}
-		app.refreshCodexQuota(ctx)
-		return fmt.Sprintf("Account %s is forgotten on %s.", act.Profile, app.Host), nil
+		return app.codexForget(ctx, act.Profile)
 	}
 	return "", usagef("no such Codex accounts action: %q", act.Action)
 }
@@ -244,6 +245,7 @@ func (s *server) codexTick(ctx context.Context) {
 	} else if alias != "" {
 		fmt.Fprintf(s.logger, "agent-desk: Codex account %s: its stored login and the live one are in step again\n", alias)
 	}
+	s.followPush(ctx, app)
 }
 
 // cmdCodex is `agent-desk codex accounts | login <alias> | use <alias> |
@@ -276,10 +278,18 @@ func (a *App) cmdCodex(args []string) error {
 			if acc.Active {
 				mark = "*"
 			}
-			fmt.Fprintf(a.Stdout, "%s %-12s %-32s %-6s %s\n", mark, acc.Alias, acc.Name(), acc.Plan, codexQuotaText(acc, a.Now()))
+			fmt.Fprintf(a.Stdout, "%s %-12s %-32s %-6s %s%s\n", mark, acc.Alias, acc.Name(), acc.Plan, codexQuotaText(acc, a.Now()), pushedText(acc, m.Push))
 		}
 		if m.Stray != "" {
 			fmt.Fprintf(a.Stdout, "Codex is signed in as %s, which no stored account holds.\n", m.Stray)
+		}
+		if p := m.Push; p != nil {
+			if len(p.To) > 0 {
+				fmt.Fprintf(a.Stdout, "Keeps these logins for %s.\n", strings.Join(p.To, ", "))
+			}
+			if said := p.said(); said != "" {
+				fmt.Fprintf(a.Stdout, "Pushed logins: %s\n", said)
+			}
 		}
 		if r := m.Rotation; r != nil && r.Note != "" {
 			fmt.Fprintln(a.Stdout, r.Note)
@@ -315,15 +325,26 @@ func (a *App) cmdCodex(args []string) error {
 		if err != nil {
 			return err
 		}
-		if err := codexacct.Remove(a.codexHome(), o.pos[0]); err != nil {
+		note, err := a.codexForget(ctx, o.pos[0])
+		if err != nil {
 			return err
 		}
-		_ = a.writeCodexShell()
-		a.refreshCodexQuota(ctx)
-		fmt.Fprintf(a.Stdout, "Account %s is forgotten.\n", o.pos[0])
+		fmt.Fprintln(a.Stdout, note)
 		return nil
 	}
 	return usagef("%s", usage)
+}
+
+// pushedText says where a login without a renewal of its own comes from.
+func pushedText(acc CodexAccount, p *CodexPush) string {
+	if !acc.Pushed {
+		return ""
+	}
+	from := "another machine"
+	if p != nil && p.From != "" {
+		from = p.From
+	}
+	return fmt.Sprintf(" · login from %s, good until %s", from, acc.Ends.Local().Format("Mon 2 Jan 15:04"))
 }
 
 // codexQuotaText is an account's state in a few words.

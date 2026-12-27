@@ -56,12 +56,12 @@ export function accountRows(machines, hosts, extra = []) {
  * The sign-ins still to make, one step per account: the ChatGPT account the
  * browser is signed in to decides which account a code signs in, so every
  * machine's code for one account is entered before the browser moves to the
- * next account.
+ * next account. A machine in fed gets its logins from the hub and needs none.
  * @returns {{alias: string, email: string, hosts: string[]}[]}
  */
-export function loginSteps(rows, hosts) {
+export function loginSteps(rows, hosts, fed = []) {
   return rows
-    .map((r) => ({ alias: r.alias, email: r.email, hosts: hosts.filter((h) => !signedIn(r.cells[h])) }))
+    .map((r) => ({ alias: r.alias, email: r.email, hosts: hosts.filter((h) => !fed.includes(h) && !signedIn(r.cells[h])) }))
     .filter((s) => s.hosts.length > 0);
 }
 
@@ -90,6 +90,37 @@ export function cellState(cell, rotation = null, now = Date.now()) {
   }
   if (cell.active) return { kind: kind === 'ready' || kind === 'unknown' ? 'active' : kind, text: `in use · ${quota}` };
   return { kind, text: quota };
+}
+
+/**
+ * The machines codex.push can name: every one but the hub, and the ones it
+ * names already, in touch or not.
+ * @param {string[]} hosts
+ * @param {string} hub
+ * @param {string} value the setting
+ */
+export function pushTargets(hosts, hub, value) {
+  if (!hub) return { all: [], on: [] };
+  const on = !value || value === 'off' ? [] : value.split(',').map((h) => h.trim()).filter(Boolean);
+  return { all: [...new Set([...hosts, ...on])].filter((h) => h !== hub).sort(), on };
+}
+
+/**
+ * What to say of a login that comes from the hub, or that the hub keeps for
+ * others: where from and until when, and what is wrong with it.
+ * @param {string} alias
+ * @param {any} cell a CodexAccount, or null
+ * @param {any} push the machine's push state
+ * @param {number} now milliseconds
+ */
+export function pushNote(alias, cell, push, now = Date.now()) {
+  const bad = push?.problems?.[alias] ?? '';
+  if (!cell?.pushed) return { text: '', bad };
+  const ends = Date.parse(cell.ends ?? '');
+  const from = push?.from ? `from ${push.from}` : 'from another machine';
+  if (!(ends > now)) return { text: '', bad: bad || `its login ${from} has ended` };
+  const day = new Date(ends).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return { text: `login ${from}, good until ${day}`, bad };
 }
 
 /** What a new account name lacks, or '' when it can be added. */

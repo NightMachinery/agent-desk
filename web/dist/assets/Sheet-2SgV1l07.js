@@ -426,7 +426,7 @@ import{t as e}from"./rolldown-runtime-4tVxZq34.js";import{$ as t,B as n,Ct as r,
            :compose                                 ; i does it, and returns to the box Esc left
            :deferred-launch :deferred-launch-top     ; they start agents: by name only
            :login-open                              ; Tab and Enter reach it in its dialog
-           :codex-login-all :codex-login-open :codex-rotation-toggle ; the same, in the Codex accounts dialog
+           :codex-login-all :codex-login-open :codex-rotation-toggle :codex-push-toggle ; the same, in the Codex accounts dialog
            :deliverable-telegram                    ; by name only, beside the download
            :secret-revoke                           ; cannot be undone: by name only, and it confirms
            :frozen-discard                          ; by name only, beside Copy all
