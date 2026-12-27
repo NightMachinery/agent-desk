@@ -106,7 +106,11 @@ On a phone, or a window under 900 pixels wide, there is one pane at a time
   (the Previous button too) retraces your steps, back to the item each came
   from, though leaving it has read it by now; `n` then goes forward again
   along them, read or not, back to where you were, and only then to the
-  next open item. Opening an item another way forgets that trail. The page
+  next open item. A link you follow in the item pane (an item's id in a text,
+  a task's subtask, a line on the Tasks page) is a step too: `N` returns to the
+  item or page you clicked it in, with the list and scroll position as they
+  were and the link focused. Opening an item from the list
+  forgets the trail `N` left ahead. The page
   moving on by itself after an answer or a message is such a step too, so
   `N` returns to the item you answered, as the toast's Back does (the
   button shows `N`), even after the item has left the list; the item the

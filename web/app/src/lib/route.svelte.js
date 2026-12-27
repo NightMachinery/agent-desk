@@ -86,3 +86,10 @@ export function go(over = {}, { replace = false } = {}) {
     location.hash = url;
   }
 }
+
+/** Go to a hash as it was, in place of the current history entry. */
+export function goURL(hash) {
+  if (hash === location.hash) return;
+  history.replaceState(null, '', hash);
+  parse();
+}

@@ -6,9 +6,10 @@ import { flushSync } from 'svelte';
 import { requestFocus } from './focus.js';
 import { ALL_CLEAR, ALL_CLEAR_KEY } from './moveon.js';
 import { arrival, isAutoArrival, stepArrival } from './arrival.js';
-import { back, ahead, push, nextStep, prevStep, stepped } from './steps.js';
+import { idOf, leave, nextStep, prevStep, stepped } from './steps.js';
+import { restorePlace } from './linkback.js';
 import { itemMarkdown } from './itemmd.js';
-import { route, go, pageOpen, showMode, showOver } from './route.svelte.js';
+import { route, go, goURL, pageOpen, showMode, showOver } from './route.svelte.js';
 import { nav, navNext, step } from './nav.svelte.js';
 import { sel, toggle, toggleAll, clear } from './select.svelte.js';
 import { copy } from './format.js';
@@ -75,25 +76,30 @@ const edge = (last) => openItem(last ? nav.order[nav.order.length - 1] : nav.ord
  * moving on after an answer goes), never one already read. N retraces the steps taken,
  * read items included, because leaving an item for the next reads it; with
  * none to retrace, the item before in the list. The page's own move-on
- * after an answer is a step too, so N returns to the item answered
- * (steps.js). Pinned items are skipped going forward. What either opens is
+ * after an answer is a step too, so N returns to the item answered, and
+ * so is a link followed: N returns to where it was clicked (linkback.js,
+ * steps.js). Pinned items are skipped going forward. What either opens is
  * an auto arrival (arrival.js): unread until n moves on from it or you act
  * on it. */
 const listed = (id) => nav.order.includes(id);
 function openOpen(dir) {
   const here = route.item;
-  const id = dir > 0 ? nextStep(here, listed, navNext) : prevStep(here, listed, nav.order);
-  if (!id) {
+  const to = dir > 0 ? nextStep(here, listed, navNext) : prevStep(here, listed, nav.order);
+  if (!to) {
     if (dir < 0) return endOf('Top of the list');
     // n looks at every open item, so nothing found means nothing else is
     // open; it is a clear desk unless the item shown stays open once left.
     if (staysOpen(here)) return endOf('Nothing else open: this is the last one');
     return clearDesk();
   }
-  push(dir > 0 ? back : ahead, here);
-  stepped(id);
-  stepArrival(here, id, dir > 0);
-  openItem(id);
+  leave(here, to, dir > 0);
+  stepped(to);
+  stepArrival(here, idOf(to), dir > 0);
+  if (typeof to === 'string') return openItem(to);
+  // A link's place, or where the link led: the view as it was, its list too.
+  goURL(to.url);
+  if (to.id) show(to.id);
+  if (to.href) restorePlace(to);
 }
 
 /** Whether id stays open after it is left: a question, an item a draft
@@ -518,7 +524,7 @@ C('fold-entry', 'Fold an entry of the conversation to one line, or unfold it (hi
 C('fold-entries', 'Fold every entry of the conversation to one line', () => foldThread(false), { when: () => !!document.querySelector('.entry-fold') });
 C('unfold-entries', 'Unfold every entry of the conversation', () => foldThread(true), { when: () => !!document.querySelector('.entry-fold') });
 C('next-open', 'Forward to where Previous (N) left, read or not; else the next open item: the open question or unread item opened least, by kind, then newest (Settings: Auto-navigation), never one already read', () => openOpen(1));
-C('prev-open', 'Back along the items you visited, read or not (else the item before in the list)', () => openOpen(-1));
+C('prev-open', 'Back along the items you visited, read or not, and to where you followed a link (else the item before in the list)', () => openOpen(-1));
 C('search', 'Search', search);
 C('search-clear', 'Clear the search', () => go({ q: '', item: '' }, { replace: true }), { when: () => !!route.q, need: 'a search' });
 C('escape', 'Back out: selected field, visual mode, selection, item, page, search', escape, { palette: false });

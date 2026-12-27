@@ -4,7 +4,8 @@
   import { get, watch } from './lib/api.js';
   import { preloader } from './lib/preload.js';
   import { autoRead, countOpen, nav, navNext } from './lib/nav.svelte.js';
-  import { back, peekNext } from './lib/steps.js';
+  import { back, peekNext, idOf } from './lib/steps.js';
+  import { noteLink } from './lib/linkback.js';
   import { sawBuild } from './lib/build.svelte.js';
   import { ui, loadSharedUI } from './lib/ui.svelte.js';
   import { hasDraft, onDraftChange, onItemDraftDropped } from './lib/drafts.js';
@@ -204,9 +205,10 @@
     const here = route.item;
     const v = view;
     if (!here || itemKey !== here) return;
-    const next = peekNext(here, (id) => nav.order.includes(id), navNext);
+    const next = idOf(peekNext(here, (id) => nav.order.includes(id), navNext));
     const i = nav.order.indexOf(here);
-    const prev = [...back].reverse().find((x) => x && x !== here) || (i > 0 ? nav.order[i - 1] : '');
+    const last = back.findLast((x) => x && idOf(x) !== here);
+    const prev = last ? idOf(last) : (i > 0 ? nav.order[i - 1] : '');
     untrack(() => {
       preloads.want([next, prev], preloadedFor !== null && preloadedFor !== v);
       preloadedFor = v;
@@ -458,6 +460,11 @@
     };
     document.addEventListener('click', follow);
     return () => document.removeEventListener('click', follow);
+  });
+  // A link followed is a step N goes back along (linkback.js).
+  $effect(() => {
+    document.addEventListener('click', noteLink);
+    return () => document.removeEventListener('click', noteLink);
   });
 </script>
 
