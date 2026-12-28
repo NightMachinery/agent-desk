@@ -174,8 +174,8 @@ func BuiltIn(key, class string) string {
 		// Peers copying the hub's settings is the user's to turn on.
 		return "off"
 	case "resets.auto-use":
-		// Using a limit reset cannot be undone, so it is the user's to turn on.
-		return "off"
+		// In its last hour, waiting any longer could only lose the reset.
+		return "on"
 	case "sweep.daily":
 		// Deleting old transcripts is the user's to turn on.
 		return "off"

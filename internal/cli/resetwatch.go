@@ -21,9 +21,9 @@ import (
 // Claude with its claude.limit_resets on, or as the user entered them); the
 // desk files a notice
 // a day, three hours and an hour before one expires (the class "reset",
-// pushed by default), and, with the setting resets.auto-use on, has
-// agent-quotas use a Codex one in its last hour, when waiting any longer
-// could only lose it. Claude's stay reminders: the user decides on those.
+// pushed by default), and, unless the setting resets.auto-use is off, has
+// agent-quotas use it in its last hour, when waiting any longer could only
+// lose it. One entered by hand cannot be used from here: it stays a reminder.
 //
 // The hub alone does this (or a machine with no hub): two machines signed in
 // to one account would otherwise both remind and both use. What was said is
@@ -111,9 +111,9 @@ func (a *App) resetsPass(ctx context.Context, d *desk.Desk, auto bool, tried map
 			continue
 		}
 		key := r.Account + "\x00" + r.ID
-		codex := strings.HasPrefix(r.Account, "codex:")
+		auto := auto && !byHand(r)
 		acc := accounts[r.Account]
-		if codex && auto && left <= resetAutoUse {
+		if auto && left <= resetAutoUse {
 			if at, ok := tried[key]; ok && now.Sub(at) < resetUseRetry {
 				keep[key] = true
 				continue
@@ -133,11 +133,16 @@ func (a *App) resetsPass(ctx context.Context, d *desk.Desk, auto bool, tried map
 				logs = append(logs, "used the reset of "+r.Account)
 				evs = append(evs, a.resetNotice(resetMeta{Account: r.Account, ID: r.ID, Step: "used"},
 					fmt.Sprintf("Used the %s limit reset before it expired", r.Account),
-					fmt.Sprintf("It would have expired at %s. Before it, the account stood at %s.\n\nTurn this off with **Use a Codex reset in its last hour** in Settings.",
+					fmt.Sprintf("It would have expired at %s. Before it, the account stood at %s.\n\nTurn this off with **Use a limit reset in its last hour** in Settings.",
 						clock(expires, now), resetWindows(acc))))
 			default:
 				logs = append(logs, fmt.Sprintf("the reset of %s was not used: %s", r.Account, res.Message))
 				keep[key] = true // nothing to reset now: try again later
+				m := resetMeta{Account: r.Account, ID: r.ID, Step: "kept"}
+				if !said[m] {
+					evs = append(evs, a.resetNotice(m, fmt.Sprintf("The %s limit reset could not be used yet", r.Account),
+						fmt.Sprintf("%s\n\nIt expires at %s, and the desk tries again every few minutes until then. The account stands at %s.", res.Message, clock(expires, now), resetWindows(acc))))
+				}
 			}
 			continue
 		}
@@ -150,13 +155,13 @@ func (a *App) resetsPass(ctx context.Context, d *desk.Desk, auto bool, tried map
 			for _, s := range resetSteps[:i+1] {
 				told = told || said[resetMeta{Account: r.Account, ID: r.ID, Step: s.name}]
 			}
-			if told || codex && auto && step.name != "24h" {
+			if told || auto && step.name != "24h" {
 				break
 			}
 			// The nearest step says it all: it replaces the earlier reminders.
 			delete(keep, key)
 			body := fmt.Sprintf("**Unused, it is lost at %s.** The account stands at %s.\n\n%s", clock(expires, now), resetWindows(acc), resetHow(r))
-			if codex && auto {
+			if auto {
 				body = fmt.Sprintf("The desk uses it at %s, an hour before it expires, if it is still there. The account stands at %s.\n\n%s",
 					clock(expires.Add(-resetAutoUse), now), resetWindows(acc), resetHow(r))
 			}
@@ -182,8 +187,11 @@ func (a *App) resetNotice(m resetMeta, title, body string) store.Event {
 	return e
 }
 
+// byHand: the user entered this reset, so agent-quotas cannot use it.
+func byHand(r keeper.Reset) bool { return strings.HasPrefix(r.ID, "manual-") }
+
 func resetHow(r keeper.Reset) string {
-	if strings.HasPrefix(r.ID, "manual-") { // entered by hand: agent-quotas cannot use it
+	if byHand(r) {
 		return "Use it at https://claude.ai/settings/usage, signed in to that account: **Reset for free**."
 	}
 	return fmt.Sprintf("Use it from your quota page, or in a terminal of your own:\n\n    agent-quotas resets use %s %s --yes", r.Account, r.ID)

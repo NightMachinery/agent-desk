@@ -1325,8 +1325,8 @@ The settings:
   built-in value), whether the other machines copy the sync hub's Paseo,
   Codex or Claude Code settings. They are read globally, on the hub; see
   The hub's settings on every machine under Desk sync.
-- `resets.auto-use`: `on` or `off` (the built-in value), whether the desk
-  uses a Codex limit reset in its last hour. It is read globally, on the
+- `resets.auto-use`: `on` (the built-in value) or `off`, whether the desk
+  uses a limit reset in its last hour. It is read globally, on the
   hub; see Unused limit resets.
 - `sweep.daily`: `on` or `off` (the built-in value), whether every machine
   cleans up its old sessions and replaced app builds once a day. It is read
@@ -2038,17 +2038,18 @@ how much of the account is used and how to use the reset. The class is
 `reset`, which is pushed by default. A newer notice replaces the last, and
 they go once the reset is used.
 
-- **Codex** lists its resets, so these need nothing from you. With **Use a
-  Codex reset in its last hour** (`resets.auto-use`) on, the desk uses one an
-  hour before it expires and tells you. It cannot be undone, so it is off
-  until you turn it on. The hub must be awake in that hour. If a try fails,
-  the desk tells you and tries again every 5 minutes; a repeat never spends a
-  second reset.
+- **In its last hour the desk uses it**, whether it is Codex's or Claude's, and
+  tells you. By then waiting could only lose it. This cannot be undone; turn it
+  off with **Use a limit reset in its last hour** (`resets.auto-use`). The hub
+  must be awake in that hour. If a try fails, or the provider keeps the reset
+  (some work only at a limit), the desk tells you and tries again every 5
+  minutes; a repeat never spends a second reset.
+- **Codex** lists its resets, so these need nothing from you.
 - **Claude** tells other programs nothing about its resets unless they name
   themselves Claude Code. With `"limit_resets": true` under `claude` in
   agent-quotas' configuration, agent-quotas does that (undocumented, so it can
   stop working): resets then list themselves, and **Use reset…** on the quota
-  page uses one after asking. The desk never uses one by itself. Otherwise,
+  page uses one after asking. Otherwise,
   see and use them on claude.ai (Settings > Usage) or with `/limit-reset` in
   Claude Code, and enter one when you get it, so that the desk reminds you:
   `agent-quotas resets add claude:default --expires '2026-01-31 09:00'`.

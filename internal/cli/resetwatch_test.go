@@ -13,8 +13,8 @@ import (
 
 // An unused reset gets a notice a day, three hours and an hour before it
 // expires, each once and each replacing the last; one that is gone leaves no
-// unread notice. With auto-use on, a Codex one is used in its last hour, a
-// Claude one never, and a failed use is told once and tried again.
+// unread notice. With auto-use on, one is used in its last hour, one entered
+// by hand never, and a failed or refused use is told once and tried again.
 func TestResetsPass(t *testing.T) {
 	h := newHarness(t)
 	type reset struct {
@@ -103,7 +103,7 @@ func TestResetsPass(t *testing.T) {
 		t.Fatalf("body: %s", last.Body)
 	}
 	if len(uses) != 0 {
-		t.Fatalf("used a Claude reset: %v", uses)
+		t.Fatalf("used a reset entered by hand: %v", uses)
 	}
 	unused = nil // used, or gone
 	pass(true)
@@ -154,5 +154,23 @@ func TestResetsPass(t *testing.T) {
 	is("Used the codex:a limit reset before it expired")
 	if len(uses) != 2 {
 		t.Fatalf("uses: %v", uses)
+	}
+
+	// Claude's own: used the same way; one it keeps is told once.
+	start, uses = h.now, nil
+	unused = []reset{{"claude:default", "holiday", start.Add(48 * time.Hour)}}
+	at(40 * time.Minute)
+	answer = `{"used":false,"outcome":"not_limited","message":"This reset works only once the account is at a limit, so it was kept."}`
+	pass(true)
+	at(34 * time.Minute)
+	pass(true)
+	if got := unread(); len(got) != 2 || got[1] != "The claude:default limit reset could not be used yet" {
+		t.Fatalf("after a refusal: %q", got)
+	}
+	at(28 * time.Minute)
+	answer = `{"used":true,"outcome":"reset","message":"back"}`
+	pass(true)
+	if got := unread(); got[len(got)-1] != "Used the claude:default limit reset before it expired" || strings.Join(uses, "|") != "claude:default holiday|claude:default holiday|claude:default holiday" {
+		t.Fatalf("%q %v", got, uses)
 	}
 }

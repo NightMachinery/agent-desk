@@ -153,7 +153,7 @@
     'auto-continue.subagents': 'Auto-continue for subagents',
     'quota.reserve': 'Quota kept free (agents and gate apps stop short of it)',
     'paseo.share': "Other machines copy this one's Paseo settings",
-    'resets.auto-use': 'Use a Codex reset in its last hour (else it is lost)',
+    'resets.auto-use': 'Use a limit reset in its last hour (else it is lost)',
     'claude.share': "Other machines copy this one's Claude Code settings",
     'sweep.daily': 'Clean up old sessions and replaced builds once a day (the Storage page, SPC o d)',
   };
@@ -280,7 +280,7 @@
         {/if}
         {#if k.key === 'resets.auto-use'}
           <div class="note faint small">
-            An unused limit reset is lost when it expires, so the desk warns you 24 hours, 3 hours and 1 hour before. With this on, it uses a Codex one itself an hour before; that cannot be undone. Claude's stay reminders: use one from the quota page, or on claude.ai. Read on the hub.
+            An unused limit reset is lost when it expires, so the desk warns you 24 hours, 3 hours and 1 hour before. With this on, it uses one itself an hour before; that cannot be undone. One you entered by hand stays a reminder: use it on claude.ai. Read on the hub.
           </div>
         {/if}
         {#if shareNames[k.key] && share}
