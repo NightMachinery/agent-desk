@@ -35,6 +35,39 @@ func (a *App) attach(o opts, extra map[string]any) error {
 	return nil
 }
 
+// hintUnplaced tells an agent whose text does not say where its images go how
+// to say it. The item is filed: this is for the next one.
+func (a *App) hintUnplaced(extra map[string]any, body string) {
+	refs, _ := extra["media"].([]media.Ref)
+	texts := []string{body}
+	if c, ok := extra["choices"].(desk.Choices); ok {
+		for _, q := range c.Questions {
+			texts = append(texts, q.Text)
+			for _, op := range q.Options {
+				texts = append(texts, op.Label, op.Detail)
+			}
+		}
+	}
+	all := strings.Join(texts, "\n")
+	var names []string
+	first := 0
+	for i, r := range refs {
+		if r.Kind() != "image" || strings.Contains(all, fmt.Sprintf("](att:%d)", i+1)) ||
+			strings.Contains(all, "](att:"+r.Name+")") || strings.Contains(all, "](att:"+url.PathEscape(r.Name)+")") {
+			continue
+		}
+		if first == 0 {
+			first = i + 1
+		}
+		names = append(names, r.Name)
+	}
+	if len(names) == 0 {
+		return
+	}
+	fmt.Fprintf(a.Stderr, "agent-desk: filed, but the text does not say where %s goes, so the desk guesses or shows it below the text. "+
+		"Next time put ![what it shows](att:%d) on a line of its own where the text discusses it\n", strings.Join(names, ", "), first)
+}
+
 // attachRefs copies the files named by --attach into the desk. A --caption
 // after an --attach describes it; the user's own (needCaption false) may
 // leave it out, and the file's name stands in.

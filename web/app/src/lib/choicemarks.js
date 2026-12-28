@@ -35,6 +35,9 @@ export function splitChoices(body, n) {
   return { parts, placed };
 }
 
+/** Every text of a question's choices, which may show attachments. */
+export const choiceTexts = (choices) => (choices?.questions ?? []).flatMap((q) => [q.text, ...(q.options ?? []).flatMap((o) => (typeof o === 'string' ? [o] : [o.label, o.detail]))]);
+
 /** The body with each marker as a line naming its question, for where the
  * options are not shown beside it (an answered question). */
 export function markersAsText(body, questions) {

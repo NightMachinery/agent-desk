@@ -1050,6 +1050,7 @@ func (a *App) cmdAsk(args []string) error {
 		return err
 	}
 	retired.report(a)
+	a.hintUnplaced(extra, body)
 	return nil
 }
 
@@ -1099,7 +1100,7 @@ func (a *App) cmdTell(args []string) error {
 			nodeArg = node
 		}
 	}
-	return a.agentWrite(o.vals["project"], nodeArg, "tell", func(from ident.From, node string, d *desk.Desk) ([]store.Event, error) {
+	if err := a.agentWrite(o.vals["project"], nodeArg, "tell", func(from ident.From, node string, d *desk.Desk) ([]store.Event, error) {
 		if asked != "" {
 			extra["asked"] = asked
 		}
@@ -1120,7 +1121,11 @@ func (a *App) cmdTell(args []string) error {
 		e := a.event("tell", node, from, "cli", extra)
 		e.Level, e.Title, e.Body, e.Ref = level, title, body, ref
 		return []store.Event{e}, nil
-	})
+	}); err != nil {
+		return err
+	}
+	a.hintUnplaced(extra, body)
+	return nil
 }
 
 // cmdPin lists items under Pinned in every view, or unpins them. A pin on a
@@ -2062,5 +2067,6 @@ func (a *App) cmdDone(args []string) error {
 		return err
 	}
 	retired.report(a)
+	a.hintUnplaced(extra, body)
 	return nil
 }

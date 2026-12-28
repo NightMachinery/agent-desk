@@ -92,3 +92,28 @@ func TestAttachWarnsOfOutsideLoads(t *testing.T) {
 		t.Fatalf("%d %s", code, errOut)
 	}
 }
+
+func TestAttachHintsAtUnplacedImages(t *testing.T) {
+	h := newHarness(t)
+	png := []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR")
+	for _, n := range []string{"now.png", "next.png"} {
+		must(t, os.WriteFile(filepath.Join(h.cwd, n), append(png, n...), 0o644))
+	}
+	must(t, os.WriteFile(filepath.Join(h.cwd, "c.json"), []byte(`{"questions":[{"text":"Which?","options":["![a](att:1)","![b](att:next.png)"]}]}`), 0o644))
+	files := []string{"--attach", "now.png", "--caption", "a", "--attach", "next.png", "--caption", "b"}
+	for _, c := range []struct {
+		body, want string
+		args       []string
+	}{
+		{"See the pictures.", "where now.png, next.png goes", []string{"tell", "--title", "T"}},
+		{"![a](att:1)", "where next.png goes", []string{"done", "--title", "T"}},
+		{"x", "where now.png, next.png goes", []string{"deliverable", "--title", "T"}},
+		{"![a](att:now.png) ![b](att:2)", "", []string{"tell", "--title", "T"}},
+		{"Pick.", "", []string{"ask", "--blocked", "--title", "T", "--choices", "c.json"}},
+	} {
+		_, errOut, code := h.run(h.as(sessA), c.body, append(c.args, files...)...)
+		if code != 0 || (c.want == "") == strings.Contains(errOut, "does not say where") || !strings.Contains(errOut, c.want) {
+			t.Errorf("%v %q: %d %s", c.args, c.body, code, errOut)
+		}
+	}
+}

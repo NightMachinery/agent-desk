@@ -69,12 +69,80 @@ export function attachmentOf(ref, media) {
 export function inlineAttachments(texts, media) {
   const out = new Set();
   for (const t of texts) {
-    for (const [, ref] of String(t ?? '').matchAll(/!\[[^\]]*\]\((att:[^)\s]+)\)/g)) {
+    for (const [, ref] of String(t ?? '').matchAll(/!\[[^\]]*\]\((att:[^)\s]+)(?:\s+"[^"]*")?\)/g)) {
       const a = attachmentOf(ref, media);
       if (a && a.m.url) out.add(a.i);
     }
   }
   return out;
+}
+
+// A text that speaks of its pictures ("see the two pictures") without saying
+// where they go. Code, "the big picture", "a Docker image" and "figure out"
+// speak of none.
+const PICTURE = /\b(pictures?|images?|screenshots?|figures?|diagrams?|plots?|charts?|photos?|drawings?)\b/i;
+const NO_PICTURE = /`[^`]*`|\b(big|bigger|overall|whole|full|docker|container|disk)\s+(picture|image)s?\b|\bfigures?\s+out\b/gi;
+
+/** The text cut into blocks at blank lines, a code fence kept whole and a
+ * [[choice N]] line on its own. Joined with '\n' they are the text again. */
+function blocksOf(text) {
+  const blocks = [];
+  let cur = [];
+  let fence = '';
+  const flush = () => {
+    if (cur.length) blocks.push(cur.join('\n'));
+    cur = [];
+  };
+  for (const line of text.split('\n')) {
+    const f = /^\s*(```|~~~)/.exec(line)?.[1];
+    if (f) fence = fence ? (fence === f ? '' : fence) : f;
+    if (!fence && !f && (!line.trim() || /^\s*\[\[choice\s+\d+\]\]\s*$/i.test(line))) {
+      flush();
+      blocks.push(line);
+    } else cur.push(line);
+  }
+  flush();
+  return blocks;
+}
+
+/** The body with its unplaced images put where it speaks of them: an image
+ * after the block that names its file, the others after the first block that
+ * mentions a picture, each with its caption under it. An image no text speaks
+ * of stays out (the list under the text shows it). Where the author placed
+ * one with att:, here or in others (the choices' texts), only an image named
+ * by its file is added: "the picture" is then the placed one. */
+export function placeImages(body, media, others = []) {
+  const text = String(body ?? '');
+  const placed = inlineAttachments([text, ...others], media ?? []);
+  const loose = (media ?? []).flatMap((m, i) => (m.kind === 'image' && m.url && !placed.has(i) ? [i] : []));
+  if (!text.trim() || !loose.length) return text;
+  const byHand = [...placed].some((i) => media[i].kind === 'image');
+  const blocks = blocksOf(text);
+  const isFence = (b) => /^\s*(```|~~~)/.test(b);
+  const speaks = byHand ? -1 : blocks.findIndex((b) => !isFence(b) && PICTURE.test(b.replace(NO_PICTURE, '')));
+  /** @type {Map<number, number[]>} */
+  const after = new Map();
+  for (const i of loose) {
+    const named = blocks.findIndex((b) => !isFence(b) && b.includes(media[i].name));
+    let at = named >= 0 ? named : speaks;
+    if (at < 0) continue;
+    // An indented block goes on with the list item before it.
+    for (let k = at + 1; k < blocks.length && (!blocks[k].trim() || /^\s/.test(blocks[k])); k++) if (blocks[k].trim()) at = k;
+    after.set(at, [...(after.get(at) ?? []), i]);
+  }
+  return blocks.map((b, k) => [b, ...(after.get(k) ?? []).map((i) => `\n![](att:${i + 1} "caption")\n`)].join('\n')).join('\n');
+}
+
+// An image placed by placeImages has the title "caption": its caption shows
+// under it, as in the list (a phone has no hover to show it).
+function captions(state) {
+  for (const block of state.tokens) {
+    for (const t of block.children ?? []) {
+      if (t.type !== 'image' || t.attrGet('title') !== 'caption') continue;
+      const m = attachmentOf(t.attrGet('src'), state.env.media)?.m;
+      if (m?.caption && m.caption !== m.name) t.meta = { ...t.meta, caption: literal.parseInline(m.caption, state.env) };
+    }
+  }
 }
 
 function inlineMedia(tokens, i, opts, env) {
@@ -87,7 +155,7 @@ function inlineMedia(tokens, i, opts, env) {
   const label = escapeHTML(alt || m.caption || m.name);
   switch (m.kind) {
     case 'image':
-      return `<a class="att-inline" href="${url}" target="_blank" rel="noopener"><img src="${url}" alt="${label}" title="${label}" loading="lazy" data-att="${at}"></a>`;
+      return `<a class="att-inline" href="${url}" target="_blank" rel="noopener"><img src="${url}" alt="${label}" title="${label}" loading="lazy" data-att="${at}"></a>${t.meta?.caption ? `<span class="att-caption">${literal.renderer.render(t.meta.caption, literal.options, env)}</span>` : ''}`;
     case 'audio':
       return `<audio class="att-inline" controls preload="metadata" src="${url}" title="${label}"></audio>`;
     case 'video':
@@ -165,8 +233,10 @@ function make(links, images = false) {
     md.core.ruler.push('file_links', fileLinks);
     md.core.ruler.push('id_links', idLinks);
   }
-  if (images) md.renderer.rules.image = inlineMedia;
-  else md.disable(['image']);
+  if (images) {
+    md.renderer.rules.image = inlineMedia;
+    md.core.ruler.push('captions', captions);
+  } else md.disable(['image']);
   if (!links) md.disable(['link', 'autolink']);
   // A code block carries a Copy button (Markdown.svelte copies the block's
   // text). Not in the plain renderer: its text sits inside a link.

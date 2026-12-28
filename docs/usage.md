@@ -424,7 +424,11 @@ dashboard puts the image (which opens in the viewer), the audio or video
 player, a link that opens an HTML report, or a download link at that place, and leaves that file out of the
 list under the text. Any other image source, and an `att:` reference to no
 file, shows as its text in brackets, so an item never loads an image from
-elsewhere. In the viewer, the caption wraps on a line of its own above the
+elsewhere. An image the text does not place goes, with its caption, after the
+paragraph that names its file, else after the first one that mentions a
+picture (or image, screenshot, figure, diagram, chart and so on), unless
+another image is placed by hand; an image no text speaks of stays in the
+list. The command that filed it reminds the agent to place it. In the viewer, the caption wraps on a line of its own above the
 buttons.
 
 **The user's files.** The answer and message boxes in the dashboard have an

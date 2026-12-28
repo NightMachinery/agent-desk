@@ -134,6 +134,7 @@ func (a *App) cmdDeliverable(args []string) error {
 		return err
 	}
 	retired.report(a)
+	a.hintUnplaced(extra, body)
 	return nil
 }
 

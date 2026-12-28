@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { markdown, inlineAttachments } from './md.js';
+import { markdown, inlineAttachments, placeImages } from './md.js';
 
 const media = [
   { kind: 'image', url: 'media/a.png', name: 'layouts-portrait.png', caption: 'Portrait' },
@@ -91,4 +91,37 @@ test('a Markdown option takes no HTML, script link or outside image', () => {
 test('a Markdown label stays on one line; a plain one keeps its marks', () => {
   assert.equal(markdown('# Keep ~~five~~ **six**', { mode: 'edits-inline' }), '# Keep <del>five</del> <strong>six</strong>');
   assert.equal(markdown('~~a~~ **b** `c` *.py', { literalText: true }), '~~a~~ **b** `c` *.py');
+});
+
+const pics = [
+  { kind: 'image', url: 'media/n.png', name: 'now.png', caption: 'Today, at $x^2$ <b>' },
+  { kind: 'file', url: 'media/r.pdf', name: 'r.pdf', caption: 'r' },
+  { kind: 'image', url: 'media/p.png', name: 'proposed.png', caption: 'Proposed' },
+];
+
+test('images the author did not place go after the block that mentions them', () => {
+  const body = '**1. The setup:** see the two pictures.\nOne change.\n\n**2. Next.**';
+  const out = placeImages(body, pics);
+  assert.equal(out, '**1. The setup:** see the two pictures.\nOne change.\n\n![](att:1 "caption")\n\n\n![](att:3 "caption")\n\n\n**2. Next.**');
+  assert.deepEqual([...inlineAttachments([out], pics)], [0, 2]);
+  const html = markdown(out, { media: pics });
+  assert.match(html, /pictures\.<br>\s*One change\.<\/p>\s*<p><a class="att-inline"[^>]*><img [^>]*data-att="0"><\/a><span class="att-caption">Today, at .*&lt;b&gt;<\/span><\/p>\s*<p><a.*data-att="2".*Proposed<\/span><\/p>\s*<p><strong>2\. Next/s);
+});
+
+test('an image goes where its file is named, whatever else mentions a picture', () => {
+  assert.equal(placeImages('A chart.\n\nThen `proposed.png`.\n\nEnd', pics), 'A chart.\n\n![](att:1 "caption")\n\n\nThen `proposed.png`.\n\n![](att:3 "caption")\n\n\nEnd');
+});
+
+test('text that speaks of no picture, or places one itself, is left alone', () => {
+  for (const body of ['', 'Done.', 'The big picture: figure out the Docker image.', 'Run `image ls`.', '```\nthe picture\n\nnow.png\n```', 'See the picture:\n\n![now](att:1)']) {
+    assert.equal(placeImages(body, pics), body);
+  }
+  assert.equal(placeImages('Which picture?', pics, ['![a](att:1)']), 'Which picture?');
+  assert.equal(placeImages('See the picture.', [{ kind: 'image', url: '', name: 'gone.png' }]), 'See the picture.');
+});
+
+test('a placed image splits no list item, code block or choice marker', () => {
+  const one = [pics[2]];
+  assert.equal(placeImages('- See the picture.\n\n    more\n\nEnd', one), '- See the picture.\n\n    more\n\n![](att:1 "caption")\n\n\nEnd');
+  assert.equal(placeImages('The picture:\n[[choice 1]]\nEnd', one), 'The picture:\n\n![](att:1 "caption")\n\n[[choice 1]]\nEnd');
 });

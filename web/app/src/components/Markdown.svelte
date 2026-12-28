@@ -86,6 +86,12 @@
     border-radius: 8px;
     border: 1px solid var(--line);
   }
+  .md :global(.att-caption) {
+    display: block;
+    margin: -2px 0 12px;
+    font-size: 13px;
+    color: var(--muted);
+  }
   .md :global(audio.att-inline) {
     display: block;
     width: 100%;

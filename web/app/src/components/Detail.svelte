@@ -3,7 +3,7 @@
   import StaleMark from './StaleMark.svelte';
   import CopyIds from './CopyIds.svelte';
   import Choices from './Choices.svelte';
-  import { splitChoices, markersAsText } from '../lib/choicemarks.js';
+  import { splitChoices, markersAsText, choiceTexts } from '../lib/choicemarks.js';
   import { diag } from '../lib/tapdiag.js';
   import SecretGive from './SecretGive.svelte';
   import { tip } from '../lib/shortcuts.js';
@@ -21,7 +21,7 @@
   import FrozenDraft from './FrozenDraft.svelte';
   import Markdown from './Markdown.svelte';
   import Attachments from './Attachments.svelte';
-  import { inlineAttachments } from '../lib/md.js';
+  import { inlineAttachments, placeImages } from '../lib/md.js';
   import { hold, release } from '../lib/linger.svelte.js';
   import Icon from './Icon.svelte';
   import Thread from './Thread.svelte';
@@ -75,7 +75,7 @@
   const choicesOpen = $derived(!!e?.meta?.choices && isQuestion && !retired && !item?.answered && !answerQueued);
   const marked = $derived(!!e?.meta?.choices && splitChoices(e.body ?? '', e.meta.choices.questions.length).placed.size > 0);
   /** A question's body as text: its markers name their questions. */
-  const bodyText = (ev) => (ev?.meta?.choices ? markersAsText(ev.body ?? '', ev.meta.choices.questions) : (ev?.body ?? ''));
+  const bodyText = $derived(e?.meta?.choices ? markersAsText(body, e.meta.choices.questions) : body);
   /** @type {{ sendNow: () => unknown, attach: (list: File[]) => void } | undefined} */
   let answerBox = $state();
   // An answer, message or response is shown inside its conversation, marked;
@@ -524,7 +524,9 @@
   // The text may show attachments inline (`![caption](att:2)`, by their
   // place in item.media): those leave the list under it.
   const allMedia = $derived(item?.media ?? []);
-  const inlined = $derived(inlineAttachments([e?.body, ...(e?.meta?.choices?.questions ?? []).flatMap((q) => [q.text, ...(q.options ?? []).flatMap((o) => (typeof o === 'string' ? [o] : [o.label, o.detail]))])], allMedia));
+  // Images the author did not place go where the text speaks of them.
+  const body = $derived(placeImages(e?.body, allMedia, choiceTexts(e?.meta?.choices)));
+  const inlined = $derived(inlineAttachments([body, ...choiceTexts(e?.meta?.choices)], allMedia));
   const shownMedia = $derived((kind === 'deliverable' ? allMedia.filter((m) => m.kind !== 'file') : allMedia).filter((m) => !inlined.has(allMedia.indexOf(m))));
   const openURL = $derived(kind === 'deliverable' ? deliverableURL(e) : '');
   // What this page shows of it to open: in a thread, its text and inline
@@ -757,7 +759,7 @@
     {/if}
     {#if !inThread}
       {#if (choicesOpen || choicesShown) && marked}{@render choicesHere(true)}
-      {:else if e.body}<Markdown class="body" text={bodyText(e)} media={allMedia} />{/if}
+      {:else if e.body}<Markdown class="body" text={bodyText} media={allMedia} />{/if}
       <Attachments media={shownMedia} />
     {/if}
     </div>
@@ -918,12 +920,12 @@
 {/if}
 
 {#snippet choicesHere(withBody)}
-  <Choices bind:this={choicesBox} frozen={retired} choices={e.meta.choices} body={withBody ? (e.body ?? '') : null} draft={'choices:' + it.display_id} voiceNode={e.path} media={allMedia}
+  <Choices bind:this={choicesBox} frozen={retired} choices={e.meta.choices} body={withBody ? body : null} draft={'choices:' + it.display_id} voiceNode={e.path} media={allMedia}
     bind:lines={choiceLines} bind:count={choiceCount} bind:waiting={choiceWaits} bind:inView={choicesInView} onsubmit={() => answerBox?.sendNow()}
     onfiles={(list) => answerBox?.attach(list)} />
 {/snippet}
 {#snippet threadQuestion()}
-  {#if marked}{@render choicesHere(true)}{:else}{#if e.body}<Markdown text={e.body} media={allMedia} />{/if}{@render choicesHere(false)}{/if}
+  {#if marked}{@render choicesHere(true)}{:else}{#if e.body}<Markdown text={body} media={allMedia} />{/if}{@render choicesHere(false)}{/if}
 {/snippet}
 
 <style>

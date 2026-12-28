@@ -8,8 +8,8 @@
   import { href } from '../lib/route.svelte.js';
   import { dispositionText, deliveryTitle, desktopText, remoteText, deliverableURL, openTarget, copy as copyText } from '../lib/format.js';
   import Markdown from './Markdown.svelte';
-  import { markersAsText } from '../lib/choicemarks.js';
-  import { inlineAttachments } from '../lib/md.js';
+  import { markersAsText, choiceTexts } from '../lib/choicemarks.js';
+  import { inlineAttachments, placeImages } from '../lib/md.js';
   import Attachments from './Attachments.svelte';
   import Icon from './Icon.svelte';
   import { tip } from '../lib/shortcuts.js';
@@ -111,11 +111,12 @@
     'task-status': 'Asked where it stands',
     'velocity-report': 'Asked for a velocity report',
   };
-  // An entry's text may show its own attachments inline (`![caption](att:2)`);
-  // those leave the attachment strip under it.
+  // An entry's text may show its own attachments inline (`![caption](att:2)`,
+  // or where it speaks of its pictures); those leave the strip under it.
+  const placedBody = (t) => placeImages(t.event.body, t.media, choiceTexts(t.event.meta?.choices));
   const restMedia = (t) => {
     const media = t.media ?? [];
-    const inlined = inlineAttachments([t.event.body], media);
+    const inlined = inlineAttachments([placedBody(t)], media);
     return media.filter((_, i) => !inlined.has(i));
   };
   const compactAuto = (t) => !fromAgent(t) && t.auto && !t.failure && !t.voice_failure;
@@ -137,7 +138,7 @@
           {#if t.status === 'responded'}<span class="chip response">responded</span>{:else if t.status === 'no_response'}<span class="chip blocked">no response yet</span>{/if}
           <a data-copy class="mono faint idlink" href={href({ item: t.display_id })} title={`Copy ${t.display_id}; ⌘-click or middle-click opens it`} onclick={(ev) => copyId(ev, t.display_id)}>{t.display_id}</a>
         </summary>
-        {#if t.event.body}<Markdown text={t.event.body} media={t.media} />{/if}
+        {#if t.event.body}<Markdown text={placedBody(t)} media={t.media} />{/if}
       </details>
     </li>
     {:else}
@@ -247,7 +248,7 @@
         <div class="note">Response to <a class="mono" href={'#e-' + t.re} onclick={(e) => { e.preventDefault(); document.getElementById('e-' + t.re)?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }}>{t.re}</a></div>
       {/if}
       {#if currentBody && t.display_id === current}{@render currentBody()}
-      {:else if t.event.body}<Markdown text={t.event.meta?.choices ? markersAsText(t.event.body, t.event.meta.choices.questions) : t.event.body} media={t.media} />{/if}
+      {:else if t.event.body}<Markdown text={t.event.meta?.choices ? markersAsText(placedBody(t), t.event.meta.choices.questions) : placedBody(t)} media={t.media} />{/if}
       <Attachments media={restMedia(t)} />
       {/if}
     </li>
