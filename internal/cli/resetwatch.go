@@ -17,13 +17,13 @@ import (
 
 // Unused limit resets, watched so that none expires unnoticed: a provider
 // gives an account a one-time reset with an expiry, says nothing before it,
-// and an unused one is simply lost. agent-quotas knows them (Codex's from
-// Codex itself, Claude's as the user entered them); the desk files a notice
+// and an unused one is simply lost. agent-quotas knows them (from Codex, from
+// Claude with its claude.limit_resets on, or as the user entered them); the
+// desk files a notice
 // a day, three hours and an hour before one expires (the class "reset",
 // pushed by default), and, with the setting resets.auto-use on, has
 // agent-quotas use a Codex one in its last hour, when waiting any longer
-// could only lose it. Claude offers no way to use one from a program, so
-// Claude's stay reminders.
+// could only lose it. Claude's stay reminders: the user decides on those.
 //
 // The hub alone does this (or a machine with no hub): two machines signed in
 // to one account would otherwise both remind and both use. What was said is
@@ -183,8 +183,8 @@ func (a *App) resetNotice(m resetMeta, title, body string) store.Event {
 }
 
 func resetHow(r keeper.Reset) string {
-	if strings.HasPrefix(r.Account, "claude:") {
-		return "Use it at https://claude.ai/settings/usage, signed in to that account: **Reset for free**. No program can do it for you."
+	if strings.HasPrefix(r.ID, "manual-") { // entered by hand: agent-quotas cannot use it
+		return "Use it at https://claude.ai/settings/usage, signed in to that account: **Reset for free**."
 	}
 	return fmt.Sprintf("Use it from your quota page, or in a terminal of your own:\n\n    agent-quotas resets use %s %s --yes", r.Account, r.ID)
 }

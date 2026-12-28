@@ -2044,9 +2044,13 @@ they go once the reset is used.
   until you turn it on. The hub must be awake in that hour. If a try fails,
   the desk tells you and tries again every 5 minutes; a repeat never spends a
   second reset.
-- **Claude** lists its resets only to Anthropic's own apps. See and use them
-  on claude.ai (Settings > Usage), or with `/limit-reset` in Claude Code.
-  Enter one when you get it, and the desk reminds you:
+- **Claude** tells other programs nothing about its resets unless they name
+  themselves Claude Code. With `"limit_resets": true` under `claude` in
+  agent-quotas' configuration, agent-quotas does that (undocumented, so it can
+  stop working): resets then list themselves, and **Use reset…** on the quota
+  page uses one after asking. The desk never uses one by itself. Otherwise,
+  see and use them on claude.ai (Settings > Usage) or with `/limit-reset` in
+  Claude Code, and enter one when you get it, so that the desk reminds you:
   `agent-quotas resets add claude:default --expires '2026-01-31 09:00'`.
 
 With desk sync, only the hub does this.

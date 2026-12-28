@@ -127,7 +127,7 @@ type ResetUse struct {
 	Message string `json:"message"`
 }
 
-// UseReset spends a Codex account's reset, which cannot be undone; by is
+// UseReset spends an account's reset, which cannot be undone; by is
 // who asked, for agent-quotas' log.
 func (c Client) UseReset(ctx context.Context, account, id, by string) (ResetUse, error) {
 	var out ResetUse

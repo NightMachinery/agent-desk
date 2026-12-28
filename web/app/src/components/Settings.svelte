@@ -280,7 +280,7 @@
         {/if}
         {#if k.key === 'resets.auto-use'}
           <div class="note faint small">
-            An unused limit reset is lost when it expires, so the desk warns you 24 hours, 3 hours and 1 hour before. With this on, it uses a Codex one itself an hour before; that cannot be undone. Claude's can only be used by hand on claude.ai, so those stay reminders. Read on the hub.
+            An unused limit reset is lost when it expires, so the desk warns you 24 hours, 3 hours and 1 hour before. With this on, it uses a Codex one itself an hour before; that cannot be undone. Claude's stay reminders: use one from the quota page, or on claude.ai. Read on the hub.
           </div>
         {/if}
         {#if shareNames[k.key] && share}

@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/NightMachinery/agent-desk/internal/keeper"
 )
 
 // An unused reset gets a notice a day, three hours and an hour before it
@@ -76,7 +78,7 @@ func TestResetsPass(t *testing.T) {
 	start := h.now
 	at := func(left time.Duration) { h.now = start.Add(48*time.Hour - left) }
 
-	unused = []reset{{"claude:default", "m1", start.Add(48 * time.Hour)}}
+	unused = []reset{{"claude:default", "manual-1", start.Add(48 * time.Hour)}}
 	pass(true)
 	is()
 	at(24*time.Hour - time.Minute)
@@ -106,6 +108,10 @@ func TestResetsPass(t *testing.T) {
 	unused = nil // used, or gone
 	pass(true)
 	is()
+	// One that Claude lists itself can be used from the quota page.
+	if how := resetHow(keeper.Reset{Account: "claude:default", ID: "holiday"}); !strings.Contains(how, "agent-quotas resets use claude:default holiday --yes") {
+		t.Fatal(how)
+	}
 
 	// Codex, auto-use off: reminders only.
 	start = h.now
