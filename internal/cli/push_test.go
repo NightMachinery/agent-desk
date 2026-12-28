@@ -115,7 +115,7 @@ func TestPush(t *testing.T) {
 	h.ok(a, "ctx", "ask", "--default", "keep going", "--title", "Rename it?")
 	notes, hdrs := f.got()
 	if len(notes) != 1 || notes[0].Type != "show" || notes[0].Tag != q || notes[0].Title != "Blocked: Which split?" ||
-		!notes[0].Sticky || notes[0].URL != "#/p/example-proj/r1/coord?item="+q || !strings.Contains(notes[0].Body, "ctx") {
+		!notes[0].Sticky || notes[0].URL != "#/i/"+q || !strings.Contains(notes[0].Body, "ctx") {
 		t.Fatalf("pushed: %+v", notes)
 	}
 	if hdrs[0].Get("Urgency") != "high" || hdrs[0].Get("Topic") != q || !strings.Contains(hdrs[0].Get("Authorization"), "k="+info.Key) {

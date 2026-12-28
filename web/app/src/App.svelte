@@ -1,6 +1,6 @@
 <script>
   import LazyPanel from './components/LazyPanel.svelte';
-  import { route, go, pageOpen } from './lib/route.svelte.js';
+  import { route, go, pageOpen, pagePath } from './lib/route.svelte.js';
   import { get, watch } from './lib/api.js';
   import { preloader } from './lib/preload.js';
   import { autoRead, countOpen, nav, navNext } from './lib/nav.svelte.js';
@@ -511,16 +511,16 @@
         </div>
         <h1>Settings</h1>
         <p class="faint lede">How a message reaches a busy agent, and where you are notified. An override set here applies to everything under it, unless something nearer says otherwise.</p>
-        <Settings path={route.path} stamp={view?.stamp} onchange={refresh} />
+        <Settings path={pagePath(route.settings)} stamp={view?.stamp} onchange={refresh} />
         <details id="recordings" ontoggle={(event) => (showRecordings = event.currentTarget.open)}>
           <summary>Recordings</summary>
           {#if showRecordings}<LazyPanel view={import('./components/Recordings.svelte')} />{/if}
         </details>
       </section>
     {:else if route.verbatim}
-      <LazyPanel view={import('./components/Verbatim.svelte')} path={route.path} stamp={view?.stamp} />
+      <LazyPanel view={import('./components/Verbatim.svelte')} path={pagePath(route.verbatim)} stamp={view?.stamp} />
     {:else if route.tasks}
-      <LazyPanel view={import('./components/Tasks.svelte')} path={route.path} stamp={view?.stamp} runs={globalView?.view?.runs ?? []} />
+      <LazyPanel view={import('./components/Tasks.svelte')} path={pagePath(route.tasks)} stamp={view?.stamp} runs={globalView?.view?.runs ?? []} />
     {:else if route.sync}
       <LazyPanel view={import('./components/Sync.svelte')} stamp={view?.stamp} />
     {:else if route.spend}

@@ -1,7 +1,7 @@
 // npm test (node --test)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { navTarget, normNav, isDefaultNav, defaultNav, openQuestions } from './moveon.js';
+import { ALL_CLEAR, clearText, navTarget, normNav, isDefaultNav, defaultNav, openQuestions } from './moveon.js';
 
 const none = new Set();
 const all = (order) => new Set(order);
@@ -169,4 +169,10 @@ test('openQuestions leaves out answered and dismissed questions still listed', (
     { items: [{ display_id: 'q-ans2', question: { answer_id: 'a-1' } }, { display_id: 'q-dis', dismissed: true }, { display_id: 'q-two' }] },
   ];
   assert.deepEqual(openQuestions(groups), ['q-open', 'q-two']);
+});
+
+test('a clear role says what is open elsewhere, and only a clear desk is all caught up', () => {
+  assert.equal(clearText('p/r/coord', 5), 'Caught up in coord, 5 open elsewhere');
+  assert.equal(clearText('', 2), 'Caught up in this session, 2 open elsewhere');
+  assert.equal(clearText('p/r/coord', 0), ALL_CLEAR);
 });

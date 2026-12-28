@@ -61,6 +61,7 @@
 
   ; g: go somewhere.
   "g h"     :top
+  "g x"     :leave-role
   "g s"     :settings
   "g S"     :settings-global
   "g v"     :verbatim

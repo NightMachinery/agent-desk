@@ -913,7 +913,21 @@ message box ready), and mark everything under it read. A project or a run,
 which no agent holds, is messaged like a task filed there: the message goes
 to the coordinator working under it, the newest one that has not filed its
 done report, and the node page names that coordinator ("at rerun-nov/coord").
-Clicking a part of an item's path shows that subtree. Every view is a URL you can bookmark: a project, run or
+Clicking a part of an item's path shows that subtree.
+
+**The active role.** The list is about everything, or about one project, run
+or role. Only choosing one by its name changes that: in the sidebar, the
+role search (`SPC RET`), a path, a group's heading, or "Open coord" (`g o`).
+An item opened by a link, a notification, `n` or `N` opens beside the list
+you have; `N` leaves a role only to undo a link that entered it. In a role,
+a coloured bar above the list names it, and its × (`g x`) goes back to
+Everything. When `n` finds nothing more there, it says how many items are
+open elsewhere, with a button to Everything. The global settings, the whole
+Verbatim log and every project's tasks open over the role, and closing them
+returns to it. A link you copy (`#/i/q-7f3a`) names no role: it opens in
+Everything, or in the role of the tab it is opened in.
+
+Every view is a URL you can bookmark: a project, run or
 agent (`#/p/example-proj/rerun-nov`), one session's writing (`?session=`),
 one machine (`?host=`), read items too (`?all=1`, or `?show=hour` for the
 unread and those read in the last hour), a search (`?q=`), oldest first

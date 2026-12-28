@@ -691,13 +691,11 @@ func itemURL(c config.Config, d *desk.Desk, e store.Event) string {
 	return strings.TrimRight(c.BaseURL, "/") + "/" + itemHash(d, e)
 }
 
-// itemHash is e's page relative to the dashboard.
+// itemHash is e's page relative to the dashboard. It names no role: the item
+// opens in the role the dashboard is in, which only the user changes
+// (web/app/src/lib/role.js).
 func itemHash(d *desk.Desk, e store.Event) string {
-	var segs []string
-	for _, s := range strings.Split(desk.NodeOf(e), "/") {
-		segs = append(segs, url.PathEscape(s))
-	}
-	return "#/p/" + strings.Join(segs, "/") + "?item=" + url.QueryEscape(d.Display(e.ID))
+	return "#/i/" + url.PathEscape(d.Display(e.ID))
 }
 
 // agentTitle names the agent behind e: its Paseo title when recorded, else

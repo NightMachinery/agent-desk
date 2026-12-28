@@ -225,7 +225,7 @@
   <div class="scope-line">
     <span class="faint">Scope</span>
     <strong>{path || 'Everywhere'}</strong>
-    {#if path}<a class="faint link" href={href({ path: '', item: '', settings: true })}>global settings</a>{/if}
+    {#if path}<a class="faint link" href={href({ item: '', settings: 'all' })}>global settings</a>{/if}
   </div>
   <label class="field">
     <span class="field-name">For</span>

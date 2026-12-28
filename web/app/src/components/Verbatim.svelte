@@ -85,7 +85,7 @@
   <h1>Verbatim log</h1>
   <p class="faint lede">
     Everything you typed to an agent, word for word, as each session recorded it.
-    {#if path}Showing <a class="mono" href={href({ path, verbatim: false })}>{path}</a> only (<a href={href({ path: '', verbatim: true })}>show everywhere</a>).{:else}Showing every project.{/if}
+    {#if path}Showing <a class="mono" href={href({ path, verbatim: false })}>{path}</a> only (<a href={href({ verbatim: 'all' })}>show everywhere</a>).{:else}Showing every project.{/if}
     Agents read the same with <code>agent-desk instructions</code>.
   </p>
   <input id="verbatim-search" class="input search" type="search" placeholder="Search: every word must appear  (/)" bind:value={q} aria-label="Search the verbatim log" />

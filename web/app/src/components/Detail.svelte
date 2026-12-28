@@ -7,7 +7,7 @@
   import { diag } from '../lib/tapdiag.js';
   import SecretGive from './SecretGive.svelte';
   import { tip } from '../lib/shortcuts.js';
-  import { route, href, go } from '../lib/route.svelte.js';
+  import { route, href, go, itemLink } from '../lib/route.svelte.js';
   import { post } from '../lib/api.js';
   import { act, change } from '../lib/pending.svelte.js';
   import { toast } from '../lib/toast.svelte.js';
@@ -28,11 +28,11 @@
   import { FOCUS_EVENT, focusItem } from '../lib/focus.js';
   import { autoRead, countOpen, nav, navNext, notePath, position } from '../lib/nav.svelte.js';
   import { deliversSomething, opensDelivery } from '../lib/opens.js';
-  import { ALL_CLEAR, ALL_CLEAR_KEY } from '../lib/moveon.js';
+  import { ALL_CLEAR_KEY, clearText } from '../lib/moveon.js';
   import { arrival, arrivedAuto, cancelArrival, pageHas, settleArrival } from '../lib/arrival.js';
   import { back, movedOnFrom, peekNext } from '../lib/steps.js';
   import { ui } from '../lib/ui.svelte.js';
-  import { keys, runCommand, syncMode } from '../lib/keys.svelte.js';
+  import { ctx, keys, runCommand, syncMode } from '../lib/keys.svelte.js';
   import { askStatus, noteLabel, toldText, deferOff, DEFER_WHY, QUOTA_WHY } from '../lib/taskstatus.js';
   import ReopenForm from './ReopenForm.svelte';
   import DropWhy from './DropWhy.svelte';
@@ -74,8 +74,6 @@
   const choicesShown = $derived(!!e?.meta?.choices && isQuestion && retired && !item?.answered);
   const choicesOpen = $derived(!!e?.meta?.choices && isQuestion && !retired && !item?.answered && !answerQueued);
   const marked = $derived(!!e?.meta?.choices && splitChoices(e.body ?? '', e.meta.choices.questions.length).placed.size > 0);
-  /** A question's body as text: its markers name their questions. */
-  const bodyText = $derived(e?.meta?.choices ? markersAsText(body, e.meta.choices.questions) : body);
   /** @type {{ sendNow: () => unknown, attach: (list: File[]) => void } | undefined} */
   let answerBox = $state();
   // An answer, message or response is shown inside its conversation, marked;
@@ -345,7 +343,11 @@
     settleArrival(route.item); // acting on an arrival reads it
     // The last open item dealt with: say so beside the usual toast, with the
     // Tasks page one click away (n would open it).
-    if (!navNext(route.item)) toast(ALL_CLEAR, 'ok', 6000, { label: 'Tasks', cmd: 'next-open', run: () => go({ item: '', tasks: true }) }, ALL_CLEAR_KEY);
+    if (!navNext(route.item)) {
+      const elsewhere = ctx.view()?.elsewhere ?? 0;
+      const to = elsewhere ? { label: 'Everything', cmd: 'top', run: () => runCommand('top') } : { label: 'Tasks', cmd: 'next-open', run: () => go({ item: '', tasks: true }) };
+      toast(clearText(route.path, elsewhere), elsewhere ? 'info' : 'ok', 6000, to, ALL_CLEAR_KEY);
+    }
     if (!enabled) {
       toast(text, 'ok', 6000, back ? { label: 'Undo', run: back } : null);
       return;
@@ -526,6 +528,8 @@
   const allMedia = $derived(item?.media ?? []);
   // Images the author did not place go where the text speaks of them.
   const body = $derived(placeImages(e?.body, allMedia, choiceTexts(e?.meta?.choices)));
+  /** A question's body as text: its markers name their questions. */
+  const bodyText = $derived(e?.meta?.choices ? markersAsText(body, e.meta.choices.questions) : body);
   const inlined = $derived(inlineAttachments([body, ...choiceTexts(e?.meta?.choices)], allMedia));
   const shownMedia = $derived((kind === 'deliverable' ? allMedia.filter((m) => m.kind !== 'file') : allMedia).filter((m) => !inlined.has(allMedia.indexOf(m))));
   const openURL = $derived(kind === 'deliverable' ? deliverableURL(e) : '');
@@ -605,7 +609,7 @@
           ><Icon name={it.unread ? 'read' : 'unread'} /></button
         >
       {/if}
-      <button data-copy data-cmd="copy-link" class="btn ghost small mono" title={tip('Copy a link to this item', 'copy-link')} onclick={() => copyText(location.href, 'Link')}>{it.display_id}</button>
+      <button data-copy data-cmd="copy-link" class="btn ghost small mono" title={tip('Copy a link to this item', 'copy-link')} onclick={() => copyText(itemLink(it.display_id), 'Link')}>{it.display_id}</button>
     </div>
 
     <h1 data-event={inThread ? undefined : it.display_id}>{title}</h1>
@@ -660,7 +664,7 @@
         {#if t.type && t.type !== 'task'}<span class="chip {t.type === 'bug' ? 'blocked' : t.type === 'feature' ? 'default' : t.type === 'idea' ? 'notice' : ''}">{t.type}</span>{/if}
         {#if t.parent_display}<span class="faint">under <a class="mono" href={href({ item: t.parent_display })}>{t.parent_display}</a></span>{/if}
         {#each t.tags ?? [] as g (g)}<span class="faint mono">#{g}</span>{/each}
-        <a class="faint" href={href({ path: e.path, item: '', tasks: true })}>All tasks here</a>
+        <a class="faint" href={href({ path: e.path, item: '', tasks: true })} title={`The Tasks page of ${e.path}`}>Tasks of {e.path.split('/').at(-1)}</a>
         {#if t.priority}<span class="chip">p{t.priority}</span>{/if}
         {#if t.size}<span class="chip">{t.size}</span>{/if}
         {#if t.profile}<span class="chip mono">{t.profile}</span>{/if}

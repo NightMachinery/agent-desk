@@ -507,7 +507,7 @@
   </div>
   <h1>Tasks</h1>
   <p class="faint lede">
-    {#if path}Under <a class="mono" href={href({ path, tasks: false })}>{path}</a> (<a href={href({ path: '', tasks: true })}>show everywhere</a>).{:else}Every project.{/if}
+    {#if path}Under <a class="mono" href={href({ path, tasks: false })}>{path}</a> (<a href={href({ tasks: 'all' })}>show everywhere</a>).{:else}Every project.{/if}
     Agents keep these with <code>agent-desk task</code>; <code>agent-desk task list --org</code> prints them as a checklist.
   </p>
 

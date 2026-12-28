@@ -53,7 +53,7 @@ func TestNotifyChannelsAndTakeBack(t *testing.T) {
 	if len(got) != 2 || got[0].Channel != "desktop" || got[1].Channel != "remote" || got[1].Dest != "example-chat" {
 		t.Fatalf("raised: %+v", got)
 	}
-	if got[0].Class != "ask-blocked" || got[0].URL != "https://desk.example.net/#/p/example-proj/r1/coord?item="+q ||
+	if got[0].Class != "ask-blocked" || got[0].URL != "https://desk.example.net/#/i/"+q ||
 		got[0].Project != "example-proj" || !strings.HasPrefix(got[0].AgentTitle, "claude ") {
 		t.Fatalf("payload: %+v", got[0])
 	}
@@ -204,7 +204,7 @@ func TestOpenURL(t *testing.T) {
 	h.respond = func(name string, args []string) (string, error) { return "", nil }
 	h.ok(nil, "", "open", tl)
 	c := *h.calls
-	if len(c) == 0 || !strings.HasSuffix(c[len(c)-1], " https://desk.example.net/#/p/example-proj/r1/coord?item="+tl) {
+	if len(c) == 0 || !strings.HasSuffix(c[len(c)-1], " https://desk.example.net/#/i/"+tl) {
 		t.Fatalf("open: %q", c)
 	}
 }

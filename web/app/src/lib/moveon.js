@@ -146,3 +146,10 @@ function before(a, b) {
 // open, nothing open before it) use the same key, so they replace it.
 export const ALL_CLEAR = '🎉 All caught up';
 export const ALL_CLEAR_KEY = 'all-clear';
+
+/** What a clear list says: in a role (or one session's list), only that it
+ * is clear, with how many items are open elsewhere. */
+export function clearText(path, elsewhere = 0) {
+  if (!elsewhere) return ALL_CLEAR;
+  return `Caught up in ${path.split('/').at(-1) || 'this session'}, ${elsewhere} open elsewhere`;
+}

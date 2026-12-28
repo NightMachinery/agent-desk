@@ -226,12 +226,18 @@
     <button data-keys="none" class="btn ghost menu" aria-label="Menu" onclick={onmenu}>
       <svg width="18" height="18" viewBox="0 0 18 18"><path d="M2 4.5h14M2 9h14M2 13.5h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
     </button>
-    <nav class="crumbs" aria-label="Scope">
-      <a href={href({ path: '', item: '' })} class:here={!crumbs.length}>Everything</a>
+    <!-- In a role the path is a coloured bar, so it is plain that the list
+         leaves the rest out; its × goes back to Everything. -->
+    <nav class="crumbs" class:role={crumbs.length} aria-label="Scope">
       {#each crumbs as c, i (c.path)}
-        <span class="sep">/</span>
-        <a href={href({ path: c.path, item: '' })} class:here={i === crumbs.length - 1}>{c.name}</a>
+        {#if i}<span class="sep">/</span>{/if}
+        <a href={href({ path: c.path, item: '' })} class:here={i === crumbs.length - 1} title={`Only ${c.path}`}>{c.name}</a>
+      {:else}
+        <a href={href({ path: '', item: '' })} class="here">Everything</a>
       {/each}
+      {#if crumbs.length}
+        <button data-cmd="leave-role" class="leave" aria-label="Back to Everything" title={tip('Back to Everything', 'leave-role')} onclick={() => runCommand('leave-role')}>×</button>
+      {/if}
     </nav>
     <!-- The Tasks page here, and a new task, from any list. -->
     <div class="tasks-seg" role="group" aria-label="Tasks">
@@ -666,6 +672,29 @@
   }
   .sep {
     color: var(--faint);
+  }
+  .crumbs.role {
+    flex: 1;
+    padding: 0 0 0 10px;
+    border-radius: 8px;
+    background: var(--accent-soft);
+  }
+  .crumbs.role a.here {
+    flex: none;
+    max-width: 70%;
+    color: var(--accent);
+  }
+  .leave {
+    flex: none;
+    margin-left: auto;
+    width: 34px;
+    height: 32px;
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
   }
   /* The search and the controls share a line while the search keeps a usable
      width; in a narrower pane, or on a phone, the controls go below it. */

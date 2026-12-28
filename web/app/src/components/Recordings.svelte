@@ -85,7 +85,7 @@
           <div class="meta">
             Sent in
             {#each item.messages as message (message)}
-              <a href={href({ item: message, path: '', session: '', settings: false })}>{message}</a>
+              <a href={href({ item: message, settings: false })}>{message}</a>
             {/each}
           </div>
         {/if}

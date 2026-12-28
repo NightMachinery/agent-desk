@@ -29,7 +29,7 @@ func TestIDLinks(t *testing.T) {
 	must(t, json.Unmarshal([]byte(raw), &item))
 	r, ok := item.Refs[q]
 	if !ok || len(item.Refs) != 1 || r.Title != "Which split?" || r.Kind != "question" || r.State != "open, blocked" ||
-		r.URL != "#/p/example-proj/r1/coord?item="+q {
+		r.URL != "#/i/"+q {
 		t.Fatalf("item refs: %+v", item.Refs)
 	}
 	_, raw, _ = do(t, hd, "GET", "/api/view", "", nil)
@@ -45,7 +45,7 @@ func TestIDLinks(t *testing.T) {
 			p = &x
 		}
 	}
-	if p == nil || p.Refs[q] != "https://desk.example.net/#/p/example-proj/r1/coord?item="+q || len(p.Refs) != 1 {
+	if p == nil || p.Refs[q] != "https://desk.example.net/#/i/"+q || len(p.Refs) != 1 {
 		t.Fatalf("payload refs: %+v", p)
 	}
 

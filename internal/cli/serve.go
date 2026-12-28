@@ -898,13 +898,15 @@ type Session struct {
 }
 
 type viewResponse struct {
-	Host   string     `json:"host"`
-	Stamp  string     `json:"stamp"`
-	Path   string     `json:"path"`
-	Filter viewFilter `json:"filter"`
-	View   desk.View  `json:"view"`
-	Node   *desk.Node `json:"node,omitempty"`
-	Target *Target    `json:"target,omitempty"`
+	Host  string `json:"host"`
+	Stamp string `json:"stamp"`
+	Path  string `json:"path"`
+	// Elsewhere counts the open items outside the path or session shown.
+	Elsewhere int        `json:"elsewhere,omitempty"`
+	Filter    viewFilter `json:"filter"`
+	View      desk.View  `json:"view"`
+	Node      *desk.Node `json:"node,omitempty"`
+	Target    *Target    `json:"target,omitempty"`
 	// Conversations are the threads of the messages sent to the target
 	// node about no item, each message with the responses to it, newest
 	// first.
@@ -1099,6 +1101,7 @@ func (s *server) apiView(w http.ResponseWriter, r *http.Request) {
 		writeView(w, r, resp)
 		return
 	}
+	resp.Elsewhere = d.Elsewhere(f)
 	resp.Deferred = []desk.Task{}
 	resp.Screens = screens(d)
 	lq := strings.ToLower(query)

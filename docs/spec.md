@@ -673,7 +673,7 @@ One atomic commit group each. Stop after each phase and run its check.
    message the agent behind an item ("reply"); agents run a Node build
    without trouble, so a framework's cost is small. The site this is
    deployed on strips its mount path before proxying, so the page uses hash
-   routes (`#/p/<path>?session=&host=&all=1&q=&item=`) and relative,
+   routes (`#/p/<path>?session=&host=&all=1&q=&item=`, `#/i/<id>` for an item in the role shown) and relative,
    content-hashed asset URLs. `web/dist` is committed so `go install` needs
    no Node, and a Go test fails when it is older than `web/app`. Writes need
    an `X-Agent-Desk` header and a same-origin JSON request; a TCP listener

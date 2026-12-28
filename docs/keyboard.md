@@ -353,8 +353,9 @@ carries its reference.
 
 ## Going places
 
-`-` goes up one level of the path, `gh` to everything, `gs` to the settings
-for the current view, `gS` to the global settings, `gv` to the Verbatim log
+`-` goes up one level of the path, `gh` to everything, `gx` leaves the role
+shown for everything but keeps the open item or page (the bar's ×), `gs` to
+the settings for the current view, `gS` to the global settings, `gv` to the Verbatim log
 for the current view, `gV` to the whole Verbatim log, `gr` refreshes, `gR`
 reloads the page (drafts are kept), as the "dashboard has been updated"
 strip's Reload does. On the

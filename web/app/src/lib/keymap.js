@@ -5,12 +5,13 @@
 import { COPYABLE, copyElement } from './copyable.js';
 import { flushSync } from 'svelte';
 import { requestFocus } from './focus.js';
-import { ALL_CLEAR, ALL_CLEAR_KEY } from './moveon.js';
+import { ALL_CLEAR, ALL_CLEAR_KEY, clearText } from './moveon.js';
+import { stepURL } from './role.js';
 import { arrival, isAutoArrival, stepArrival } from './arrival.js';
-import { idOf, leave, nextStep, prevStep, stepped } from './steps.js';
+import { idOf, leave, movedOnFrom, nextStep, prevStep, stepped } from './steps.js';
 import { restorePlace } from './linkback.js';
 import { itemMarkdown } from './itemmd.js';
-import { route, go, goURL, pageOpen, showMode, showOver } from './route.svelte.js';
+import { route, go, goURL, itemLink, leaveRole, pageOpen, showMode, showOver } from './route.svelte.js';
 import { nav, navNext, step } from './nav.svelte.js';
 import { sel, toggle, toggleAll, clear } from './select.svelte.js';
 import { copy } from './format.js';
@@ -98,9 +99,11 @@ function openOpen(dir) {
   stepArrival(here, idOf(to), dir > 0);
   if (typeof to === 'string') return openItem(to);
   // A link's place, or where the link led: the view as it was, its list too.
-  goURL(to.url);
+  // The role changes only if the link itself had entered one (role.js).
+  const url = stepURL(to, route.path);
+  goURL(url);
   if (to.id) show(to.id);
-  if (to.href) restorePlace(to);
+  if (to.href) restorePlace({ ...to, url });
 }
 
 /** Whether id stays open after it is left: a question, an item a draft
@@ -113,13 +116,19 @@ const staysOpen = (id) => !!id && nav.open.has(id) && !nav.pinned.has(id) && !(i
 const endOf = (text) => toast(text, 'info', 4500, null, ALL_CLEAR_KEY);
 
 /** n on a clear desk: the next thing is the work itself, so it opens the
- * Tasks page here, even an empty one (Back returns). A repeat pulses the
- * toast. */
+ * Tasks page here, even an empty one (Back returns). In a role it says how
+ * many items are open elsewhere, with a button to Everything; N returns to
+ * the item left. A repeat pulses the toast. */
 function clearDesk() {
-  if (route.tasks) return bump(ALL_CLEAR_KEY, 6000) || toast(ALL_CLEAR, 'ok', 4500, null, ALL_CLEAR_KEY);
+  const elsewhere = ctx.view()?.elsewhere ?? 0;
+  const text = clearText(route.path, elsewhere);
+  const out = elsewhere ? { label: 'Everything', cmd: 'top', run: top } : null;
+  if (route.tasks) return bump(ALL_CLEAR_KEY, 6000) || toast(text, elsewhere ? 'info' : 'ok', 4500, out, ALL_CLEAR_KEY);
   const from = { item: route.item, tasks: false };
+  if (elsewhere) movedOnFrom(from.item);
   tasksHere();
-  toast(`${ALL_CLEAR}: here are your tasks`, 'ok', 6000, { label: 'Back', run: () => go(from) }, ALL_CLEAR_KEY);
+  if (elsewhere) toast(text, 'info', 8000, out, ALL_CLEAR_KEY);
+  else toast(`${ALL_CLEAR}: here are your tasks`, 'ok', 6000, { label: 'Back', run: () => go(from) }, ALL_CLEAR_KEY);
 }
 
 /** The first row of the section n sections away from the open item. */
@@ -390,9 +399,9 @@ function parent() {
 // --- pages ------------------------------------------------------------------------
 
 const verbatimHere = () => go({ item: '', verbatim: true });
-const verbatimAll = () => go({ path: '', item: '', session: '', verbatim: true });
+const verbatimAll = () => go({ item: '', verbatim: 'all' });
 const tasksHere = () => go({ item: '', tasks: true });
-const tasksAll = () => go({ path: '', item: '', session: '', tasks: true });
+const tasksAll = () => go({ item: '', tasks: 'all' });
 /** The Sync page: one for the desk, so it keeps the place shown for Back. */
 const syncPage = () => go({ item: '', sync: true });
 /** The Spend page: OpenCode spend per day and model, and each seat's credit. */
@@ -547,13 +556,15 @@ C('undo', 'Undo: press Undo on the newest toast that offers it', undo, { when: c
 C('next-item', 'Next item', (n) => stepBy(n));
 C('prev-item', 'Previous item', (n) => stepBy(-n));
 C('up', 'Up one level', parent);
-C('top', 'Go to everything (the top)', () => go({ path: '', item: '', session: '', q: '' }));
+const top = () => go({ path: '', item: '', session: '', q: '' });
+C('top', 'Go to everything (the top)', top);
+C('leave-role', 'Leave the role: back to Everything, with what is open left open', leaveRole, { when: () => !!route.path, need: 'a project, run or role' });
 C('settings', 'Settings here', () => go({ settings: true, item: '' }));
-C('settings-global', 'Global settings', () => go({ path: '', settings: true, item: '', session: '' }));
+C('settings-global', 'Global settings', () => go({ settings: 'all', item: '' }));
 // An order card in global Settings (section order, auto-navigation), its
 // first handle focused (arrow keys move that card).
 function orderCard(cmd) {
-  go({ path: '', settings: true, item: '', session: '' });
+  go({ settings: 'all', item: '' });
   let tries = 0;
   const focus = () => {
     // The one in Settings: the page being left may have a button for the same command.
@@ -754,7 +765,7 @@ C('secret-approve', 'Request to use a secret: approve it', () => click('secret-a
 C('secret-deny', 'Request to use a secret: deny it', () => click('secret-deny'), tagged('secret-deny', 'an open request to use a secret'));
 C('screen-release', 'Release the screen lock', () => click('screen-release'), tagged('screen-release', 'a screen lock held here'));
 C('deliver-retry', 'Retry delivering the message', () => click('deliver-retry'), tagged('deliver-retry', 'a message that failed to deliver'));
-C('yank-link', 'Copy a link to the item', () => yank(open() ? location.href : '', 'Link'));
+C('yank-link', 'Copy a link to the item', () => yank(open() ? itemLink(ctx.item()?.item?.display_id ?? route.item) : '', 'Link'));
 C('yank-id', "Copy the item's id", () => yank(route.item, 'Id'));
 C('yank-resume', 'Copy the resume command', () => yank(ctx.item()?.resume ?? '', 'Resume command'));
 C('yank-paseo', "Copy the agent's Paseo id", () => yank(ctx.item()?.from?.paseo || ctx.view()?.target?.paseo || '', 'Paseo id'));

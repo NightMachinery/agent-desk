@@ -176,6 +176,32 @@ func (d *Desk) HiddenBy(f Filter) Hidden {
 	}
 }
 
+// Elsewhere counts what is open outside f's path and session, in the same
+// focus: the open questions and unread items auto-navigation would go to from
+// Everything. 0 in Everything.
+func (d *Desk) Elsewhere(f Filter) int {
+	if f.Prefix == "" && f.Session == "" {
+		return 0
+	}
+	all := Filter{Host: f.Host, Focus: f.Focus}
+	here := Filter{Prefix: f.Prefix, Session: f.Session}
+	n := 0
+	count := func(items []Item, question bool) {
+		for _, it := range items {
+			if !it.Deferred && !it.Pinned && (question || it.Unread) && !here.Keep(it.Event) {
+				n++
+			}
+		}
+	}
+	count(d.OpenQuestions(all), true)
+	for _, gs := range [][]Group{d.New(all), d.ResponseGroups(all), d.DeliverableGroups(all)} {
+		for _, g := range gs {
+			count(g.Items, false)
+		}
+	}
+	return n
+}
+
 // countUndeferred counts the items not deferred: a deferred one is listed
 // (under Deferred) but needs nothing now.
 func countUndeferred(gs []Group) int {
