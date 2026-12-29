@@ -159,7 +159,7 @@ func (a *App) acquire(def resource.Def, slots int, h resource.Holder, wait time.
 		}
 		if !told {
 			told = true
-			fmt.Fprintf(a.Stderr, "agent-desk: waiting up to %s for a %s slot: %s\n", humanDur(wait), h.Resource, st.Users())
+			fmt.Fprintf(a.Stderr, "agent-desk: waiting up to %s for a slot (%s): %s\n", humanDur(wait), h.Resource, st.Users())
 		}
 		time.Sleep(min(slotPoll, left))
 		if time.Since(lastRead) > 30*time.Second {
