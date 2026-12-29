@@ -5,6 +5,7 @@
   // that is not on this host (collected, or not merged yet) says why. An
   // image opens in the viewer (ImageViewer); compact (the Tasks list) shows
   // images as thumbnails and other files as one line each.
+  import FileSteps from './FileSteps.svelte';
   import Icon from './Icon.svelte';
   import Markdown from './Markdown.svelte';
   import { openImage } from '../lib/viewer.svelte.js';
@@ -63,6 +64,7 @@
           {#if m.caption !== m.name}<Markdown text={m.caption} literalText class="caption" />{/if}
           <span class="file">{m.name} · {m.size_text}</span>
         </figcaption>
+        <FileSteps steps={m.steps} />
       </figure>
     {/each}
   </div>

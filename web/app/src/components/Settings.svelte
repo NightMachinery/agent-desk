@@ -118,6 +118,9 @@
   let busy = $state(false);
   let dest = $state('');
   let reserveText = $state('');
+  let slotsText = $state('');
+  /** Who has and awaits this machine's slots (api/resources). null before it is read. */
+  let slotsNow = $state(null);
   /** What the reserve stands at on this machine (api/reserve), or null before it is read. */
   let reserveNow = $state(null);
   /** Paseo's agents.defaultSendBehavior on this machine (api/paseo-send):
@@ -155,8 +158,11 @@
     'paseo.share': "Other machines copy this one's Paseo settings",
     'resets.auto-use': 'Use a limit reset in its last hour (else it is lost)',
     'claude.share': "Other machines copy this one's Claude Code settings",
+    'resource.slots': 'How many of a thing agents may run at once (Android emulators)',
     'sweep.daily': 'Clean up old sessions and replaced builds once a day (the Storage page, SPC o d)',
   };
+
+  const hm = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
   async function load() {
     try {
@@ -164,6 +170,8 @@
       dest = view.keys.find((k) => k.key === 'notify.remote.dest')?.value ?? '';
       const rv = view.keys.find((k) => k.key === 'quota.reserve')?.value ?? 'off';
       reserveText = rv === 'off' ? '' : rv;
+      slotsText = view.keys.find((k) => k.key === 'resource.slots')?.value ?? '';
+      if (!path) get('resources').then((r) => (slotsNow = r), (e) => (slotsNow = { error: e.message }));
       if (!path) get('reserve').then((r) => (reserveNow = r), () => (reserveNow = null));
       if (!path) get('paseo-send').then((r) => (paseoSend = r), (e) => (paseoSend = { error: e.message }));
       if (!path) get('settings-share').then((r) => (share = r), (e) => (share = { error: e.message }));
@@ -238,7 +246,7 @@
     <div class="empty">{error}</div>
   {:else if view}
     <!-- Read at the global scope only, so a project's page leaves them out. -->
-    {#each view.keys.filter((k) => !(['quota.reserve', 'resets.auto-use', 'sweep.daily'].includes(k.key) || shareNames[k.key]) || !path).filter((k) => !onCodexPage.includes(k.key)) as k (k.key)}
+    {#each view.keys.filter((k) => !(['quota.reserve', 'resets.auto-use', 'sweep.daily', 'resource.slots'].includes(k.key) || shareNames[k.key]) || !path).filter((k) => !onCodexPage.includes(k.key)) as k (k.key)}
       <div class="key">
         <div class="key-head">
           <span class="key-name">{view.remote_label ? (keyNames[k.key] || k.key).replace('Phone', view.remote_label) : keyNames[k.key] || k.key}</span>
@@ -264,6 +272,19 @@
             {/each}
             {#if reserveNow.error}<div class="small faint">On {reserveNow.host}: {reserveNow.error}</div>{/if}
           {/if}
+        {:else if k.key === 'resource.slots'}
+          <div class="dest">
+            <input class="input" data-cmd="resource-slots" bind:value={slotsText} placeholder="emulator=1" disabled={busy} />
+            <button data-keys="none" class="btn small" {...off(undefined, [busy, BUSY], [!slotsText.trim(), 'Type how many, such as emulator=1'], [slotsText.trim() === k.value, 'Unchanged'])} onclick={() => save(k, slotsText.trim())}>Save</button>
+          </div>
+          <div class="faint small"><span class="mono">emulator=1</span> is one at a time on each machine; <span class="mono">emulator@{slotsNow?.host || 'machine'}=2</span> sets one machine, and <span class="mono">=0</span> allows none. An agent waits its turn. An emulator started without asking counts too, but nothing stops it.</div>
+          {#if slotsNow?.error}<div class="small faint">{slotsNow.error}</div>{/if}
+          {#each slotsNow?.resources ?? [] as r (r.name)}
+            <div class="small"><strong>{r.name}</strong> on {slotsNow.host}: {r.held.length + r.others.length} of {r.slots} in use</div>
+            {#each r.held as h (h.id)}<div class="small faint">{h.agent || `Process ${h.pid}`} since {hm(h.since)}{h.until ? `, until ${hm(h.until)}` : ''}: {h.reason}</div>{/each}
+            {#each r.others as o (o.pid)}<div class="small faint">{o.name} since {hm(o.start)}, started without asking (process {o.pid})</div>{/each}
+            {#each r.waiting as h (h.id)}<div class="small faint">Waiting: {h.agent || `process ${h.pid}`} since {hm(h.since)}, {h.reason}</div>{/each}
+          {/each}
         {:else}
           <select class="input" data-cmd={k.key === 'paseo.share' ? 'settings-share' : undefined} value={k.value} disabled={busy} onchange={(e) => save(k, e.currentTarget.value)}>
             {#each choices(k) as v (v)}<option value={v}>{valueText(k.key, v, true)}</option>{/each}

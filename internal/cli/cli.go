@@ -25,6 +25,7 @@ import (
 	"github.com/NightMachinery/agent-desk/internal/ids"
 	"github.com/NightMachinery/agent-desk/internal/media"
 	"github.com/NightMachinery/agent-desk/internal/render"
+	"github.com/NightMachinery/agent-desk/internal/resource"
 	"github.com/NightMachinery/agent-desk/internal/store"
 )
 
@@ -52,6 +53,8 @@ type App struct {
 	HTTP *http.Client
 	// Secrets keeps secret values; nil is the Keychain (keychain.go).
 	Secrets SecretStore
+	// Procs lists running programs for resource slots; nil is ps.
+	Procs func() ([]resource.Proc, error)
 
 	// sweeping: this gc is a sweep's, so replaced builds go (sweep.go).
 	sweeping bool
@@ -220,6 +223,15 @@ Agent side (only coordinators write; workers report to their parent):
                                       least 1m), else asks them (exit 3 until granted); a
                                       banner shows while you hold it
   agent-desk screen release | status [--host H]
+  agent-desk resource run NAME --reason R [--wait] [--timeout 1h] -- COMMAND [ARG...]
+                                      run COMMAND while holding a slot of NAME (emulator: running
+                                      Android emulators); exit 75 if no slot was free in time, else
+                                      COMMAND's own status. For any agent or script
+  agent-desk resource take NAME --reason R [--for 1h] [--wait] [--timeout 1h]
+                                      hold a slot over several commands: until release, your
+                                      session's end, or --for (at most 8h; take again to extend)
+  agent-desk resource release NAME | status [NAME] [--format json]
+                                      how many slots there are is the setting resource.slots
   agent-desk ask --secret NAME --blocked --title T <<'Q' ... Q
                                       ask the user for a secret (a password, a token): they type
                                       it on the desk, and it goes into this machine's Keychain
@@ -310,7 +322,7 @@ User side:
                                       settings: deliver.behavior, notify.desktop,
                                       notify.remote, notify.remote.dest, notify.push, bin.days,
                                       paseo.share, codex.share, claude.share,
-                                      resets.auto-use, sweep.daily
+                                      resets.auto-use, sweep.daily, resource.slots
   agent-desk sets [--format json]     project sets; * marks the focused one
   agent-desk sets define NAME PREFIX...   create or replace a set of path prefixes
   agent-desk sets delete NAME
@@ -524,6 +536,10 @@ func (a *App) run(args []string) error {
 		return a.cmdTask(rest)
 	case "screen":
 		return a.cmdScreen(rest)
+	case "resource":
+		return a.cmdResource(rest)
+	case "file-step":
+		return a.cmdFileStep(rest)
 	case "secret":
 		return a.cmdSecret(rest)
 	case "cache", "standby":
@@ -1148,7 +1164,7 @@ func (a *App) cmdPin(args []string, unpin bool) error {
 			return err
 		}
 		switch e.Kind {
-		case "read", "delivered", "undelivered", "pin", "defer", "pref", "notified", "retracted", "join", "leave", "projectset", "focus", "bin":
+		case "read", "delivered", "undelivered", "pin", "defer", "pref", "notified", "retracted", "join", "leave", "projectset", "focus", "bin", "filestep":
 			return fmt.Errorf("%s is a %s mark; pin the item itself", d.Display(e.ID), e.Kind)
 		}
 		k := d.PinKey(e)

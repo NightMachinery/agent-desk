@@ -12,9 +12,12 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
+	"time"
 
 	"github.com/BurntSushi/toml"
 
+	"github.com/NightMachinery/agent-desk/internal/resource"
 	"github.com/NightMachinery/agent-desk/internal/settings"
 )
 
@@ -48,6 +51,11 @@ type Config struct {
 	// Screen configures the screen lock, which an agent takes before it
 	// drives this machine's GUI ([screen]).
 	Screen Screen `toml:"screen"`
+	// Resources are kinds of slot besides the built-in ones
+	// ([resources.NAME]), for `agent-desk resource`.
+	Resources map[string]Resource `toml:"resources"`
+	// OnFile are commands run on files filed on the desk ([[on_file]]).
+	OnFile []OnFile `toml:"on_file"`
 	// Push configures Web Push to the installed dashboard ([push]).
 	Push Push `toml:"push"`
 	// Keeper names the optional agent-quotas socket ([keeper]).
@@ -97,6 +105,21 @@ func Load(path string) (Config, error) {
 	}
 	if err := c.Sync.check(); err != nil {
 		return Config{}, fmt.Errorf("%s: %w", path, err)
+	}
+	for n := range c.Resources {
+		if !resource.ValidName(n) {
+			return Config{}, fmt.Errorf("%s: [resources.%s]: a name is lower-case letters, digits and hyphens", path, n)
+		}
+	}
+	seen := map[string]bool{}
+	for i := range c.OnFile {
+		if err := c.OnFile[i].check(); err != nil {
+			return Config{}, fmt.Errorf("%s: [[on_file]] %w", path, err)
+		}
+		if seen[c.OnFile[i].Name] {
+			return Config{}, fmt.Errorf("%s: [[on_file]] %q: another one has this name", path, c.OnFile[i].Name)
+		}
+		seen[c.OnFile[i].Name] = true
 	}
 	if c.Defaults, err = defaults(c.RawDefaults); err != nil {
 		return Config{}, fmt.Errorf("%s: %w", path, err)
@@ -307,6 +330,71 @@ type Screen struct {
 
 // Idle is IdleMinutes or its default.
 func (s Screen) Idle() int { return intOr(s.IdleMinutes, 30) }
+
+// Resource is a [resources.NAME] table: a kind of slot.
+type Resource struct {
+	// Processes are globs for the programs that each use a slot, whether or
+	// not one was taken for them (resource.Def).
+	Processes []string `toml:"processes"`
+}
+
+// OnFile is an [[on_file]] table: a command for each matching file that an
+// agent files on this machine.
+type OnFile struct {
+	// Name is what the item calls the step; one name, one entry.
+	Name string `toml:"name"`
+	// Match is a glob for the file's name, such as *.apk.
+	Match string `toml:"match"`
+	// Command runs under sh with the file's path as $1. The last line it
+	// prints is shown on the item. Exit 0 is done, 75 is "not its turn",
+	// anything else failed.
+	Command string `toml:"command"`
+	// Skip are the projects, runs or nodes whose files are left alone.
+	Skip []string `toml:"skip"`
+	// Timeout ends the command (default 15m).
+	Timeout string `toml:"timeout"`
+	// Running, Busy and Failed are what the item says while the command
+	// runs, and when it exits 75 or fails without a line of its own.
+	Running string `toml:"running"`
+	Busy    string `toml:"busy"`
+	Failed  string `toml:"failed"`
+}
+
+func (o OnFile) check() error {
+	if strings.TrimSpace(o.Name) == "" || o.Match == "" || o.Command == "" {
+		return fmt.Errorf("%q needs name, match and command", o.Name)
+	}
+	if _, err := filepath.Match(o.Match, "x"); err != nil {
+		return fmt.Errorf("%q: match %q: %w", o.Name, o.Match, err)
+	}
+	if o.Timeout != "" {
+		if d, err := time.ParseDuration(o.Timeout); err != nil || d <= 0 {
+			return fmt.Errorf("%q: timeout %q is not a duration such as 15m", o.Name, o.Timeout)
+		}
+	}
+	return nil
+}
+
+// Limit is Timeout or its default.
+func (o OnFile) Limit() time.Duration {
+	if d, err := time.ParseDuration(o.Timeout); err == nil && d > 0 {
+		return d
+	}
+	return 15 * time.Minute
+}
+
+// For reports whether the step runs on a file called name filed at node.
+func (o OnFile) For(name, node string) bool {
+	if ok, _ := filepath.Match(strings.ToLower(o.Match), strings.ToLower(name)); !ok {
+		return false
+	}
+	for _, s := range o.Skip {
+		if s = strings.Trim(s, "/ "); s != "" && (node == s || strings.HasPrefix(node, s+"/")) {
+			return false
+		}
+	}
+	return true
+}
 
 // Push is the [push] table: Web Push to the browsers that subscribed in the
 // dashboard's settings.

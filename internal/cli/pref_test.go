@@ -40,8 +40,8 @@ func TestPref(t *testing.T) {
 	must(t, json.Unmarshal([]byte(h.ok(nil, "", "pref", "show", "example-proj/r1/coord", "--class", "ask-blocked", "--format", "json")), &v))
 	// deliver.behavior, the three notify keys for the class, the two
 	// auto-continue keys, codex.rotation, quota.reserve, the gate's two, codex.push, bin.days and
-	// the three share keys, resets.auto-use and sweep.daily.
-	if len(v.Settings) != 17 || len(v.Overrides) != 2 || v.Settings[2].Origin.Scope != "example-proj/r1" {
+	// the three share keys, resets.auto-use, sweep.daily and resource.slots.
+	if len(v.Settings) != 18 || len(v.Overrides) != 2 || v.Settings[2].Origin.Scope != "example-proj/r1" {
 		t.Fatalf("json: %+v", v)
 	}
 

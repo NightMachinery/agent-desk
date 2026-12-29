@@ -581,6 +581,7 @@ C('nav-criteria', 'Auto-navigation: order the criteria n and moving on go by (fe
 C('nav-criteria-reset', 'Auto-navigation: put the criteria back in the default order', () => setNav({ order: null }));
 C('nav-order', 'Auto-navigation: order the kinds n and moving on go to first (Settings; every device)', () => orderCard('nav-order'));
 C('quota-reserve', 'Quota reserve: keep a share of chosen accounts (a Codex account, a Claude seat) for your own chats on the web or in the apps; Paseo agents stop short of it (Settings)', () => orderCard('quota-reserve'), { anywhere: true });
+C('resource-slots', 'Resource slots: how many Android emulators (and other limited things) agents may run at once, and who has them now (Settings)', () => orderCard('resource-slots'), { anywhere: true });
 C('settings-share', 'Settings the other machines copy from this one: Paseo, Claude Code (Settings; Codex has its own page)', () => orderCard('settings-share'));
 C('reminders', 'Reminders to agents and the prompt templates the desk sends (Settings)', () => orderCard('reminders'));
 C('nav-order-reset', 'Auto-navigation: put the kinds back in the default order', () => setNav({ kinds: null }));

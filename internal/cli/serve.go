@@ -213,6 +213,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /api/tasks", s.apiTasks)
 	mux.HandleFunc("GET /api/stream", s.apiStream)
 	mux.HandleFunc("GET /api/prefs", s.apiPrefs)
+	mux.HandleFunc("GET /api/resources", s.apiResources)
 	mux.HandleFunc("GET /api/keys", s.apiKeys)
 	mux.HandleFunc("GET /api/media/{file}", s.apiMedia)
 	mux.HandleFunc("GET /page/{sha}/{name}", s.page)
@@ -470,7 +471,7 @@ func (s *server) userApp() (*App, *bytes.Buffer, *bytes.Buffer) {
 	var out, errb bytes.Buffer
 	base := s.a
 	app := App{Env: base.Env, Now: base.Now, Host: base.Host, Home: base.Home,
-		WaitHooks: base.WaitHooks, Exec: base.Exec, CodexServer: base.CodexServer, GateApps: base.GateApps, HTTP: base.HTTP, Secrets: base.Secrets, st: base.st, storedDesk: s.storedDesk}
+		WaitHooks: base.WaitHooks, Exec: base.Exec, CodexServer: base.CodexServer, GateApps: base.GateApps, HTTP: base.HTTP, Secrets: base.Secrets, Procs: base.Procs, st: base.st, storedDesk: s.storedDesk}
 	get := base.Env.Getenv
 	app.Env.Getenv = func(k string) string {
 		if agentVars[k] || get == nil {
@@ -2081,6 +2082,7 @@ func (a *App) cmdServe(args []string) error {
 	if release := a.claimDesk(shown); release != nil {
 		defer release()
 		go s.syncLoop(ctx)
+		go s.fileStepLoop(ctx)
 		go s.gateLoop(ctx)
 	} else {
 		fmt.Fprintf(a.Stderr, "agent-desk: another desk server serves %s; this one leaves syncing to it\n", a.Home)

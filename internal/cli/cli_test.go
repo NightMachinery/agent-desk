@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/NightMachinery/agent-desk/internal/ident"
+	"github.com/NightMachinery/agent-desk/internal/resource"
 	"github.com/NightMachinery/agent-desk/internal/store"
 )
 
@@ -48,6 +49,7 @@ type harness struct {
 	httpc *http.Client
 	// secrets stands in for the Keychain.
 	secrets *memSecrets
+	procs func() ([]resource.Proc, error)
 }
 
 func newHarness(t *testing.T) *harness {
@@ -64,6 +66,8 @@ func newHarness(t *testing.T) *harness {
 		tmux:  map[string]string{},
 		calls: &[]string{}, callsMu: &sync.Mutex{},
 		secrets: newMemSecrets(),
+		// Never this machine's own: an emulator running here would count.
+		procs: func() ([]resource.Proc, error) { return []resource.Proc{{PID: os.Getpid()}}, nil },
 	}
 	h.paseo = filepath.Join(h.home, ".paseo")
 	must(t, os.MkdirAll(filepath.Join(h.cwd, ".git"), 0o755))
@@ -106,6 +110,7 @@ func (h *harness) app(env map[string]string, stdin string) (*App, *bytes.Buffer,
 		WaitHooks:   true,
 		HTTP:        h.httpc,
 		Secrets:     h.secrets,
+		Procs:       h.procs,
 		CodexServer: func(home string) (codexCaller, error) { return fakeThreads{h, home}, nil },
 		Exec: func(ctx context.Context, stdin []byte, name string, args ...string) (string, error) {
 			call := name + " " + strings.Join(args, " ")

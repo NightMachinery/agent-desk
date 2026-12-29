@@ -174,6 +174,7 @@ import{t as e}from"./rolldown-runtime-4tVxZq34.js";import{st as t}from"./refs.sv
   "SPC o n" :nav-criteria
   "SPC o a" :reminders
   "SPC o p" :settings-share
+  "SPC o e" :resource-slots
   "SPC o f" :edit-sets
 
   ; SPC q: the session.

@@ -307,13 +307,15 @@ type MediaView struct {
 	Path string `json:"path,omitempty"`
 	Gone string `json:"gone,omitempty"`
 	Size string `json:"size_text"`
+	// Steps are what the [[on_file]] commands say about the file.
+	Steps []desk.FileStep `json:"steps,omitempty"`
 }
 
 func (a *App) mediaViews(d *desk.Desk, e store.Event) []MediaView {
 	var out []MediaView
 	days := a.keepDays()
 	for _, r := range media.Of(e) {
-		v := MediaView{Ref: r, Kind: r.Kind(), Size: media.Size(r.Size)}
+		v := MediaView{Ref: r, Kind: r.Kind(), Size: media.Size(r.Size), Steps: d.FileSteps(e.ID, r.SHA256)}
 		switch {
 		case r.Present(a.Home):
 			v.URL, v.Path = "api/media/"+r.File(), r.Path(a.Home)

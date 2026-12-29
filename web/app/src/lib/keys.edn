@@ -168,6 +168,7 @@
   "SPC o n" :nav-criteria
   "SPC o a" :reminders
   "SPC o p" :settings-share
+  "SPC o e" :resource-slots
   "SPC o f" :edit-sets
 
   ; SPC q: the session.

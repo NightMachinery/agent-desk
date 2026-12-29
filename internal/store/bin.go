@@ -95,7 +95,7 @@ BEGIN SELECT RAISE(ABORT, 'events are append-only: DELETE is not allowed'); END`
 // answers to a deleted item from elsewhere (a tell --re in another role)
 // stays.
 var markKinds = []string{"read", "pin", "defer", "notified", "retracted", "answer", "delivered", "undelivered",
-	"delivery-state", "taskstate", "recording-used"}
+	"delivery-state", "taskstate", "recording-used", "filestep"}
 
 // BinMeta is a bin event's meta.
 type BinMeta struct {

@@ -20,12 +20,13 @@ import (
 
 	"github.com/NightMachinery/agent-desk/internal/codexgate"
 	"github.com/NightMachinery/agent-desk/internal/reserve"
+	"github.com/NightMachinery/agent-desk/internal/resource"
 	"github.com/NightMachinery/agent-desk/internal/store"
 )
 
 // Keys are the settings there are, in display order.
 var Keys = []string{"deliver.behavior", "notify.desktop", "notify.remote", "notify.remote.dest", "notify.push",
-	"auto-continue.main", "auto-continue.subagents", "codex.rotation", "quota.reserve", "codex.gate", "codex.programs", "codex.push", "bin.days", "paseo.share", "codex.share", "claude.share", "resets.auto-use", "sweep.daily"}
+	"auto-continue.main", "auto-continue.subagents", "codex.rotation", "quota.reserve", "codex.gate", "codex.programs", "codex.push", "bin.days", "paseo.share", "codex.share", "claude.share", "resets.auto-use", "sweep.daily", "resource.slots"}
 
 // Classes are the kinds of event a setting can be set for, besides Any.
 var Classes = []string{"ask-blocked", "stopped", "reset", "ask-default", "response", "deliverable", "tell-notify", "tell", "done"}
@@ -36,11 +37,11 @@ const Any = "*"
 // Classless reports whether key ignores the class: deliver.behavior is about
 // messages, which have no class, auto-continue about agents, and
 // codex.rotation, quota.reserve and the gate's about accounts, bin.days about the desk,
-// the share settings and sweep.daily about the machines' own programs.
+// the share settings, sweep.daily and resource.slots about the machines' own programs.
 func Classless(key string) bool {
 	return key == "deliver.behavior" || strings.HasPrefix(key, "auto-continue.") || key == "codex.rotation" || key == "quota.reserve" ||
 		key == "codex.gate" || key == "codex.programs" || key == "codex.push" ||
-		key == "bin.days" || strings.HasSuffix(key, ".share") || key == "resets.auto-use" || key == "sweep.daily"
+		key == "bin.days" || strings.HasSuffix(key, ".share") || key == "resets.auto-use" || key == "sweep.daily" || key == "resource.slots"
 }
 
 var hostName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
@@ -81,6 +82,9 @@ func Check(key, value string) error {
 		return fmt.Errorf("%s is on or off, not %q", key, value)
 	case "quota.reserve":
 		_, err := reserve.Parse(value)
+		return err
+	case "resource.slots":
+		_, err := resource.ParseSlots(value)
 		return err
 	case "codex.gate":
 		_, err := codexgate.ParseWhere(value)
@@ -166,6 +170,8 @@ func BuiltIn(key, class string) string {
 		return "off"
 	case "bin.days":
 		return "7"
+	case "resource.slots":
+		return resource.DefaultSlots
 	case "codex.rotation":
 		// Switching Codex to another account's quota is the user's to
 		// turn on. It is read globally: the accounts are a machine's.

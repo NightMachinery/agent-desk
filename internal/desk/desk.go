@@ -69,6 +69,8 @@ type Desk struct {
 	// the items that name any.
 	replacedBy map[string]string
 	replacing  map[string]bool
+	// fileSteps are what [[on_file]] commands said about an item's files.
+	fileSteps map[string][]FileStep
 
 	// display maps display ids to event ids, built on first use and shared
 	// by the copies a server makes per request.
@@ -99,6 +101,8 @@ func Load(s *store.Store, host string, now time.Time) (*Desk, error) {
 			evs[i].Body = SlotText(evs[i].Body)
 		case "task":
 			tasks[evs[i].ID] = i
+		case "filestep":
+			d.addFileStep(evs[i])
 		case "taskstate":
 			// A task renamed (task title) shows its newest title everywhere.
 			if j, ok := tasks[evs[i].Ref]; ok {

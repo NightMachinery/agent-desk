@@ -151,6 +151,9 @@ func (w *Writer) Media(e store.Event) {
 			where = r.Name + " (" + where + ")"
 		}
 		lines = append(lines, fmt.Sprintf("- %s %s: %s", r.Kind(), where, r.Caption))
+		for _, s := range w.Desk.FileSteps(e.ID, r.SHA256) {
+			lines = append(lines, "  "+s.Name+": "+s.Text)
+		}
 	}
 	w.Text("Attachments:\n" + strings.Join(lines, "\n"))
 }

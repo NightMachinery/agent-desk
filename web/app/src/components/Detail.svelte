@@ -21,6 +21,7 @@
   import FrozenDraft from './FrozenDraft.svelte';
   import Markdown from './Markdown.svelte';
   import Attachments from './Attachments.svelte';
+  import FileSteps from './FileSteps.svelte';
   import { inlineAttachments, placeImages } from '../lib/md.js';
   import { hold, release } from '../lib/linger.svelte.js';
   import Icon from './Icon.svelte';
@@ -745,6 +746,7 @@
         {#each files.filter((m) => m.caption && m.caption !== m.name) as m (m.sha256)}
           <div class="caption">{#if files.length > 1}{m.name}: {/if}<Markdown text={m.caption} literalText /></div>
         {/each}
+        {#each files as m (m.sha256)}<FileSteps steps={m.steps} name={files.length > 1 ? m.name : ''} />{/each}
         {#if it.superseded_by}
           <div class="faint">A newer one has replaced this: <a data-cmd="open-replacement" class="link" href={href({ item: it.superseded_by })}>{it.superseded_by}</a>.</div>
         {/if}

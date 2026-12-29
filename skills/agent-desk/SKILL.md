@@ -363,6 +363,26 @@ then take again for the banner; `screen release` gives up your place. An
 unanswered request lapses after 2 hours (or your longer `--wait --timeout`):
 take again if you still need the screen.
 
+## Emulators and other limited things
+
+The user's machine has memory for only so many Android emulators (one, unless
+they set otherwise). Take a slot **before** you start one (any agent, workers
+too), whatever starts it, a Gradle task included:
+
+    agent-desk resource run emulator --reason 'UI tests' --wait --timeout 20m -- ./emulator-tests.sh
+    agent-desk resource take emulator --reason 'Trying the new screens' [--for 2h] [--wait]
+    agent-desk resource release emulator      # after you have stopped the emulator
+    agent-desk resource status
+
+- Prefer `run`: it holds the slot exactly as long as the command. The command
+  must stop its emulator before it ends.
+- `take` holds it across commands for an hour (`--for`, at most 8h; take again
+  to extend). Release it as soon as the emulator is off.
+- Exit 75 means no slot was free in time, and says who has it. Wait with
+  `--wait` in the background, or do something else first. Never start an
+  emulator without a slot, and **never stop one that is not yours**.
+- An emulator left running keeps its slot taken for everyone.
+
 ## Secrets
 
 When you need a password or token from the user, ask for it on the desk,

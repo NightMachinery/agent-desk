@@ -1349,6 +1349,9 @@ The settings:
 - `sweep.daily`: `on` or `off` (the built-in value), whether every machine
   cleans up its old sessions and replaced app builds once a day. It is read
   globally; see Storage.
+- `resource.slots`: how many of a limited thing may be in use at once on each
+  machine (`emulator=1`, the built-in value). It is read globally; see
+  Resource slots.
 
 For one event, the first match wins:
 
@@ -1935,6 +1938,73 @@ children, after a stack sample of each (macOS `sample`) is written to
 `<desk>/screen/hang-<time>.txt` and noted in `<desk>/screen/log`. Hammerspoon's
 `hs` command has hung there before, leaving `screen take` and `release`
 processes behind for days; the samples are there to find out why.
+
+## Resource slots
+
+Some things a machine can run only so many of: two Android emulators can use
+up its memory. The desk hands out slots for them, and an agent or a script
+takes one first:
+
+    agent-desk resource run emulator --reason 'UI tests' --wait --timeout 10m -- ./test.sh
+    agent-desk resource take emulator --reason 'Trying the new screens' [--for 2h] [--wait]
+    agent-desk resource release emulator
+    agent-desk resource status [emulator] [--format json]
+
+`run` holds the slot exactly as long as the command runs, and passes on its
+input, output, signals and exit status. It needs no agent session. `take`
+holds it for the agent session until `release`, the end of the session's
+process, or `--for` (1 hour, at most 8); taking again extends it. Without a
+free slot both exit **75** and say who has it. With `--wait` (an hour) or
+`--timeout` they wait first, and are served in the order they came. A `run`
+inside a `run` uses the same slot.
+
+You set how many there are, in Settings (`resource-slots`, `SPC o e`) or
+with:
+
+    agent-desk pref set resource.slots 'emulator=1, emulator@bigmac=2, gpu=1'
+
+A name you add there (`gpu`) is a new kind of slot; `=0` allows none. Agents
+cannot change it. Slots are per machine, and who has them is kept in
+`~/.agents/desk/resources/`, not as events.
+
+An Android emulator that runs without a slot counts as taken, so agents that
+do not ask are respected; **nothing stops it**. Which programs count for
+another kind goes in the config, as globs for the program's file name, or for
+its whole path when the glob has a slash:
+
+    [resources.gpu]
+    processes = ["train-*"]
+
+## A step on filed files
+
+The desk can run a command on each file of a kind that an agent files, and
+show what came of it under the file. For example, to have a script check
+every Android package:
+
+    [[on_file]]
+    name = "Check"
+    match = "*.apk"                    # the file's name, in any case
+    command = "agent-desk resource run emulator --reason 'Checking an APK' --timeout 5m -- /path/to/check \"$1\""
+    timeout = "10m"                    # default 15m
+    skip = ["example-proj", "other-proj/run"]      # projects, runs or nodes to leave alone
+    running = "Being checked."
+    busy = "Not checked: another emulator was running."
+    failed = "The check did not work."
+
+- The command runs under `sh` with the file's path as `$1` (the desk's own
+  copy, named by its hash; `$AGENT_DESK_FILE_NAME` is the name it was filed
+  under, `$AGENT_DESK_ITEM` the item and `$AGENT_DESK_NODE` its node).
+- The **last line it prints** is what the item shows. Without one, the item
+  shows `busy` after exit 75, and `failed` after any other failure.
+- The desk server runs it, on the machine the item was filed on, a few
+  seconds after the filing. The filing never waits, and an agent's sandbox
+  does not matter. Without a desk server there, nothing runs.
+- Past `timeout` it gets a SIGTERM, and 30 seconds later it is killed.
+- It runs once per file and item, on what agents file (questions, notices,
+  deliverables, done reports), not on what you attach. Items older than an
+  hour are left alone, so a new entry does not run on old files.
+- Its other output goes to `~/.agents/desk/hooks.log`. A change to the config
+  counts from the next file on.
 
 ## Secrets
 

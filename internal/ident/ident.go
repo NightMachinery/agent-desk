@@ -93,8 +93,8 @@ func ancestors() []string {
 	return names
 }
 
-// agentOfBinary names the agent an executable runs, or "".
-func agentOfBinary(name string) string {
+// AgentOfBinary names the agent an executable runs, or "".
+func AgentOfBinary(name string) string {
 	name = strings.ToLower(name)
 	switch {
 	case name == "claude":
@@ -130,7 +130,7 @@ func agentOf(get func(string) string, ancestors func() []string) string {
 	}
 	if named != "" && named != "opencode" && get("OPENCODE_SESSION_ID") != "" && ancestors != nil {
 		for _, n := range ancestors() {
-			if ag := agentOfBinary(n); ag != "" {
+			if ag := AgentOfBinary(n); ag != "" {
 				return ag
 			}
 		}
