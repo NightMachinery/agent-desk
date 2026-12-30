@@ -362,8 +362,11 @@ If they deny it, do not ask again at once; ask what to do instead. If they
 approve it while another agent holds the screen, you are next: keep off the
 GUI until a message says the screen is yours (or `take --wait` gets it),
 then take again for the banner; `screen release` gives up your place. An
-unanswered request lapses after 2 hours (or your longer `--wait --timeout`):
-take again if you still need the screen.
+unanswered request outlives your `take --wait`: it can still be granted for
+2 hours (or your longer `--timeout`), so `screen release` it once you no
+longer need the screen. `screen status` says who granted it. After `granted
+auto` the user is away: open nothing that needs them, such as a password
+window.
 
 ## Emulators and other limited things
 
