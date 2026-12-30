@@ -64,6 +64,8 @@ renders as Markdown.
   recommendation or the number that matters; `code` for paths, commands
   and ids. No tables: they do not fit a phone.
 - Concise beats complete: link a file for the long version.
+- Read a result before you write about it. A command that runs the check and
+  files the text in one go reports what you expected, not what came out.
 
 ## Messages from the user
 
