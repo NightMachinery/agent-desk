@@ -208,3 +208,21 @@ func TestTable(t *testing.T) {
 	}
 	t.Fatal("a child is not in the table")
 }
+
+func TestTableWithoutZombies(t *testing.T) {
+	cmd := exec.Command("true")
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer cmd.Wait()
+	time.Sleep(200 * time.Millisecond) // it ended, and nobody waited for it
+	procs, err := Table()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range procs {
+		if p.PID == cmd.Process.Pid {
+			t.Fatalf("a process that ended is listed: %+v", p)
+		}
+	}
+}

@@ -2,7 +2,7 @@
   // What the desk's own steps on a filed file say ([[on_file]] in its
   // config), such as a scan of an Android package: one line for each.
   let { steps = [], name = '' } = $props();
-  const mark = { running: '…', ok: '✓', busy: '–', failed: '!' };
+  const mark = { waiting: '…', running: '…', ok: '✓', busy: '–', failed: '!' };
 </script>
 
 {#each steps ?? [] as s (s.name)}

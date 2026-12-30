@@ -8,14 +8,15 @@ import (
 
 // File steps: a configured command ([[on_file]]) runs on a file an agent
 // files, such as an app package, and says what came of it. Each word is a
-// filestep event whose ref is the item: one when the command starts, one
-// when it ends.
+// filestep event whose ref is the item: one when it has to wait for its turn,
+// one when the command starts, one when it ends.
 
 // FileStep states.
 const (
+	StepWaiting = "waiting" // for its turn; it is tried again
 	StepRunning = "running"
 	StepOK      = "ok"
-	StepBusy    = "busy" // it did not get its turn (exit 75)
+	StepBusy    = "busy" // it never got its turn
 	StepFailed  = "failed"
 )
 
@@ -58,12 +59,12 @@ func (d *Desk) FileSteps(id, sha string) []FileStep {
 	return out
 }
 
-// RunningFileSteps are the steps under way, by item.
-func (d *Desk) RunningFileSteps() map[string][]FileStep {
+// UnfinishedFileSteps are the steps under way or waiting, by item.
+func (d *Desk) UnfinishedFileSteps() map[string][]FileStep {
 	out := map[string][]FileStep{}
 	for id, steps := range d.fileSteps {
 		for _, s := range steps {
-			if s.State == StepRunning {
+			if s.State == StepRunning || s.State == StepWaiting {
 				out[id] = append(out[id], s)
 			}
 		}

@@ -348,7 +348,8 @@ func (a *App) spawn(args []string) error {
 	if err := cmd.Start(); err != nil {
 		return err
 	}
-	return cmd.Process.Release()
+	go cmd.Wait() // or a server that lives on keeps it as a zombie
+	return nil
 }
 
 // lockNotify serializes notify-run processes, so two of them never raise or

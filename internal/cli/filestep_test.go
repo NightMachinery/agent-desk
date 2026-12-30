@@ -46,7 +46,7 @@ busy = "Another one was running."
 	return h, file, steps
 }
 
-func (h *harness) pass(t *testing.T, started map[string]bool) {
+func (h *harness) pass(t *testing.T, started map[fileStep]bool) {
 	t.Helper()
 	a, _, errs := h.app(h.env, "")
 	if err := a.fileStepPass(started, true); err != nil {
@@ -62,14 +62,14 @@ func TestFileSteps(t *testing.T) {
 	if len(steps(one)) != 0 {
 		t.Fatal("filing ran the step itself")
 	}
-	started := map[string]bool{}
+	started := map[fileStep]bool{}
 	h.pass(t, started)
 	if s := steps(one); len(s) != 1 || s[0].State != desk.StepOK || s[0].Text != "Google has seen App-1.APK." || s[0].Name != "Scan" {
 		t.Fatalf("%+v", s)
 	}
 	// Once per file, also after a restart of the server.
 	n := h.count()
-	h.pass(t, map[string]bool{})
+	h.pass(t, map[fileStep]bool{})
 	if h.count() != n {
 		t.Fatal("the step ran again")
 	}
@@ -81,8 +81,6 @@ func TestFileSteps(t *testing.T) {
 		t.Fatalf("a step shows as an item: %s", out)
 	}
 	for _, c := range []struct{ name, script, state, text string }{
-		{"busy", "exit 75", desk.StepBusy, "Another one was running."},
-		{"busy2", "echo 'Later, please.'; exit 75", desk.StepBusy, "Later, please."},
 		{"fails", "exit 3", desk.StepFailed, "It failed (exit status 3)"},
 	} {
 		script(c.script)
@@ -113,7 +111,7 @@ func TestFileSteps(t *testing.T) {
 		t.Fatal("another machine ran it")
 	}
 	// An agent cannot start it.
-	if _, _, code := h.run(h.as("sess-x"), "", "file-step", one); code != 1 {
+	if _, _, code := h.run(h.as("sess-x"), "", "file-step", one, "Scan", "x"); code != 1 {
 		t.Fatal("an agent ran file-step")
 	}
 }
@@ -126,7 +124,7 @@ func TestFileStepLimits(t *testing.T) {
 	must(t, os.WriteFile(filepath.Join(h.home, "scan.sh"), []byte("trap 'touch "+stopped+"; exit 1' TERM\nsleep 5 & wait\n"), 0o700))
 	id := file("slow", "slow")
 	begin := time.Now()
-	h.pass(t, map[string]bool{})
+	h.pass(t, map[fileStep]bool{})
 	if s := steps(id); len(s) != 1 || s[0].State != desk.StepFailed || !strings.Contains(s[0].Text, "stopped") || time.Since(begin) > 4*time.Second {
 		t.Fatalf("%+v after %s", s, time.Since(begin))
 	}
@@ -141,13 +139,157 @@ func TestFileStepLimits(t *testing.T) {
 	e, err := d.Resolve(id)
 	must(t, err)
 	must(t, a.fileStepSay(e, "Scan", media.Of(e)[0].SHA256, desk.StepRunning, "Running."))
-	h.pass(t, map[string]bool{})
+	h.pass(t, map[fileStep]bool{})
 	if s := steps(id); s[0].State != desk.StepRunning {
 		t.Fatalf("closed at once: %+v", s)
 	}
 	h.now = h.now.Add(5 * time.Minute)
-	h.pass(t, map[string]bool{})
+	h.pass(t, map[fileStep]bool{})
 	if s := steps(id); s[0].State != desk.StepFailed || !strings.Contains(s[0].Text, "interrupted") {
 		t.Fatalf("%+v", s)
 	}
+}
+
+// say records what the step Scan says about item id's file.
+func (h *harness) say(t *testing.T, id, state, text string) {
+	t.Helper()
+	a, _, _ := h.app(h.env, "")
+	d, err := a.loadEvents()
+	must(t, err)
+	e, err := d.Resolve(id)
+	must(t, err)
+	must(t, a.fileStepSay(e, "Scan", media.Of(e)[0].SHA256, state, text))
+}
+
+// told are the states the steps of all items went through.
+func (h *harness) told(t *testing.T) string {
+	t.Helper()
+	a, _, _ := h.app(h.env, "")
+	d, err := a.loadEvents()
+	must(t, err)
+	var out []string
+	for _, e := range d.Events {
+		if e.Kind == "filestep" {
+			out = append(out, fmt.Sprint(desk.Meta(e)["state"]))
+		}
+	}
+	return strings.Join(out, " ")
+}
+
+func TestFileStepNotNow(t *testing.T) {
+	defer func(d time.Duration) { fileStepRecheck = d }(fileStepRecheck)
+	fileStepRecheck = 5 * time.Millisecond
+	h, file, steps := stepHarness(t, "waiting = \"Waits.\"\n")
+	// A command that says "not now" is tried again, without a word each time.
+	must(t, os.WriteFile(filepath.Join(h.home, "scan.sh"), []byte(
+		"echo x >> tries; test $(wc -l < tries) -lt 4 && { echo Later.; exit 75; }; echo Seen.\n"), 0o700))
+	id := file("app", "app")
+	h.pass(t, map[fileStep]bool{})
+	if s := steps(id); len(s) != 1 || s[0].State != desk.StepOK || s[0].Text != "Seen." {
+		t.Fatalf("%+v", s)
+	}
+	if got := h.told(t); got != "running waiting ok" {
+		t.Fatal(got)
+	}
+	if left, _ := os.ReadDir(filepath.Join(h.desk, "filesteps")); len(left) != 0 {
+		t.Fatalf("locks left behind: %v", left)
+	}
+	// One whose process died waiting is started again, unless it lives.
+	id = file("dies", "dies")
+	h.say(t, id, desk.StepWaiting, "Waits.")
+	a, _, _ := h.app(h.env, "")
+	d, err := a.loadEvents()
+	must(t, err)
+	e, err := d.Resolve(id)
+	must(t, err)
+	done, free, err := a.fileStepLock(fileStep{e.ID, "Scan", media.Of(e)[0].SHA256})
+	must(t, err)
+	if !free {
+		t.Fatal("nobody has the lock")
+	}
+	h.now = h.now.Add(3 * time.Hour)
+	h.pass(t, map[fileStep]bool{})
+	if s := steps(id); s[0].State != desk.StepWaiting {
+		t.Fatalf("started beside its own process: %+v", s)
+	}
+	done()
+	h.pass(t, map[fileStep]bool{})
+	if s := steps(id); s[0].State != desk.StepOK {
+		t.Fatalf("%+v", s)
+	}
+	// It gives up after a day.
+	id = file("late", "late")
+	h.say(t, id, desk.StepWaiting, "Waits.")
+	h.now = h.now.Add(25 * time.Hour)
+	h.pass(t, map[fileStep]bool{})
+	if s := steps(id); s[0].State != desk.StepBusy || s[0].Text != "Another one was running." {
+		t.Fatalf("%+v", s)
+	}
+}
+
+func TestFileStepResource(t *testing.T) {
+	defer func(a, b time.Duration) { fileStepRecheck, slotPoll = a, b }(fileStepRecheck, slotPoll)
+	fileStepRecheck, slotPoll = 20*time.Millisecond, 5*time.Millisecond
+	h, file, steps := stepHarness(t, "resource = \"emulator\"\n")
+	state := filepath.Join(h.desk, "resources", "state.json")
+	must(t, os.WriteFile(filepath.Join(h.home, "scan.sh"), []byte("echo \"slot $AGENT_DESK_SLOT_EMULATOR\"; grep -c 'Scan: App' "+state+"\n"), 0o700))
+	// Free: it runs at once, holding the slot, and gives it back.
+	id := file("one", "one")
+	h.pass(t, map[fileStep]bool{})
+	if s := steps(id); s[0].State != desk.StepOK || s[0].Text != "1" || h.told(t) != "running ok" {
+		t.Fatalf("%+v %s", s, h.told(t))
+	}
+	if out := h.ok(nil, "", "resource", "status"); !strings.Contains(out, "0 of 1 in use") {
+		t.Fatal(out)
+	}
+	// Taken: it says that it waits, through several rounds, and runs once
+	// the slot is free. The wait is no part of the time limit.
+	h.ok(h.as("sess-holder"), "", "resource", "take", "emulator", "--reason", "tests")
+	id = file("two", "two")
+	freed := make(chan struct{})
+	go func() {
+		defer close(freed)
+		time.Sleep(150 * time.Millisecond)
+		h.run(h.as("sess-holder"), "", "resource", "release", "emulator")
+	}()
+	h.pass(t, map[fileStep]bool{})
+	<-freed
+	if s := steps(id); s[0].State != desk.StepOK || h.told(t) != "running ok waiting running ok" {
+		t.Fatalf("%+v %s", s, h.told(t))
+	}
+	// A newer version ends the wait of the one before.
+	h.ok(h.as("sess-holder"), "", "resource", "take", "emulator", "--reason", "tests")
+	env := h.as("sess-app")
+	env["AGENT_DESK_CONFIG"] = h.env["AGENT_DESK_CONFIG"]
+	h.ok(env, "", "join", "app/coord")
+	version := func(n string) string {
+		apk := filepath.Join(h.home, "V"+n+".apk")
+		must(t, os.WriteFile(apk, []byte("PK\x03\x04 v"+n), 0o644))
+		return strings.TrimSpace(h.ok(env, "", "deliverable", "--title", "V"+n, "--key", "app", "--attach", apk, "--caption", "Build"))
+	}
+	old := version("1")
+	h.say(t, old, desk.StepWaiting, "Waits.")
+	h.now = h.now.Add(2 * time.Hour) // past the start of new steps, so only the old one is looked at
+	version("2")
+	h.now = h.now.Add(2 * time.Hour)
+	h.pass(t, map[fileStep]bool{})
+	if s := steps(old); s[0].State != desk.StepBusy || !strings.Contains(s[0].Text, "newer version") {
+		t.Fatalf("%+v", s)
+	}
+	if out := h.ok(nil, "", "resource", "status"); strings.Contains(out, "the desk") {
+		t.Fatalf("it kept its place: %s", out)
+	}
+	// A resource the desk does not know.
+	must(t, os.WriteFile(h.env["AGENT_DESK_CONFIG"], []byte("[[on_file]]\nname = \"Scan\"\nmatch = \"*.apk\"\ncommand = \"true\"\nresource = \"gpus\"\n"), 0o600))
+	id = file("three", "three")
+	h.tryPass()
+	if s := steps(id); s[0].State != desk.StepFailed || !strings.Contains(s[0].Text, "gpus") {
+		t.Fatalf("%+v", s)
+	}
+}
+
+// tryPass is a pass that may fail.
+func (h *harness) tryPass() {
+	a, _, _ := h.app(h.env, "")
+	_ = a.fileStepPass(map[fileStep]bool{}, true)
 }

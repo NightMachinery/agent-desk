@@ -203,9 +203,10 @@ func Open(home string, now func() time.Time) *Pool {
 	return &Pool{Dir: filepath.Join(home, "resources"), Now: now, Procs: Table}
 }
 
-// Table reads the process table.
+// Table reads the process table, without the processes that ended and wait
+// for their parent to notice (zombies).
 func Table() ([]Proc, error) {
-	cmd := exec.Command("ps", "-axo", "pid=,ppid=,lstart=,comm=")
+	cmd := exec.Command("ps", "-axo", "pid=,ppid=,stat=,lstart=,comm=")
 	cmd.Env = append(os.Environ(), "LC_ALL=C")
 	out, err := cmd.Output()
 	if err != nil {
@@ -213,18 +214,18 @@ func Table() ([]Proc, error) {
 	}
 	var procs []Proc
 	for _, l := range strings.Split(string(out), "\n") {
-		// pid ppid Mon Dec 29 19:00:21 2026 /the/program with spaces
+		// pid ppid S Mon Dec 29 19:00:21 2026 /the/program with spaces
 		f := strings.Fields(l)
-		if len(f) < 8 {
+		if len(f) < 9 || strings.HasPrefix(f[2], "Z") {
 			continue
 		}
 		pid, err1 := strconv.Atoi(f[0])
 		ppid, err2 := strconv.Atoi(f[1])
-		start, err3 := time.ParseInLocation("Jan 2 15:04:05 2006", strings.Join(f[3:7], " "), time.Local)
+		start, err3 := time.ParseInLocation("Jan 2 15:04:05 2006", strings.Join(f[4:8], " "), time.Local)
 		if err1 != nil || err2 != nil || err3 != nil {
 			continue
 		}
-		p := Proc{PID: pid, PPID: ppid, Start: start, Path: strings.Join(f[7:], " ")}
+		p := Proc{PID: pid, PPID: ppid, Start: start, Path: strings.Join(f[8:], " ")}
 		if runtime.GOOS == "linux" { // there comm is cut to 15 characters
 			if exe, err := os.Readlink(fmt.Sprintf("/proc/%d/exe", pid)); err == nil {
 				p.Path = exe

@@ -1984,18 +1984,26 @@ every Android package:
     [[on_file]]
     name = "Check"
     match = "*.apk"                    # the file's name, in any case
-    command = "agent-desk resource run emulator --reason 'Checking an APK' --timeout 5m -- /path/to/check \"$1\""
-    timeout = "10m"                    # default 15m
+    command = "/path/to/check \"$1\""
+    resource = "emulator"              # wait for a slot of it first (see Resource slots)
+    timeout = "10m"                    # default 15m, without the wait
     skip = ["example-proj", "other-proj/run"]      # projects, runs or nodes to leave alone
+    waiting = "Waits until no other emulator is running."
     running = "Being checked."
-    busy = "Not checked: another emulator was running."
+    busy = "Not checked: other emulators were running all day."
     failed = "The check did not work."
 
 - The command runs under `sh` with the file's path as `$1` (the desk's own
   copy, named by its hash; `$AGENT_DESK_FILE_NAME` is the name it was filed
   under, `$AGENT_DESK_ITEM` the item and `$AGENT_DESK_NODE` its node).
-- The **last line it prints** is what the item shows. Without one, the item
-  shows `busy` after exit 75, and `failed` after any other failure.
+- The **last line it prints** is what the item shows. If it fails without
+  one, the item shows `failed`.
+- **When it is not its turn it waits**, and the item shows `waiting`. With
+  `resource`, the desk takes a slot before it starts the command and frees it
+  afterwards, and the step keeps its place in the queue. A command can also
+  exit 75 to say "not now", and is tried again a minute later. After a day
+  without a turn the item shows `busy`. The wait ends early when a newer
+  version replaces the item, and goes on after a restart of the machine.
 - The desk server runs it, on the machine the item was filed on, a few
   seconds after the filing. The filing never waits, and an agent's sandbox
   does not matter. Without a desk server there, nothing runs.

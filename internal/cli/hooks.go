@@ -145,5 +145,6 @@ func (a *App) runHook(command string, p Payload, wait bool) error {
 	if a.WaitHooks {
 		return cmd.Wait()
 	}
-	return cmd.Process.Release()
+	go cmd.Wait() // or a server that lives on keeps it as a zombie
+	return nil
 }

@@ -346,15 +346,21 @@ type OnFile struct {
 	// Match is a glob for the file's name, such as *.apk.
 	Match string `toml:"match"`
 	// Command runs under sh with the file's path as $1. The last line it
-	// prints is shown on the item. Exit 0 is done, 75 is "not its turn",
-	// anything else failed.
+	// prints is shown on the item. Exit 0 is done, 75 is "not its turn" (it
+	// is tried again), anything else failed.
 	Command string `toml:"command"`
+	// Resource is what the command needs a slot of (see Resources). It
+	// waits for one before it runs, and Timeout does not count the wait.
+	Resource string `toml:"resource"`
 	// Skip are the projects, runs or nodes whose files are left alone.
 	Skip []string `toml:"skip"`
 	// Timeout ends the command (default 15m).
 	Timeout string `toml:"timeout"`
-	// Running, Busy and Failed are what the item says while the command
-	// runs, and when it exits 75 or fails without a line of its own.
+	// Waiting and Running are what the item says while the step waits for
+	// its turn and while the command runs; Busy and Failed what it says
+	// when its turn never came and when the command fails, each without a
+	// line of its own.
+	Waiting string `toml:"waiting"`
 	Running string `toml:"running"`
 	Busy    string `toml:"busy"`
 	Failed  string `toml:"failed"`
@@ -366,6 +372,9 @@ func (o OnFile) check() error {
 	}
 	if _, err := filepath.Match(o.Match, "x"); err != nil {
 		return fmt.Errorf("%q: match %q: %w", o.Name, o.Match, err)
+	}
+	if o.Resource != "" && !resource.ValidName(o.Resource) {
+		return fmt.Errorf("%q: resource %q: a name is lower-case letters, digits and hyphens", o.Name, o.Resource)
 	}
 	if o.Timeout != "" {
 		if d, err := time.ParseDuration(o.Timeout); err != nil || d <= 0 {

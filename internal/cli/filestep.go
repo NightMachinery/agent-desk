@@ -3,10 +3,13 @@ package cli
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -16,6 +19,7 @@ import (
 	"github.com/NightMachinery/agent-desk/internal/desk"
 	"github.com/NightMachinery/agent-desk/internal/ident"
 	"github.com/NightMachinery/agent-desk/internal/media"
+	"github.com/NightMachinery/agent-desk/internal/resource"
 	"github.com/NightMachinery/agent-desk/internal/store"
 )
 
@@ -23,8 +27,14 @@ import (
 // a matching file, the desk server of the machine it was filed on runs the
 // step's command on it. The server starts it, not the filing command: that
 // one may run in an agent's sandbox, which the step would inherit, and must
-// not be held up. Each item gets a detached process of its own
-// (`file-step`), so a restart of the server does not cut a step short.
+// not be held up. Each step gets a detached process of its own
+// (`file-step`), so a restart of the server does not cut it short, and one
+// that waits holds up no other.
+//
+// A step whose turn it is not, because the resource it needs is taken or its
+// command says so (exit 75), waits and is tried again until fileStepWait
+// after the filing. Its process holds a lock all the while, so the server
+// sees when one died waiting, and starts it again.
 
 // fileStepEvery is how often the server looks for newly filed files.
 var fileStepEvery = 3 * time.Second
@@ -34,13 +44,22 @@ var fileStepEvery = 3 * time.Second
 // while one filed during a restart is not missed.
 const fileStepMaxAge = time.Hour
 
+// fileStepWait is how long after the filing a step gives up on its turn.
+const fileStepWait = 24 * time.Hour
+
+// fileStepRecheck is how often a waiting step looks whether it is still
+// wanted, and how long one waits after its command said "not now".
+var fileStepRecheck = time.Minute
+
 // fileStepTerm is how long a command past its limit has to stop by itself.
 var fileStepTerm = 30 * time.Second
 
+// fileStep is one step on one file of an item.
 type fileStep struct {
-	rule config.OnFile
-	ref  media.Ref
+	item, name, sha string
 }
+
+func (s fileStep) args() []string { return []string{"file-step", s.item, s.name, s.sha} }
 
 // fileStepsOf are the steps e's files are due and have not had.
 func (a *App) fileStepsOf(d *desk.Desk, c config.Config, e store.Event) []fileStep {
@@ -49,37 +68,43 @@ func (a *App) fileStepsOf(d *desk.Desk, c config.Config, e store.Event) []fileSt
 	default:
 		return nil
 	}
-	if e.Host != a.Host || len(c.OnFile) == 0 {
+	if e.Host != a.Host || len(c.OnFile) == 0 || d.SupersededBy(e) != "" {
 		return nil
 	}
 	var out []fileStep
-	seen := map[string]bool{}
+	seen := map[fileStep]bool{}
 	for _, r := range media.Of(e) {
 		for _, rule := range c.OnFile {
-			key := rule.Name + "\x00" + r.SHA256
-			if seen[key] || !rule.For(r.Name, desk.NodeOf(e)) || !r.Present(a.Home) {
+			st := fileStep{e.ID, rule.Name, r.SHA256}
+			if seen[st] || !rule.For(r.Name, desk.NodeOf(e)) || !r.Present(a.Home) {
 				continue
 			}
-			seen[key] = true
-			had := false
-			for _, s := range d.FileSteps(e.ID, r.SHA256) {
-				had = had || s.Name == rule.Name
-			}
-			if !had {
-				out = append(out, fileStep{rule, r})
+			seen[st] = true
+			if a.fileStepState(d, st) == "" {
+				out = append(out, st)
 			}
 		}
 	}
 	return out
 }
 
-// fileStepLoop starts the steps of newly filed items, and closes those whose
-// process died.
+// fileStepState is how far st got; empty when it never began.
+func (a *App) fileStepState(d *desk.Desk, st fileStep) string {
+	for _, s := range d.FileSteps(st.item, st.sha) {
+		if s.Name == st.name {
+			return s.State
+		}
+	}
+	return ""
+}
+
+// fileStepLoop starts the steps of newly filed items, and looks after those
+// whose process died.
 func (s *server) fileStepLoop(ctx context.Context) {
 	tick := time.NewTicker(fileStepEvery)
 	defer tick.Stop()
 	last := ""
-	started := map[string]bool{}
+	started := map[fileStep]bool{}
 	nextStale := time.Time{}
 	for {
 		select {
@@ -107,7 +132,7 @@ func (s *server) fileStepLoop(ctx context.Context) {
 	}
 }
 
-func (a *App) fileStepPass(started map[string]bool, stale bool) error {
+func (a *App) fileStepPass(started map[fileStep]bool, stale bool) error {
 	c, err := a.config()
 	if err != nil {
 		return err
@@ -132,30 +157,47 @@ func (a *App) fileStepPass(started map[string]bool, stale bool) error {
 			}
 			continue // another machine's, whose clock or sync may lag
 		}
-		if started[e.ID] || len(a.fileStepsOf(d, c, e)) == 0 {
-			continue
-		}
-		started[e.ID] = true
-		if err := a.spawn([]string{"file-step", e.ID}); err != nil {
-			return err
+		for _, st := range a.fileStepsOf(d, c, e) {
+			if started[st] {
+				continue
+			}
+			started[st] = true
+			if err := a.spawn(st.args()); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
 }
 
-// staleFileSteps says so of a step that never ended: its process died, or
-// the machine was restarted.
+// staleFileSteps looks after the steps whose process died, or whose machine
+// was restarted: one that waited is started again, and one that was running
+// is said to have failed.
 func (a *App) staleFileSteps(d *desk.Desk, c config.Config) error {
 	limit := map[string]time.Duration{}
 	for _, r := range c.OnFile {
 		limit[r.Name] = r.Limit()
 	}
-	for id, steps := range d.RunningFileSteps() {
+	for id, steps := range d.UnfinishedFileSteps() {
 		e, ok := d.ByID[id]
 		if !ok || e.Host != a.Host {
 			continue
 		}
 		for _, s := range steps {
+			if s.State == desk.StepWaiting {
+				st := fileStep{id, s.Name, s.SHA256}
+				done, free, err := a.fileStepLock(st)
+				if err != nil {
+					return err
+				}
+				if free {
+					done()
+					if err := a.spawn(st.args()); err != nil {
+						return err
+					}
+				}
+				continue
+			}
 			max, known := limit[s.Name]
 			if !known {
 				max = 15 * time.Minute
@@ -185,51 +227,212 @@ func (a *App) fileStepSay(e store.Event, name, sha, state, text string) error {
 	return a.commit([]store.Event{x}, "-")
 }
 
-// cmdFileStep is `file-step <id>`: run the steps the item's files are due,
-// one after the other. The desk server starts it.
+// fileStepLock takes st's lock, which its process holds from start to end; it
+// is not free while another has it. done frees it and tidies its file away.
+func (a *App) fileStepLock(st fileStep) (done func(), free bool, err error) {
+	dir := filepath.Join(a.Home, "filesteps")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, false, err
+	}
+	sum := sha256.Sum256([]byte(strings.Join(st.args(), "\x00")))
+	name := filepath.Join(dir, hex.EncodeToString(sum[:12])+".lock")
+	f, err := os.OpenFile(name, os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, false, err
+	}
+	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		f.Close()
+		if errors.Is(err, syscall.EWOULDBLOCK) {
+			return nil, false, nil
+		}
+		return nil, false, err
+	}
+	return func() {
+		os.Remove(name) // while locked, so that nobody else's goes
+		f.Close()
+	}, true, nil
+}
+
+// cmdFileStep is `file-step <id> <name> <sha256>`: run that step on that file
+// of the item, when its turn comes. The desk server starts it.
 func (a *App) cmdFileStep(args []string) error {
-	o, err := parse(args, nil, nil, 1, 1)
+	o, err := parse(args, nil, nil, 3, 3)
 	if err != nil {
 		return err
 	}
 	if s := ident.Resolve(a.Env).Session; s != "" {
 		return errors.New("file-step is the desk server's; it runs by itself when a file is filed")
 	}
-	c, err := a.config()
-	if err != nil {
+	st := fileStep{o.pos[0], o.pos[1], o.pos[2]}
+	done, free, err := a.fileStepLock(st)
+	if err != nil || !free {
 		return err
 	}
-	d, err := a.loadEvents()
-	if err != nil {
-		return err
-	}
-	e, err := d.Resolve(o.pos[0])
-	if err != nil {
-		return err
-	}
-	for _, st := range a.fileStepsOf(d, c, e) {
-		if err := a.fileStepRun(d, e, st); err != nil {
-			return err
-		}
-	}
-	return nil
+	defer done()
+	return (&stepRun{a: a, fileStep: st}).run()
 }
 
-func (a *App) fileStepRun(d *desk.Desk, e store.Event, st fileStep) error {
-	r := st.rule
-	say := func(state, text string) error { return a.fileStepSay(e, r.Name, st.ref.SHA256, state, text) }
-	running := r.Running
-	if running == "" {
-		running = "Running."
+// stepRun is one step's process at work.
+type stepRun struct {
+	a *App
+	fileStep
+	e       store.Event
+	id      string // e as people see it
+	rule    config.OnFile
+	ref     media.Ref
+	waiting bool             // the item says that it waits
+	quiet   bool             // the command said "not now" before: the next tries are not announced
+	last    string           // what it said then
+	slot    *resource.Holder // held or waited for
+}
+
+func (r *stepRun) say(state, text string) error {
+	r.waiting = state == desk.StepWaiting
+	return r.a.fileStepSay(r.e, r.name, r.sha, state, text)
+}
+
+func (r *stepRun) wait() error {
+	if r.waiting {
+		return nil
 	}
-	if err := say(desk.StepRunning, running); err != nil {
-		return err
+	return r.say(desk.StepWaiting, firstOf(r.rule.Waiting, "Waits for its turn."))
+}
+
+func (r *stepRun) freeSlot() {
+	if r.slot != nil {
+		if err := r.a.pool().Drop(r.slot.ID); err != nil {
+			fmt.Fprintf(r.a.Stderr, "agent-desk: %s: freeing the slot: %v\n", r.name, err)
+		}
+		r.slot = nil
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), r.Limit())
+}
+
+func (r *stepRun) run() error {
+	defer r.freeSlot()
+	for {
+		if wanted, err := r.wanted(); err != nil || !wanted {
+			return err
+		}
+		if r.rule.Resource != "" {
+			// Its place in the queue is kept from one round to the next.
+			got, err := r.takeSlot()
+			if err != nil {
+				return err
+			}
+			if !got {
+				continue
+			}
+		}
+		again, err := r.command()
+		r.freeSlot()
+		if err != nil || !again {
+			return err
+		}
+		if err := r.wait(); err != nil {
+			return err
+		}
+		r.quiet = true
+		time.Sleep(fileStepRecheck)
+	}
+}
+
+// wanted reads the desk and the config again and reports whether the step is
+// still to be done; if it waited in vain, the item says why.
+func (r *stepRun) wanted() (bool, error) {
+	c, err := r.a.config()
+	if err != nil {
+		return false, err
+	}
+	d, err := r.a.loadEvents()
+	if err != nil {
+		return false, err
+	}
+	e, ok := d.ByID[r.item]
+	if !ok {
+		return false, nil // deleted
+	}
+	r.e, r.id = e, d.Display(e.ID)
+	switch r.a.fileStepState(d, r.fileStep) {
+	case "":
+	case desk.StepWaiting:
+		r.waiting = true
+	default:
+		return false, nil // done, or cut short while it ran
+	}
+	never := func(text string) (bool, error) {
+		if !r.waiting {
+			return false, nil
+		}
+		return false, r.say(desk.StepBusy, text)
+	}
+	found := false
+	for _, rule := range c.OnFile {
+		if rule.Name != r.name {
+			continue
+		}
+		for _, ref := range media.Of(e) {
+			if ref.SHA256 == r.sha && rule.For(ref.Name, desk.NodeOf(e)) {
+				r.rule, r.ref, found = rule, ref, true
+			}
+		}
+	}
+	switch {
+	case d.SupersededBy(e) != "":
+		return never("Not done: a newer version replaced this one.")
+	case !found:
+		return never("Not done: it is no longer set up for this file.")
+	case !r.ref.Present(r.a.Home):
+		return never("Not done: the file is gone.")
+	case d.Now.Sub(desk.Time(e)) > fileStepWait:
+		return never(firstOf(r.last, r.rule.Busy, "It did not get its turn within a day."))
+	}
+	return true, nil
+}
+
+// takeSlot waits up to fileStepRecheck for a slot of the step's resource, and
+// says on the item that it waits if there is none at once.
+func (r *stepRun) takeSlot() (bool, error) {
+	a := r.a
+	def, slots, err := a.resourceDef(r.rule.Resource)
+	if err != nil {
+		return false, errors.Join(err, r.say(desk.StepFailed, firstOf(r.rule.Failed, "It needs something this desk does not have: "+err.Error())))
+	}
+	if r.slot == nil {
+		h, _ := a.slotHolder(r.rule.Resource, r.name+": "+r.ref.Name)
+		h.Agent = "the desk"
+		r.slot = &h
+	}
+	for begin := time.Now(); ; time.Sleep(min(slotPoll, fileStepRecheck)) {
+		got, _, err := a.pool().Try(def, slots, *r.slot, true)
+		if err == nil && got {
+			return true, nil
+		}
+		if err := errors.Join(err, r.wait()); err != nil {
+			return false, err // it waits: the server starts it again
+		}
+		if time.Since(begin) >= fileStepRecheck {
+			return false, nil
+		}
+	}
+}
+
+// command runs the step's command once and says what came of it. again is
+// set when it said that it was not its turn.
+func (r *stepRun) command() (again bool, err error) {
+	a, rule := r.a, r.rule
+	if !r.quiet {
+		if err := r.say(desk.StepRunning, firstOf(rule.Running, "Running.")); err != nil {
+			return false, err
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), rule.Limit())
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "sh", "-c", r.Command, "sh", st.ref.Path(a.Home))
+	cmd := exec.CommandContext(ctx, "sh", "-c", rule.Command, "sh", r.ref.Path(a.Home))
 	cmd.Env = append(os.Environ(), "AGENT_DESK_HOME="+a.Home,
-		"AGENT_DESK_FILE_NAME="+st.ref.Name, "AGENT_DESK_ITEM="+d.Display(e.ID), "AGENT_DESK_NODE="+desk.NodeOf(e))
+		"AGENT_DESK_FILE_NAME="+r.ref.Name, "AGENT_DESK_ITEM="+r.id, "AGENT_DESK_NODE="+desk.NodeOf(r.e))
+	if r.slot != nil {
+		cmd.Env = append(cmd.Env, slotEnv(rule.Resource)+"="+r.slot.ID)
+	}
 	cmd.Dir = a.Env.Home
 	// Past its limit the command is asked to stop, so that it can clean up,
 	// and killed only if it does not.
@@ -238,7 +441,7 @@ func (a *App) fileStepRun(d *desk.Desk, e store.Event, st fileStep) error {
 	cmd.WaitDelay = fileStepTerm
 	var out tail
 	cmd.Stdout, cmd.Stderr = &out, a.Stderr
-	err := cmd.Run()
+	err = cmd.Run()
 	if ctx.Err() != nil && cmd.Process != nil {
 		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) // what is left of its group
 	}
@@ -246,18 +449,16 @@ func (a *App) fileStepRun(d *desk.Desk, e store.Event, st fileStep) error {
 	var exit *exec.ExitError
 	switch {
 	case err == nil:
-		if line == "" {
-			line = "Done."
-		}
-		return say(desk.StepOK, line)
+		return false, r.say(desk.StepOK, firstOf(line, "Done."))
 	case ctx.Err() != nil:
-		fmt.Fprintf(a.Stderr, "agent-desk: %s on %s stopped after %s\n", r.Name, d.Display(e.ID), r.Limit())
-		return say(desk.StepFailed, firstOf(r.Failed, fmt.Sprintf("It took longer than %s and was stopped.", humanDur(r.Limit()))))
+		fmt.Fprintf(a.Stderr, "agent-desk: %s on %s stopped after %s\n", rule.Name, r.id, rule.Limit())
+		return false, r.say(desk.StepFailed, firstOf(rule.Failed, fmt.Sprintf("It took longer than %s and was stopped.", humanDur(rule.Limit()))))
 	case errors.As(err, &exit) && exit.ExitCode() == NoSlot:
-		return say(desk.StepBusy, firstOf(line, r.Busy, "It did not get its turn in time."))
+		r.last = line
+		return true, nil
 	}
-	fmt.Fprintf(a.Stderr, "agent-desk: %s on %s: %v\n", r.Name, d.Display(e.ID), err)
-	return say(desk.StepFailed, firstOf(line, r.Failed, "It failed ("+err.Error()+"); hooks.log on "+a.Host+" has its output."))
+	fmt.Fprintf(a.Stderr, "agent-desk: %s on %s: %v\n", rule.Name, r.id, err)
+	return false, r.say(desk.StepFailed, firstOf(line, rule.Failed, "It failed ("+err.Error()+"); hooks.log on "+a.Host+" has its output."))
 }
 
 func firstOf(ss ...string) string {
