@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { keepsTranscript, sortVoice, transcriptBlock } from './voicetext.js';
+import { keepsTranscript, sortVoice, spokenCount, transcriptBlock } from './voicetext.js';
 
 const block = transcriptBlock('Can you add these plots to the page for me? Compare with patching a single layer.');
 const token = (id, status = 'transcribing') => `[voice ${id} 0:12, ${status}]`;
@@ -38,4 +38,11 @@ test('a running or unseen recording whose token was deleted is asked about', () 
 
 test('a token still in the text is not asked about', () => {
   assert.deepEqual(sortVoice(`Look: ${token(A)}`, [{ id: A }], { [A]: 'transcribing' }), { used: [], ask: [] });
+});
+
+test('an agent that hears gets untouched and running recordings, not edited ones', () => {
+  const draft = [{ id: A, block }, { id: B }];
+  assert.equal(spokenCount(`${block}\n\n${token(B)}`, draft), 2);
+  assert.equal(spokenCount(block.replace('plots', 'figures'), draft), 0);
+  assert.equal(spokenCount('', draft), 0);
 });

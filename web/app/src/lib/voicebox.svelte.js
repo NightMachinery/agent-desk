@@ -180,8 +180,9 @@ export class VoiceBox {
     const start = el?.selectionStart ?? text.length;
     const end = el?.selectionEnd ?? start;
     this.bin = false;
-    if (text.includes(block)) return;
-    this.change(start, end, placeBlock(text, start, end, block));
+    // Its words can be there already, in a draft from another device: the
+    // recording is still linked to the message.
+    if (!text.includes(block)) this.change(start, end, placeBlock(text, start, end, block));
     this.remember([...this.entries.filter((item) => item.id !== rec.id), { id: rec.id, block }]);
   }
 

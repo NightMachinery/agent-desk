@@ -13,6 +13,7 @@
   import { toast } from '../lib/toast.svelte.js';
   import Sheet from './Sheet.svelte';
   import { VoiceBox } from '../lib/voicebox.svelte.js';
+  import { spokenCount } from '../lib/voicetext.js';
   import AgentMention from './AgentMention.svelte';
   import VoiceButtons from './VoiceButtons.svelte';
   import VoiceNotes from './VoiceNotes.svelte';
@@ -58,6 +59,23 @@
     active = !!text.trim() || files.length > 0 || !!voice.capture || voice.has;
   });
   let closed = false;
+
+  // An agent whose model hears gets a recording itself, not its transcript
+  // (internal/cli/voiceaudio.go); asText sends the text instead.
+  let hears = $state(false);
+  let asText = $state(false);
+  // The agent to ask about, by value: target is a new object at every live
+  // update, and asking again each time would make the line below flicker.
+  const listener = $derived(voice.has ? (target?.paseo ?? '') : '');
+  $effect(() => {
+    const paseo = listener;
+    hears = false;
+    if (!paseo) return;
+    let live = true;
+    get('hears', { paseo }).then((r) => live && (hears = !!r.hears), () => {});
+    return () => (live = false);
+  });
+  const spoken = $derived(hears ? spokenCount(text, voice.entries) : 0);
 
   $effect(() => {
     void draft;
@@ -119,6 +137,7 @@
       text = loadDraft(k) ?? '';
       untrack(() => voice.adopt());
       clearFiles();
+      asText = false;
       notify = { desktop: '', remote: '' };
       stopWatch();
       stopWatch = watchDraft(k, (v) => fromDesk(k, v));
@@ -225,6 +244,7 @@
       if (overridden) opts.notify = Object.fromEntries(Object.entries(notify).filter(([, v]) => v));
       if (readyFiles.length) opts.media = readyFiles.map((f) => f.ref);
       if (used.length) opts.voice_recordings = used.map(({ id }) => id);
+      if (asText && spoken) opts.voice_as_text = true;
       const sent = await via(value, opts);
       note(sent ? 'sent' : 'not sent');
       if (sent) {
@@ -234,6 +254,7 @@
         if (draftOf === key) {
           text = '';
           voice.remember([]);
+          asText = false;
           notify = { desktop: '', remote: '' };
           clearFiles();
         }
@@ -316,6 +337,12 @@
   <textarea {id} class="input" rows="3" {placeholder} bind:this={textarea} bind:value={text} {onkeydown} {onpaste} onbeforeinput={voice.beforeinput} oncut={voice.oncut} disabled={busy}></textarea>
   <AgentMention el={textarea} node={voiceNode} paseo={target?.paseo ?? ''} />
   <VoiceNotes {voice} {text} />
+  {#if spoken}
+    <div class="spoken faint">
+      <span>{asText ? 'The agent gets the text.' : spoken > 1 ? `The agent hears these ${spoken} recordings; the text is for you.` : 'The agent hears the recording; the text is for you.'}</span>
+      <button type="button" data-cmd="voice-as-text" class="btn ghost small" {...off(tip(asText ? 'Send the recording itself, which this model hears' : 'Send the transcript in place of the recording', 'voice-as-text'), [busy, SENDING])} onclick={() => (asText = !asText)}>{asText ? 'Send the recording' : 'Send as text instead'}</button>
+    </div>
+  {/if}
   {#if files.length}
     <ul class="files">
       {#each files as f (f.key)}
@@ -429,6 +456,13 @@
 </Sheet>
 
 <style>
+  .spoken {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    font-size: 13px;
+  }
   .composer {
     display: flex;
     flex-direction: column;

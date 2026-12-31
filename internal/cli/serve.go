@@ -50,6 +50,7 @@ type server struct {
 	acNudge         chan struct{} // an auto-continue setting changed: apply the defaults now
 	closeOnce       sync.Once
 	voice           voiceHub
+	hears           hearsCache
 	sweeps          sweepRun
 	a               *App
 	mu              sync.Mutex // protects the shared App used by reads
@@ -399,6 +400,8 @@ type request struct {
 	// Media: answer, reply: files sent with it, as /api/upload returned them.
 	Media           []media.Ref `json:"media"`
 	VoiceRecordings []string    `json:"voice_recordings,omitempty"`
+	// VoiceAsText: send the words of its recordings also to a model that hears.
+	VoiceAsText bool `json:"voice_as_text,omitempty"`
 	// draft: Key names the box, Draft is its JSON value (null drops it),
 	// Device the browser that typed it.
 	Draft  json.RawMessage `json:"draft"`

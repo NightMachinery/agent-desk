@@ -211,6 +211,7 @@ export function dispositionText(d) {
   };
   let t = d.disposition === 'queued' ? `queued${d.queue_position ? `, position ${d.queue_position}` : ''}` : words[d.disposition] || '';
   if (!t) t = d.via === 'tmux' ? 'typed into its pane' : 'delivered';
+  if (d.voice_audio) t += d.voice_audio > 1 ? ` · ${d.voice_audio} recordings as audio` : ' · as a recording';
   if (d.revived) t += ' · revived the session';
   if (d.on_answer && d.on_answer.exit !== 0) t += ` · its command exited ${d.on_answer.exit} and passed it on`;
   return t;

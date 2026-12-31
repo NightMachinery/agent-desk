@@ -71,6 +71,9 @@ func (s *server) enqueue(app *App, kind string, body request, prepare func() ([]
 		m["voice_recordings"] = body.VoiceRecordings
 		msg.Meta = meta(m)
 	}
+	if body.VoiceAsText {
+		msg = voiceAsText(msg)
+	}
 	if body.AfterCompaction && localPaseoSend(st, app.Host, msg) {
 		m := desk.Meta(msg)
 		m["after_compaction"] = true

@@ -32,6 +32,14 @@ export function placeBlock(text, start, end, block) {
     + (right && !right.startsWith('\n\n') ? (right.startsWith('\n') ? '\n' : '\n\n') : '');
 }
 
+/** How many of a draft's recordings ({id, block?}) an agent that hears gets
+ * as audio: those still running, and those whose transcript is untouched. An
+ * edited transcript goes as the text it now is. */
+export function spokenCount(text, draft) {
+  const pending = new Set(voiceTokens(text).map(({ id }) => id));
+  return draft.filter((item) => pending.has(item.id) || (item.block && text.includes(item.block))).length;
+}
+
 const words = (s) => new Set(s.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? []);
 
 /** Whether text still holds a transcript block, verbatim or edited: an

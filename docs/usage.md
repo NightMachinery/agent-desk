@@ -3265,6 +3265,17 @@ recording in them is transcribed. A recording made outside a message box is
 filed under the desk's own node `_desk/voice`, and their Recordings lists
 every recording, to insert any transcript.
 
+**A model that hears gets the recording itself.** A message to a Paseo agent
+whose model takes audio (`HearsAudio` in `paseo inspect --json`) carries each
+recording as audio; the agent does not get the transcript, which may be wrong.
+The transcript goes along for you: Paseo shows it on the recording's pill, and
+the desk keeps it in the thread, where the message says **as a recording**.
+The message box says so before you send, and **Send as text instead**
+(`SPC i t`) sends the transcript. The desk also sends text, as to any other
+model, for a transcript you edited, for a recording over 25 MB (about 13
+minutes), and when the agent runs on another machine than the one that serves
+the dashboard, since recordings stay there.
+
 Edit the transcript freely before sending; an edited transcript still counts
 as the recording's. If you delete a recording's token before its transcript
 arrives, **Send** asks whether to put it back at the end or leave it out,

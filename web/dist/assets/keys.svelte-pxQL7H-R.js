@@ -129,6 +129,7 @@ import{t as e}from"./rolldown-runtime-4tVxZq34.js";import{st as t}from"./refs.sv
   "SPC i v" :voice-toggle
   "M-'"     :voice-toggle
   "SPC i r" :voice-recordings
+  "SPC i t" :voice-as-text
   "SPC i @" :insert-agent-id
   "SPC i n" :notify-menu
   "SPC i s" :send-menu

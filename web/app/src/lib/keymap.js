@@ -844,6 +844,7 @@ C('task-drop', 'Task: drop it (Reopen brings it back)', () => click('task-drop')
 C('task-start', 'Task: start an agent on it (launch_command)', () => click('task-start'), tagged('task-start', 'an open or deferred task'));
 C('voice-toggle', 'Voice: start or stop recording into this text box', () => click('voice-toggle'), tagged('voice-toggle', 'a text box (a message, a new task, a note)'));
 C('voice-recordings', "Voice: pick a recording to insert its transcript in this text box", () => click('voice-recordings'), tagged('voice-recordings', 'a text box (a message, a new task, a note)'));
+C('voice-as-text', 'Voice: send the text instead of the recording (or the recording again)', () => click('voice-as-text'), tagged('voice-as-text', 'a message with a recording, to an agent whose model hears'));
 C('voice-retry', 'Voice message: retry its failed transcription', () => click('voice-retry'), tagged('voice-retry', 'a voice message whose transcription failed'));
 C('voice-omit', 'Voice message: send it without the recording', () => click('voice-omit'), tagged('voice-omit', 'a voice message whose transcription failed'));
 C('push-toggle', 'Push to this device: turn it on or off', () => click(cmdEl('push-off') ? 'push-off' : 'push-on'), { when: () => !!(cmdEl('push-on') || cmdEl('push-off')), need: 'Settings, Push to this device' });

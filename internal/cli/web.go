@@ -78,6 +78,7 @@ type Delivery struct {
 	QueuePosition int    `json:"queue_position,omitempty"`
 	Revived       bool   `json:"revived,omitempty"`
 	Fallback      string `json:"fallback,omitempty"`
+	VoiceAudio    int    `json:"voice_audio,omitempty"` // recordings sent as audio
 	// OnAnswer is what the question's on-answer command did.
 	OnAnswer *onAnswerRun `json:"on_answer,omitempty"`
 	Age      string       `json:"age"`
@@ -148,6 +149,7 @@ func entries(d *desk.Desk, thread []store.Event, pushed map[string]string) []Ent
 			en.CompactionNote = desk.MetaString(del, "compaction_note")
 			var r struct {
 				Via, Behavior, Disposition, Fallback string
+				VoiceAudio                           int `json:"voice_audio"`
 				QueuePosition                        int `json:"queue_position"`
 				Revived                              bool
 				OnAnswer                             *onAnswerRun `json:"on_answer"`
@@ -157,7 +159,7 @@ func entries(d *desk.Desk, thread []store.Event, pushed map[string]string) []Ent
 				en.Event.Body = resolved
 			}
 			en.Delivery = &Delivery{Via: r.Via, Behavior: r.Behavior, Disposition: r.Disposition,
-				QueuePosition: r.QueuePosition, Revived: r.Revived, Fallback: r.Fallback, OnAnswer: r.OnAnswer,
+				QueuePosition: r.QueuePosition, Revived: r.Revived, Fallback: r.Fallback, VoiceAudio: r.VoiceAudio, OnAnswer: r.OnAnswer,
 				Age: desk.Age(d.Now.Sub(desk.Time(del)))}
 		} else if en.Source != "chat" {
 			state := deliveryProgress(d, e.ID)

@@ -144,6 +144,8 @@ type job struct {
 	// behavior is what the message should do to a busy agent: steer, queue
 	// or interrupt.
 	behavior string
+	// recordings are the voice recordings its text holds the words of.
+	recordings []string
 }
 
 // receipt is how a message reached its session.
@@ -161,6 +163,7 @@ type receipt struct {
 	// OnAnswer is what the question's on-answer command did, if it has one.
 	OnAnswer *onAnswerRun
 	Voice    *voiceReceipt
+	Audio    int // how many recordings went as audio
 }
 
 type voiceReceipt struct {
@@ -185,6 +188,9 @@ func (r receipt) meta() map[string]any {
 	}
 	if r.OnAnswer != nil {
 		m["on_answer"] = r.OnAnswer
+	}
+	if r.Audio > 0 {
+		m["voice_audio"] = r.Audio
 	}
 	if r.Voice != nil {
 		if r.Voice.Body != "" {
@@ -241,6 +247,7 @@ func (a *App) deliverOne(d *desk.Desk, j job, omitted []string, begin func() err
 			}
 		}
 	}
+	j.recordings = recordings
 	if resolved != "" || len(recordings) != 0 {
 		// Keep a fenced block on its own line after the transport's header.
 		if strings.HasPrefix(j.msg.Body, "```") {
@@ -326,13 +333,28 @@ func (a *App) deliverSession(d *desk.Desk, j job, withPaseoLock func(context.Con
 				}
 			}
 		}
+		spoken, clips := a.voiceClips(j)
+		if len(clips) > 0 && !a.hearsAudio(ctx, f.Paseo) {
+			clips = nil
+		}
 		send := func(b string) (string, error) {
-			return a.runExt(ctx, nil, "paseo", "send", "--no-wait", "--json", "--behavior", b, f.Paseo, text)
+			args := []string{"send", "--no-wait", "--json", "--behavior", b}
+			for _, c := range clips {
+				args = append(args, "--audio="+c.path, "--audio-text="+c.text)
+			}
+			if len(clips) > 0 {
+				return a.runExt(ctx, nil, "paseo", append(args, f.Paseo, spoken)...)
+			}
+			return a.runExt(ctx, nil, "paseo", append(args, f.Paseo, text)...)
 		}
 		var out string
 		var err error
 		if lockErr := withPaseoLock(ctx, func() {
 			out, err = send(use)
+			if err != nil && len(clips) > 0 && audioRefused(out) {
+				clips = nil
+				out, err = send(use)
+			}
 			if err != nil && use == "queue" && fallback == "" && queueRefused(out) {
 				out, err = send("steer")
 				use, fallback = "steer", "queue unsupported by the Paseo daemon"
@@ -341,7 +363,7 @@ func (a *App) deliverSession(d *desk.Desk, j job, withPaseoLock func(context.Con
 			return receipt{}, fmt.Errorf("keeper delivery lock: %w", lockErr)
 		}
 		if err == nil {
-			r := receipt{Via: "paseo", Behavior: use, Fallback: fallback}
+			r := receipt{Via: "paseo", Behavior: use, Fallback: fallback, Audio: len(clips)}
 			paseoReceipt(out, &r)
 			return r, nil
 		}

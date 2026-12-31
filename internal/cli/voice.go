@@ -52,6 +52,7 @@ type voiceRun struct {
 }
 
 func (s *server) voiceRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/hears", s.apiHears)
 	mux.HandleFunc("GET /api/recordings", s.apiRecordings)
 	mux.HandleFunc("GET /api/recordings/{id}", s.apiRecording)
 	mux.HandleFunc("GET /api/recordings/{id}/audio", s.apiRecordingAudio)
