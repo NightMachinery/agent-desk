@@ -172,7 +172,7 @@ func TestPauseAgents(t *testing.T) {
 	}
 
 	// Resumed with a message, or let go without one.
-	if code, out = act(`{"action":"unpause","id":"` + pauseKid + `"}`); code != 200 || !strings.Contains(out, "to carry on") {
+	if code, out = act(`{"action":"unpause","id":"` + pauseKid + `"}`); code != 200 || !strings.Contains(out, "Told Builder") {
 		t.Fatalf("unpause: %d %s", code, out)
 	}
 	if code, out = act(`{"action":"release","id":"` + pauseTop + `"}`); code != 200 || !strings.Contains(out, "it got no message") {
@@ -288,8 +288,9 @@ func TestPauseEndedByAMessage(t *testing.T) {
 		ended(pauseGrand, "woken", "user", now.Add(-2*time.Minute), weekly),
 		ended(pauseKid, "resumed", "user", now.Add(-2*time.Minute), weekly),
 		ended(pauseTop, "woken", "reserve", now.Add(-2*time.Minute), keeper.PauseUntil{Clear: true}),
-		ended(pauseTop, "woken", "user", now.Add(-2*time.Minute), keeper.PauseUntil{At: &past}), // at work when its time came
-		ended(pauseIdle, "woken", "user", now.Add(-20*time.Hour), weekly),                       // long ago
+		ended(pauseTop, "woken", "user", now.Add(-2*time.Minute), keeper.PauseUntil{At: &past}),         // at work when its time came
+		ended(pauseIdle, "woken", "user", now.Add(-2*time.Minute), keeper.PauseUntil{Window: "weekly"}), // its reset may have come
+		ended(pauseIdle, "woken", "user", now.Add(-20*time.Hour), weekly),                               // long ago
 	}
 	var paused []keeper.Pause
 	fakeKeeper(t, h, func(w http.ResponseWriter, r *http.Request) {

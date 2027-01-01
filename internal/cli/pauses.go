@@ -356,7 +356,11 @@ func (a *App) unpauseAgent(ctx context.Context, id string, resume bool) (string,
 	if err != nil {
 		return "", err
 	}
-	name := AgentRef{Paseo: short8(id), Title: p.Title}.String()
+	title := p.Title
+	if r, ok := ident.PaseoRecord(a.paseoHome(), id); ok && r.Title != "" {
+		title = r.Title
+	}
+	name := AgentRef{Paseo: short8(id), Title: title}.String()
 	if resume {
 		return "Told " + name + " to carry on.", nil
 	}

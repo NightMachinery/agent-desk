@@ -118,10 +118,10 @@ func (a *App) pauseNotices(ctx context.Context) (int, error) {
 	}
 	var woken []keeper.EndedPause
 	for _, p := range ended {
-		due := pauseDue(p.Until)
-		// One found at work when its time came is recorded as woken too.
+		// One found at work when its time came is recorded as woken too, so
+		// a pause whose time has come, or is not known, gets no notice.
 		if p.How != keeper.PauseWoken || p.Why != keeper.PausedByUser || again[p.Agent] || now.Sub(p.EndedAt) > pauseNoticeMaxAge ||
-			(!due.IsZero() && !due.After(now)) {
+			!pauseDue(p.Until).After(now) {
 			continue
 		}
 		woken = append(woken, p)
