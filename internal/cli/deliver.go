@@ -461,6 +461,14 @@ func (a *App) deskLock(name string) (func(), error) {
 	return func() { syscall.Flock(int(f.Fd()), syscall.LOCK_UN); f.Close() }, nil
 }
 
+// deskLockDir takes a desk lock, making the desk directory first.
+func (a *App) deskLockDir(name string) (func(), error) {
+	if err := os.MkdirAll(a.Home, 0o700); err != nil {
+		return nil, err
+	}
+	return a.deskLock(name)
+}
+
 // pending lists what is due for a session on this host and not yet
 // delivered: the answers that count, to local questions, and replies. An
 // answer recorded from chat already reached its session. only, when set, is

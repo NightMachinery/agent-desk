@@ -56,6 +56,8 @@ func newCareFixture(t *testing.T) *careFixture {
 				accounts = append(accounts, keeper.Account{ID: id, FetchedAt: &at})
 			}
 			writeJSON(w, map[string]any{"accounts": accounts})
+		case "/v1/reserve":
+			writeJSON(w, keeper.Reserve{})
 		default:
 			t.Errorf("unexpected keeper request: %s", r.URL)
 		}

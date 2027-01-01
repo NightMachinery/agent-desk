@@ -363,11 +363,12 @@ User side:
                                       nobody decided for (the server does this every few minutes);
                                       --quiet prints only what changed, dated, for cron
   agent-desk quota dismiss|undismiss <paseo-id>   hide it from Out of quota until it runs again
-  agent-desk quota reserve [--dry-run] [--format json]
-                                      one pass now of the reserve kept for your own chats (the
-                                      setting quota.reserve, e.g. "codex:cis, claude:work=15"):
-                                      pause the agents on an account past it, resume those whose
-                                      account is clear (the server does this every minute)
+  agent-desk quota reserve [--format json]
+                                      the reserve kept for your own chats (the setting
+                                      quota.reserve, e.g. "codex:cis, claude:work=15"): the
+                                      accounts past it and the agents agent-quotas paused for it
+  agent-desk prompt resume <paseo-id> --why user|reserve --since TIME [--detail TEXT] [--because TEXT]
+                                      print what agent-quotas tells an agent whose pause ends
   agent-desk quota ask-parent <paseo-id> [--dry-run]   ask its parent to hand its role on
   agent-desk quota replace <paseo-id> [--profile P] [--dry-run]   start an agent to take over
   agent-desk quota caretaker <paseo-id>... [--profile P] [--note TEXT|-] [--dry-run]
@@ -546,6 +547,8 @@ func (a *App) run(args []string) error {
 		return a.cmdCache(cmd, rest)
 	case "quota":
 		return a.cmdQuota(rest)
+	case "prompt":
+		return a.cmdPrompt(rest)
 	case "codex":
 		return a.cmdCodex(rest)
 	case "caretaker":

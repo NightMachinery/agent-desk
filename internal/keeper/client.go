@@ -152,23 +152,86 @@ func (c Client) Refresh(ctx context.Context, ids ...string) error {
 	return c.request(ctx, readTimeout, http.MethodPost, "/v1/refresh", nil, map[string]any{"ids": ids}, &doc)
 }
 
-// Hold asks agent-quotas' Paseo auto-continue to leave an account alone
-// until Until (nil: until the next SetHolds), though it reads as usable.
-type Hold struct {
+// ReserveEntry keeps Percent of an account's window ("" for each) free for
+// the user. Account may be "<provider>:all"; of a list, the first entry that
+// matches counts.
+type ReserveEntry struct {
 	Account string     `json:"account"`
+	Window  string     `json:"window,omitempty"`
+	Percent float64    `json:"percent"`
 	Until   *time.Time `json:"until,omitempty"`
-	Why     string     `json:"why,omitempty"`
 }
 
-// SetHolds replaces agent-quotas' holds (PUT /v1/holds). The set lapses a
-// few minutes after the last call, so callers send it every pass. An
-// agent-quotas too old for holds answers 404 or 405 (an APIError).
-func (c Client) SetHolds(ctx context.Context, holds []Hold) error {
-	if holds == nil {
-		holds = []Hold{}
+// ReserveReached is an account past its reserve: which windows, and when the
+// last of them resets.
+type ReserveReached struct {
+	Why   string    `json:"why"`
+	Until time.Time `json:"until,omitzero"`
+}
+
+// Reserve is what agent-quotas knows of the quota reserve: the entries last
+// sent and the accounts past them.
+type Reserve struct {
+	Entries []ReserveEntry            `json:"entries"`
+	Reached map[string]ReserveReached `json:"reached"`
+}
+
+// Reserve reads the quota reserve (GET /v1/reserve).
+func (c Client) Reserve(ctx context.Context) (Reserve, error) {
+	var out Reserve
+	err := c.request(ctx, readTimeout, http.MethodGet, "/v1/reserve", nil, nil, &out)
+	return out, err
+}
+
+// SetReserve replaces the quota reserve (PUT /v1/reserve). agent-quotas
+// keeps it for a day, and acts on a change at once. One too old for it
+// answers 404 or 405 (an APIError).
+func (c Client) SetReserve(ctx context.Context, entries []ReserveEntry) (Reserve, error) {
+	if entries == nil {
+		entries = []ReserveEntry{}
 	}
-	var doc json.RawMessage
-	return c.request(ctx, readTimeout, http.MethodPut, "/v1/holds", nil, map[string]any{"holds": holds}, &doc)
+	var out Reserve
+	err := c.request(ctx, readTimeout, http.MethodPut, "/v1/reserve", nil, map[string]any{"entries": entries}, &out)
+	return out, err
+}
+
+// Why agent-quotas paused an agent.
+const (
+	PausedByUser    = "user"
+	PausedByReserve = "reserve"
+)
+
+// Pause is a Paseo agent agent-quotas leaves alone until something ends it.
+type Pause struct {
+	Agent   string     `json:"agent"`
+	Title   string     `json:"title,omitempty"`
+	Why     string     `json:"why"` // user or reserve
+	Detail  string     `json:"detail,omitempty"`
+	SetBy   string     `json:"set_by,omitempty"`
+	At      time.Time  `json:"at"`
+	Account string     `json:"account,omitempty"`
+	Stopped bool       `json:"stopped,omitempty"` // pausing interrupted a turn
+	Until   PauseUntil `json:"until"`
+	// Waiting: its account has room again, but auto-continue is off for it.
+	Waiting bool `json:"waiting,omitempty"`
+}
+
+// PauseUntil is what ends a pause: a window's reset ("weekly" or "5h"), a
+// time, or the account being below its reserve again.
+type PauseUntil struct {
+	Window   string     `json:"window,omitempty"`
+	ResetsAt *time.Time `json:"resets_at,omitempty"`
+	At       *time.Time `json:"at,omitempty"`
+	Clear    bool       `json:"clear,omitempty"`
+}
+
+// Pauses lists the paused agents (GET /v1/pauses), oldest first.
+func (c Client) Pauses(ctx context.Context) ([]Pause, error) {
+	var out struct {
+		Paused []Pause `json:"paused"`
+	}
+	err := c.request(ctx, readTimeout, http.MethodGet, "/v1/pauses", nil, nil, &out)
+	return out.Paused, err
 }
 
 // credentialTimeout covers a credential write: the provider's check call,

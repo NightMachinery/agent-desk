@@ -3,29 +3,13 @@ package cli
 // Quota reserve: the setting quota.reserve keeps the last share of some
 // accounts' quota (10% of each window by default) for the user's own chats,
 // which never run through Paseo, and the Codex gate's programs stop short of
-// it too (codexgate.go). Once a window of such an account is used
-// past its share, the account counts as spent for every Paseo agent:
-//
-//   - each machine's server interrupts its running agents on the account
-//     (`paseo agent stop`) and holds them (<desk>/quota-reserve.json);
-//   - Codex rotation takes the account for spent (codexQuotas), so with
-//     codex.rotation on the active login moves to an account below its
-//     reserve;
-//   - agent-quotas is told the accounts past their reserve (PUT /v1/holds),
-//     so its auto-continue does not resume onto one an agent stopped at
-//     its limit;
-//   - a held agent is resumed once the account it is on is clear again: its
-//     window reset, or (Codex) agent-quotas now seats it on another account,
-//     in which case its process is restarted first to load that login.
-//
-// An interrupted turn leaves no error in the Paseo record, so neither the
-// stopped notices nor agent-quotas' auto-continue see a held agent: the
-// desk resumes it, if auto-continue is on for it. One with auto-continue off
-// stays held, marked waiting, until it runs again.
-//
-// agent-quotas reads Codex every few minutes; an account within
-// reserveNear points of its line is read again every pass, so a busy agent
-// overshoots the line by little.
+// it too (codexgate.go). The desk only owns the setting: each machine's
+// server sends agent-quotas the entries that count there (PUT /v1/reserve),
+// and agent-quotas does the rest: it interrupts and pauses the running Paseo
+// agents on an account past its share, keeps its auto-continue off the
+// account, and resumes them once the account they are on has room, with the
+// prompt `agent-desk prompt resume` prints (prompt.go). Codex rotation takes
+// an account past its reserve for spent (codexQuotas).
 
 import (
 	"context"
@@ -33,37 +17,19 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 	"time"
 
-	"github.com/NightMachinery/agent-desk/internal/ident"
 	"github.com/NightMachinery/agent-desk/internal/keeper"
-	"github.com/NightMachinery/agent-desk/internal/prompts"
 	"github.com/NightMachinery/agent-desk/internal/reserve"
 	"github.com/NightMachinery/agent-desk/internal/settings"
 )
 
-const (
-	reserveEvery = time.Minute
-	// reserveNear: an account this many points below its line is read
-	// again each pass, once its reading is reserveStale old.
-	reserveNear  = 5.0
-	reserveStale = 50 * time.Second
-	reserveStop  = 30 * time.Second
-)
+const reserveEvery = time.Minute
 
-// reserveReach is an account past its reserve: Why says which window, and
-// Until when the last such window resets (zero when no reset is known).
-type reserveReach struct {
-	Why   string    `json:"why"`
-	Until time.Time `json:"until"`
-}
-
-// reserveHeld is an agent the desk interrupted for a reserve: the account it
-// was on then, and since when.
+// reserveHeld is an agent paused for a reserve: the account it was on then,
+// and since when.
 type reserveHeld struct {
 	Paseo   string    `json:"paseo"`
 	Title   string    `json:"title,omitempty"`
@@ -75,20 +41,13 @@ type reserveHeld struct {
 	Waiting bool `json:"waiting,omitempty"`
 }
 
-type reserveState struct {
-	Held []reserveHeld `json:"held"`
-}
-
-// reserveReport is what one pass did (or, dry, would do).
+// reserveReport is the reserve on this machine as it stands.
 type reserveReport struct {
-	Specs   reserve.Set             `json:"specs"`
-	Reached map[string]reserveReach `json:"reached"`
-	Read    []string                `json:"read,omitempty"`
-	Paused  []string                `json:"paused,omitempty"`
-	Resumed []string                `json:"resumed,omitempty"`
-	Dropped []string                `json:"dropped,omitempty"`
-	Held    []reserveHeld           `json:"held"`
-	Errors  []string                `json:"errors,omitempty"`
+	Value   string                           `json:"value"` // the setting
+	Reached map[string]keeper.ReserveReached `json:"reached"`
+	Held    []reserveHeld                    `json:"held"`
+	Host    string                           `json:"host"`
+	Error   string                           `json:"error,omitempty"`
 }
 
 // reserveSpecs is the setting quota.reserve.
@@ -105,371 +64,128 @@ func (a *App) reserveSpecs() (reserve.Set, error) {
 	return reserve.Parse(v)
 }
 
-// reserveReached names the accounts past their reserve: some account-wide
-// window used at least 100 minus its share, and not yet reset.
-func reserveReached(kept reserve.Shares, accounts []keeper.Account, now time.Time) map[string]reserveReach {
-	out := map[string]reserveReach{}
-	for _, acc := range accounts {
-		var whys []string
-		var until time.Time
-		for _, w := range acc.Windows {
-			pct := kept(acc.ID, w.Window)
-			if w.Scope != "account" || w.UsedPercent == nil || pct <= 0 || *w.UsedPercent < 100-pct {
-				continue
-			}
-			reset := unixOf(w.ResetsAt)
-			if !reset.IsZero() && !reset.After(now) {
-				continue // it has reset since the reading
-			}
-			whys = append(whys, fmt.Sprintf("%s at %.0f%%, past the %s%% kept", w.Window, *w.UsedPercent, trimNum(pct)))
-			if reset.After(until) {
-				until = reset
-			}
-		}
-		if len(whys) > 0 {
-			out[acc.ID] = reserveReach{Why: strings.Join(whys, "; "), Until: until}
-		}
-	}
-	return out
-}
-
-// reserveNearing names the accounts with a reserve within reserveNear points
-// of their line, not past it, whose reading is older than reserveStale.
-func reserveNearing(kept reserve.Shares, accounts []keeper.Account, reached map[string]reserveReach, now time.Time) []string {
-	var out []string
-	for _, acc := range accounts {
-		if reached[acc.ID].Why != "" || acc.Verdict == "blocked" {
-			continue
-		}
-		if f := unixOf(acc.FetchedAt); !f.IsZero() && now.Sub(f) < reserveStale {
-			continue
-		}
-		for _, w := range acc.Windows {
-			pct := kept(acc.ID, w.Window)
-			if w.Scope == "account" && w.UsedPercent != nil && pct > 0 && *w.UsedPercent >= 100-pct-reserveNear {
-				out = append(out, acc.ID)
-				break
-			}
-		}
-	}
-	return out
-}
-
-func trimNum(f float64) string {
-	return strings.TrimSuffix(strings.TrimRight(fmt.Sprintf("%.1f", f), "0"), ".")
-}
-
-func (a *App) reservePath() string { return filepath.Join(a.Home, "quota-reserve.json") }
-
-func (a *App) loadReserve() reserveState {
-	var st reserveState
-	if b, err := os.ReadFile(a.reservePath()); err == nil {
-		_ = json.Unmarshal(b, &st)
-	}
-	return st
-}
-
-func (a *App) saveReserve(st reserveState) error {
-	b, err := json.MarshalIndent(st, "", "  ")
-	if err != nil {
-		return err
-	}
-	tmp := a.reservePath() + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, a.reservePath())
-}
-
-// reserveAccounts reads the accounts, first having agent-quotas read again
-// those near their line (not when dry).
-func (a *App) reserveAccounts(ctx context.Context, client keeper.Client, kept reserve.Shares, dryRun bool) ([]keeper.Account, []string, error) {
-	accounts, err := client.Accounts(ctx)
-	if err != nil {
-		return nil, nil, err
-	}
-	near := reserveNearing(kept, accounts, reserveReached(kept, accounts, a.Now()), a.Now())
-	if len(near) == 0 || dryRun {
-		return accounts, nil, nil
-	}
-	rctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-	if err := client.Refresh(rctx, near...); err != nil {
-		return accounts, nil, nil // the older reading will do
-	}
-	if again, err := client.Accounts(ctx); err == nil {
-		accounts = again
-	}
-	return accounts, near, nil
-}
-
-// reservePass is one pass on this machine: interrupt the running agents on
-// accounts past their reserve, and resume the held ones whose account is
-// clear.
-func (a *App) reservePass(ctx context.Context, dryRun bool) (reserveReport, error) {
-	rep := reserveReport{Reached: map[string]reserveReach{}}
+// sendReserve hands agent-quotas the entries that count on this machine.
+func (a *App) sendReserve(ctx context.Context) error {
 	specs, err := a.reserveSpecs()
 	if err != nil {
-		return rep, err
-	}
-	rep.Specs = specs
-	kept := specs.On(a.Host, a.Now())
-	unlock, err := a.deskLockDir("quota-reserve.lock")
-	if err != nil {
-		return rep, err
-	}
-	defer unlock()
-	st := a.loadReserve()
-	rep.Held = st.Held
-	if len(specs) == 0 && len(st.Held) == 0 {
-		return rep, nil
+		return err
 	}
 	client, err := a.keeperClient()
 	if err != nil {
-		return rep, err
+		return err
 	}
-	accounts, read, err := a.reserveAccounts(ctx, client, kept, dryRun)
-	if err != nil {
-		return rep, err
+	entries := []keeper.ReserveEntry{}
+	for _, e := range specs.Agents(a.Host, a.Now()) {
+		x := keeper.ReserveEntry{Account: e.ID, Window: e.Window, Percent: e.Pct}
+		if !e.Until.IsZero() {
+			until := e.Until
+			x.Until = &until
+		}
+		entries = append(entries, x)
 	}
-	rep.Read = read
-	now := a.Now()
-	rep.Reached = reserveReached(kept, accounts, now)
-	if !dryRun {
-		if err := client.SetHolds(ctx, reserveHolds(rep.Reached)); err != nil && !holdsUnsupported(err) {
-			rep.Errors = append(rep.Errors, fmt.Sprintf("telling agent-quotas: %v", err))
+	_, err = client.SetReserve(ctx, entries)
+	if reserveUnsupported(err) {
+		if len(entries) == 0 {
+			return nil
 		}
+		return errors.New("agent-quotas is too old to keep a reserve: update it")
 	}
-	list, err := client.Agents(ctx, true)
-	if err != nil {
-		return rep, err
-	}
-	agents := map[string]keeper.Agent{}
-	for _, ag := range list.Agents {
-		agents[ag.ID] = ag
-	}
-	records := map[string]ident.PaseoAgent{}
-	for _, r := range ident.PaseoRecords(a.paseoHome()) {
-		records[r.ID] = r
-	}
-	held := map[string]int{}
-	for i, h := range st.Held {
-		held[h.Paseo] = i
-	}
-
-	// Interrupt the running agents on an account past its reserve.
-	paused := map[string]bool{}
-	for _, ag := range list.Agents {
-		rec, ok := records[ag.ID]
-		if !ok || ag.Archived || rec.ArchivedAt != nil || rec.LastStatus != "running" || ag.Seat == nil {
-			continue
-		}
-		reach, past := rep.Reached[ag.Seat.Account]
-		if !past {
-			continue
-		}
-		rep.Paused = append(rep.Paused, ag.ID)
-		if dryRun {
-			continue
-		}
-		sctx, cancel := context.WithTimeout(ctx, reserveStop)
-		out, err := a.runExt(sctx, nil, "paseo", "agent", "stop", ag.ID)
-		cancel()
-		if err != nil {
-			rep.Errors = append(rep.Errors, fmt.Sprintf("interrupting %s: %v: %s", ag.ID, err, clipLine(out, 200)))
-			continue
-		}
-		paused[ag.ID] = true
-		h := reserveHeld{Paseo: ag.ID, Title: rec.Title, Account: ag.Seat.Account, Why: reach.Why, At: now}
-		if i, ok := held[ag.ID]; ok {
-			st.Held[i] = h
-		} else {
-			held[ag.ID] = len(st.Held)
-			st.Held = append(st.Held, h)
-		}
-	}
-
-	// Resume the held agents whose account is clear.
-	var keep []reserveHeld
-	for _, h := range st.Held {
-		if paused[h.Paseo] {
-			keep = append(keep, h)
-			continue
-		}
-		ag, ok := agents[h.Paseo]
-		rec, have := records[h.Paseo]
-		switch {
-		case !ok || !have || ag.Archived || rec.ArchivedAt != nil:
-			rep.Dropped = append(rep.Dropped, h.Paseo) // gone
-			continue
-		case rec.LastStatus == "running" || heldPromptedSince(rec, h.At):
-			rep.Dropped = append(rep.Dropped, h.Paseo) // it ran again: someone else resumed it
-			continue
-		case ag.Seat == nil || ag.Seat.Verdict != "usable" || rep.Reached[ag.Seat.Account].Why != "":
-			keep = append(keep, h) // its account is not clear yet
-			continue
-		case ag.AutoContinue == nil || !ag.AutoContinue.Enabled:
-			h.Waiting = true
-			keep = append(keep, h)
-			continue
-		}
-		rep.Resumed = append(rep.Resumed, h.Paseo)
-		if dryRun {
-			continue
-		}
-		if err := a.reserveResume(ctx, h, ag, rec, now); err != nil {
-			rep.Errors = append(rep.Errors, fmt.Sprintf("resuming %s: %v", h.Paseo, err))
-			keep = append(keep, h)
-		}
-	}
-	sort.SliceStable(keep, func(i, j int) bool { return keep[i].At.Before(keep[j].At) })
-	rep.Held = keep
-	if dryRun {
-		return rep, nil
-	}
-	st.Held = keep
-	return rep, a.saveReserve(st)
+	return err
 }
 
-// reserveHolds is the accounts past their reserve as agent-quotas holds, so
-// its auto-continue does not resume a stopped agent onto one.
-func reserveHolds(reached map[string]reserveReach) []keeper.Hold {
-	holds := []keeper.Hold{}
-	for id, r := range reached {
-		h := keeper.Hold{Account: id, Why: "quota reserve: " + r.Why}
-		if !r.Until.IsZero() {
-			until := r.Until
-			h.Until = &until
-		}
-		holds = append(holds, h)
-	}
-	sort.Slice(holds, func(i, j int) bool { return holds[i].Account < holds[j].Account })
-	return holds
-}
-
-// holdsUnsupported: an agent-quotas from before holds.
-func holdsUnsupported(err error) bool {
+// reserveUnsupported: an agent-quotas from before it kept the reserve.
+func reserveUnsupported(err error) bool {
 	var api keeper.APIError
 	return errors.As(err, &api) && (api.Status == http.StatusNotFound || api.Status == http.StatusMethodNotAllowed)
 }
 
-// heldPromptedSince reports whether an agent got a new turn after at.
-func heldPromptedSince(rec ident.PaseoAgent, at time.Time) bool {
-	t, err := time.Parse(time.RFC3339Nano, rec.LastUserMessageAt)
-	return err == nil && t.After(at.Add(time.Second))
-}
-
-// reserveResume tells a held agent to carry on, restarting a Codex agent
-// first when agent-quotas now seats it on another account (rotation moved
-// its login), so its process loads that login.
-func (a *App) reserveResume(ctx context.Context, h reserveHeld, ag keeper.Agent, rec ident.PaseoAgent, now time.Time) error {
-	if strings.HasPrefix(ag.Seat.Account, "codex:") && ag.Seat.Account != h.Account {
-		rctx, cancel := context.WithTimeout(ctx, rotationReloadWait)
-		out, err := a.runExt(rctx, nil, "paseo", "agent", "reload", h.Paseo)
-		cancel()
+// reserveNow reads what stands on this machine.
+func (a *App) reserveNow(ctx context.Context) reserveReport {
+	rep := reserveReport{Reached: map[string]keeper.ReserveReached{}, Held: []reserveHeld{}, Host: a.Host}
+	err := func() error {
+		specs, err := a.reserveSpecs()
 		if err != nil {
-			return fmt.Errorf("restarting it: %v: %s", err, clipLine(out, 200))
+			return err
 		}
-	}
-	data := quotaPromptData{ID: h.Paseo, Title: rec.Title, Cwd: rec.Cwd, Parent: rec.Parent(), Nodes: []promptNode{}, Auto: true}
-	if data.Title == "" {
-		data.Title = "untitled"
-	}
-	data.Reserve = h.Account + ": " + h.Why
-	data.Recheck = data.Parent != "" && now.Sub(h.At) > rotationResumeWithin
-	text, err := prompts.Render(a.promptsDir(), "resume-agent.md", data)
-	if err != nil {
+		rep.Value = reserve.Format(specs)
+		client, err := a.keeperClient()
+		if err != nil {
+			return err
+		}
+		kept, err := client.Reserve(ctx)
+		if err != nil {
+			return err
+		}
+		if kept.Reached != nil {
+			rep.Reached = kept.Reached
+		}
+		pauses, err := client.Pauses(ctx)
+		for _, p := range pauses {
+			if p.Why == keeper.PausedByReserve {
+				rep.Held = append(rep.Held, reserveHeld{Paseo: p.Agent, Title: p.Title, Account: p.Account,
+					Why: strings.TrimPrefix(p.Detail, p.Account+": "), At: p.At, Waiting: p.Waiting})
+			}
+		}
 		return err
+	}()
+	if err != nil {
+		rep.Error = err.Error()
 	}
-	return a.paseoSend(ctx, h.Paseo, text)
+	return rep
 }
 
-// deskLockDir takes a desk lock, making the desk directory first.
-func (a *App) deskLockDir(name string) (func(), error) {
-	if err := os.MkdirAll(a.Home, 0o700); err != nil {
-		return nil, err
-	}
-	return a.deskLock(name)
-}
-
-// reserveLoop runs a pass every minute.
+// reserveLoop sends the setting now and every minute, which also brings a
+// change of it to agent-quotas.
 func (s *server) reserveLoop(ctx context.Context) {
 	tick := time.NewTicker(reserveEvery)
 	defer tick.Stop()
+	said := ""
 	for {
+		app, _, _ := s.userApp()
+		pctx, cancel := context.WithTimeout(ctx, reserveEvery)
+		err := app.sendReserve(pctx)
+		cancel()
+		now := ""
+		if err != nil && !errors.Is(err, keeper.ErrUnavailable) && ctx.Err() == nil {
+			now = err.Error()
+		}
+		if now != "" && now != said {
+			fmt.Fprintf(s.logger, "agent-desk: quota reserve: %s\n", now)
+		}
+		said = now
 		select {
 		case <-ctx.Done():
 			return
 		case <-tick.C:
 		}
-		app, _, _ := s.userApp()
-		pctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
-		rep, err := app.reservePass(pctx, false)
-		cancel()
-		if err != nil && !errors.Is(err, keeper.ErrUnavailable) {
-			fmt.Fprintf(s.logger, "agent-desk: quota reserve: %v\n", err)
-			continue
-		}
-		for _, id := range rep.Paused {
-			if acc := reserveAccountOf(rep, id); acc != "" {
-				fmt.Fprintf(s.logger, "agent-desk: quota reserve: paused %s on %s (%s)\n", id, acc, rep.Reached[acc].Why)
-			}
-		}
-		for _, id := range rep.Resumed {
-			fmt.Fprintf(s.logger, "agent-desk: quota reserve: resumed %s\n", id)
-		}
-		for _, e := range rep.Errors {
-			fmt.Fprintf(s.logger, "agent-desk: quota reserve: %s\n", e)
-		}
-		if len(rep.Paused)+len(rep.Resumed) > 0 {
-			s.expireQuota()
-		}
 	}
 }
 
-// apiReserve is GET api/reserve: what a pass would do now on this machine
-// (accounts past their reserve, the agents held), for the Settings page.
+// apiReserve is GET api/reserve, for the Settings page.
 func (s *server) apiReserve(w http.ResponseWriter, r *http.Request) {
 	app, _, _ := s.userApp()
 	ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
 	defer cancel()
-	rep, err := app.reservePass(ctx, true)
-	out := map[string]any{"value": reserve.Format(rep.Specs), "reached": rep.Reached, "held": rep.Held, "host": app.Host}
-	if err != nil {
-		out["error"] = err.Error()
-	}
-	writeJSON(w, out)
+	writeJSON(w, app.reserveNow(ctx))
 }
 
-func reserveAccountOf(rep reserveReport, id string) string {
-	for _, h := range rep.Held {
-		if h.Paseo == id {
-			return h.Account
-		}
-	}
-	return ""
-}
-
-// cmdQuotaReserve is `agent-desk quota reserve [--dry-run] [--format json]`:
-// one pass now, and what stands.
+// cmdQuotaReserve is `agent-desk quota reserve [--format json]`: what the
+// reserve keeps, which accounts are past it and whom it paused.
 func (a *App) cmdQuotaReserve(args []string) error {
-	o, err := parse(args, []string{"dry-run"}, []string{"format"}, 0, 0)
+	o, err := parse(args, nil, []string{"format"}, 0, 0)
 	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	rep, err := a.reservePass(ctx, o.bools["dry-run"])
-	if err != nil {
-		return err
-	}
+	rep := a.reserveNow(ctx)
 	if o.vals["format"] == "json" {
 		return json.NewEncoder(a.Stdout).Encode(rep)
 	}
-	if len(rep.Specs) == 0 {
+	if rep.Value == "off" {
 		fmt.Fprintln(a.Stdout, "No account keeps a reserve (setting quota.reserve is off).")
-	} else {
-		fmt.Fprintln(a.Stdout, "Reserve:", reserve.Format(rep.Specs))
+	} else if rep.Value != "" {
+		fmt.Fprintln(a.Stdout, "Reserve:", rep.Value)
 	}
 	var ids []string
 	for id := range rep.Reached {
@@ -484,30 +200,15 @@ func (a *App) cmdQuotaReserve(args []string) error {
 		}
 		fmt.Fprintf(a.Stdout, "%s is past its reserve: %s%s\n", id, r.Why, back)
 	}
-	verb := func(done, would string) string {
-		if o.bools["dry-run"] {
-			return would
-		}
-		return done
-	}
-	if len(rep.Read) > 0 {
-		fmt.Fprintf(a.Stdout, "Read again (near the line): %s\n", strings.Join(rep.Read, " "))
-	}
-	if len(rep.Paused) > 0 {
-		fmt.Fprintf(a.Stdout, "%s %d agents: %s\n", verb("Paused", "Would pause"), len(rep.Paused), strings.Join(rep.Paused, " "))
-	}
-	if len(rep.Resumed) > 0 {
-		fmt.Fprintf(a.Stdout, "%s %d agents: %s\n", verb("Resumed", "Would resume"), len(rep.Resumed), strings.Join(rep.Resumed, " "))
-	}
 	for _, h := range rep.Held {
 		state := "until its account is clear"
 		if h.Waiting {
 			state = "its account is clear; auto-continue is off, so it waits for you"
 		}
-		fmt.Fprintf(a.Stdout, "Held: %s %s on %s since %s, %s\n", h.Paseo, h.Title, h.Account, h.At.Local().Format("15:04"), state)
+		fmt.Fprintf(a.Stdout, "Paused: %s %s on %s since %s, %s\n", h.Paseo, h.Title, h.Account, h.At.Local().Format("15:04"), state)
 	}
-	for _, e := range rep.Errors {
-		fmt.Fprintln(a.Stderr, e)
+	if rep.Error != "" {
+		return errors.New(rep.Error)
 	}
 	return nil
 }

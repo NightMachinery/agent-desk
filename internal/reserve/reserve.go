@@ -119,16 +119,19 @@ func (s Set) For(id, machine, app, window string, now time.Time) (Entry, bool) {
 	return best, found
 }
 
-// On is the set as a machine's own agents see it: Pct of an account's window.
-func (s Set) On(machine string, now time.Time) Shares {
-	return func(id, window string) float64 {
-		e, _ := s.For(id, machine, "", window, now)
-		return e.Pct
+// Agents is the entries that count for a machine's own agents now, the most
+// specific first: the first that matches an account's window is the one For
+// picks.
+func (s Set) Agents(machine string, now time.Time) []Entry {
+	out := []Entry{}
+	for _, e := range s {
+		if e.App == "" && (e.Machine == "" || e.Machine == machine) && (e.Until.IsZero() || now.Before(e.Until)) {
+			out = append(out, e)
+		}
 	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].rank() > out[j].rank() })
+	return out
 }
-
-// Shares is the share kept of an account's window, 0 for none.
-type Shares func(id, window string) float64
 
 // Parse reads the setting's value.
 func Parse(value string) (Set, error) {

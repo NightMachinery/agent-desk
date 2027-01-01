@@ -72,13 +72,13 @@ func (a *App) codexQuotas(ctx context.Context) map[string]CodexQuota {
 	if err != nil {
 		return nil
 	}
-	specs, _ := a.reserveSpecs()
-	return codexQuotasOf(accounts, reserveReached(specs.On(a.Host, a.Now()), accounts, a.Now()))
+	kept, _ := client.Reserve(ctx)
+	return codexQuotasOf(accounts, kept.Reached)
 }
 
 // codexQuotasOf is each account's quota; one past its reserve (reached)
 // is blocked until the window resets, so rotation leaves it.
-func codexQuotasOf(accounts []keeper.Account, reached map[string]reserveReach) map[string]CodexQuota {
+func codexQuotasOf(accounts []keeper.Account, reached map[string]keeper.ReserveReached) map[string]CodexQuota {
 	out := map[string]CodexQuota{}
 	for _, acc := range accounts {
 		alias, ok := strings.CutPrefix(acc.ID, "codex:")

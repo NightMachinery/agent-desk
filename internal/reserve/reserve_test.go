@@ -12,7 +12,10 @@ func TestParse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	on := set.On("mb2", now)
+	on := func(id, window string) float64 {
+		e, _ := set.For(id, "mb2", "", window, now)
+		return e.Pct
+	}
 	for _, c := range []struct {
 		id, window string
 		pct        float64
@@ -65,6 +68,34 @@ func TestTheMostSpecificEntryCounts(t *testing.T) {
 	} {
 		if e, _ := set.For(c.id, c.machine, c.app, c.window, c.at); e.Pct != c.pct {
 			t.Errorf("%+v: got %v from %s", c, e.Pct, e.Name())
+		}
+	}
+}
+
+// Agents lists what For picks for a machine's own agents, in the order that
+// makes the first match the one that counts.
+func TestAgentsIsForInOrder(t *testing.T) {
+	set, err := Parse("codex:all=20 codex:all/5h=10 codex:plus=35 codex:plus@scion=30 codex:all@mb2/weekly=40 " +
+		"codex:plus@mb2.bot=0 codex:plus/weekly=3~2026-12-26T13:00Z codex:cis=50~2026-12-26T11:00Z")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, machine := range []string{"mb2", "scion"} {
+		list := set.Agents(machine, now)
+		for _, id := range []string{"codex:cis", "codex:plus", "claude:work"} {
+			for _, window := range []string{"5h", "weekly"} {
+				want, _ := set.For(id, machine, "", window, now)
+				var got Entry
+				for _, e := range list {
+					if (e.ID == id || e.ID == "codex:all" && id != "claude:work") && (e.Window == "" || e.Window == window) {
+						got = e
+						break
+					}
+				}
+				if got != want {
+					t.Errorf("%s %s on %s: first match %s, want %s", id, window, machine, got, want)
+				}
+			}
 		}
 	}
 }

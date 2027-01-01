@@ -2,7 +2,6 @@ package cli
 
 import (
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -11,219 +10,116 @@ import (
 	"time"
 
 	"github.com/NightMachinery/agent-desk/internal/keeper"
-	"github.com/NightMachinery/agent-desk/internal/reserve"
 )
 
 func pct(f float64) *float64 { return &f }
 
-func TestReserveReached(t *testing.T) {
-	now := time.Unix(4000000000, 0)
-	later, past := pct(4000003600), pct(3999999000)
-	set, _ := reserve.Parse("claude:work, codex:a/weekly=20")
-	specs := set.On("mb2", now)
-	accounts := []keeper.Account{
-		{ID: "claude:work", Windows: []keeper.Window{
-			{Window: "5h", Scope: "account", UsedPercent: pct(91), ResetsAt: later},
-			{Window: "weekly", Scope: "model", UsedPercent: pct(99), ResetsAt: later}, // one model's: not the account's
-		}},
-		{ID: "codex:a", Windows: []keeper.Window{
-			{Window: "5h", Scope: "account", UsedPercent: pct(95), ResetsAt: later},    // no reserve on 5h
-			{Window: "weekly", Scope: "account", UsedPercent: pct(81), ResetsAt: past}, // reset since the reading
-		}},
-		{ID: "claude:default", Windows: []keeper.Window{{Window: "5h", Scope: "account", UsedPercent: pct(99), ResetsAt: later}}},
-	}
-	got := reserveReached(specs, accounts, now)
-	if len(got) != 1 || got["claude:work"].Why != "5h at 91%, past the 10% kept" || got["claude:work"].Until.Unix() != 4000003600 {
-		t.Fatalf("reached: %+v", got)
-	}
-	accounts[0].Windows[0].UsedPercent = pct(86)
-	accounts[0].FetchedAt = pct(4000000000 - 120)
-	accounts[1].FetchedAt = pct(4000000000 - 10) // read just now
-	if near := reserveNearing(specs, accounts, nil, now); len(near) != 1 || near[0] != "claude:work" {
-		t.Fatalf("nearing: %v", near)
-	}
-}
-
-// reserveFixture: the setting keeps 10% of claude:work; one agent runs on
-// it, another on claude:default.
-type reserveFixture struct {
-	h        *harness
-	used     float64 // claude:work's 5h window
-	seat     map[string]string
-	auto     bool
-	refresh  []string
-	onWork   string
-	onOther  string
-	statuses map[string]string
-	fetched  time.Time     // when agent-quotas read the accounts
-	holds    []keeper.Hold // the last holds sent
-	// reserved keeps a reserve; other does not.
-	reserved, other string
-}
-
-func newReserveFixture(t *testing.T) *reserveFixture {
-	t.Helper()
+// The server hands agent-quotas the entries that count on this machine, the
+// most specific first, and the page shows what came of them.
+func TestReserveIsSentAndShown(t *testing.T) {
 	h := newHarness(t)
-	f := &reserveFixture{h: h, used: 92, auto: true,
-		onWork: "77777777-0000-4000-8000-00000000000a", onOther: "77777777-0000-4000-8000-00000000000b"}
-	f.fetched, f.reserved, f.other = h.now, "claude:work", "claude:default"
-	f.seat = map[string]string{f.onWork: "claude:work", f.onOther: "claude:default"}
-	f.statuses = map[string]string{f.onWork: "running", f.onOther: "running"}
-	f.records()
+	var sent []keeper.ReserveEntry
+	status := 200
 	socket := fakeKeeperSocket(t, func(w http.ResponseWriter, r *http.Request) {
-		reset := float64(h.now.Add(2 * time.Hour).Unix())
-		fetched := float64(f.fetched.Unix())
 		switch {
-		case r.Method == "POST" && r.URL.Path == "/v1/refresh":
-			var body struct{ IDs []string }
+		case r.Method == "PUT" && r.URL.Path == "/v1/reserve" && status != 200:
+			http.Error(w, `{"error":"no"}`, status)
+		case r.Method == "PUT" && r.URL.Path == "/v1/reserve":
+			var body keeper.Reserve
 			_ = json.NewDecoder(r.Body).Decode(&body)
-			f.refresh = append(f.refresh, body.IDs...)
+			sent = body.Entries
 			w.Write([]byte(`{}`))
-		case r.Method == "PUT" && r.URL.Path == "/v1/holds":
-			var body struct{ Holds []keeper.Hold }
-			_ = json.NewDecoder(r.Body).Decode(&body)
-			f.holds = body.Holds
-			w.Write([]byte(`{}`))
-		case r.URL.Path == "/v1/accounts":
-			fmt.Fprintf(w, `{"accounts":[{"id":%q,"verdict":"usable","fetched_at":%v,"windows":[{"window":"5h","scope":"account","used_percent":%v,"resets_at":%v}]},`+
-				`{"id":%q,"verdict":"usable","fetched_at":%v,"windows":[{"window":"5h","scope":"account","used_percent":95,"resets_at":%v}]}]}`,
-				f.reserved, fetched, f.used, reset, f.other, fetched, reset)
-		case r.URL.Path == "/v1/agents":
-			var ags []string
-			for _, id := range []string{f.onWork, f.onOther} {
-				ags = append(ags, fmt.Sprintf(`{"id":%q,"status":%q,"seat":{"account":%q,"verdict":"usable"},"auto_continue":{"enabled":%v}}`,
-					id, f.statuses[id], f.seat[id], f.auto))
-			}
-			fmt.Fprintf(w, `{"keeper_enabled":true,"agents":[%s]}`, strings.Join(ags, ","))
+		case r.URL.Path == "/v1/reserve":
+			w.Write([]byte(`{"reached":{"claude:work":{"why":"5h at 92%, past the 15% kept","until":"2026-12-26T14:00:00Z"}}}`))
+		case r.URL.Path == "/v1/pauses":
+			w.Write([]byte(`{"paused":[
+				{"agent":"a1","title":"Work agent","why":"reserve","account":"claude:work","detail":"claude:work: 5h at 92%, past the 15% kept","at":"2026-12-26T12:00:00Z","until":{"clear":true},"waiting":true},
+				{"agent":"a2","title":"Mine","why":"user","at":"2026-12-26T12:00:00Z","until":{"window":"weekly"}}]}`))
 		default:
 			http.NotFound(w, r)
 		}
 	})
-	writeConfig(t, h, fmt.Sprintf("[keeper]\nsocket = %q\n", socket))
-	h.respond = func(name string, args []string) (string, error) { return "{}", nil }
-	h.ok(nil, "", "pref", "set", "quota.reserve", "claude:work")
-	return f
-}
-
-func (f *reserveFixture) records() {
-	f.h.t.Helper()
-	for id, title := range map[string]string{f.onWork: "Work agent", f.onOther: "Other agent"} {
-		rec := map[string]any{"id": id, "title": title, "provider": "claude", "labels": map[string]string{},
-			"lastStatus": f.statuses[id], "lastUserMessageAt": f.h.now.Add(-time.Hour).UTC().Format(time.RFC3339Nano)}
-		b, _ := json.Marshal(rec)
-		dir := filepath.Join(f.h.paseo, "agents", "Users-example-code")
-		must(f.h.t, os.MkdirAll(dir, 0o755))
-		must(f.h.t, os.WriteFile(filepath.Join(dir, id+".json"), b, 0o644))
+	writeConfig(t, h, "[keeper]\nsocket = \""+socket+"\"\n")
+	app := func() *App { a, _, _ := h.app(nil, ""); return a }
+	host := app().Host
+	h.ok(nil, "", "pref", "set", "quota.reserve", "codex:all=5, claude:work=15, claude:work/weekly=20, codex:a@"+host+"=7~2099-01-01T00:00Z, codex:a@elsewhere=9, codex:a@"+host+".bot=1, codex:b=3~2020-01-01T00:00Z")
+	must(t, app().sendReserve(t.Context()))
+	var got []string
+	for _, e := range sent {
+		x := e.Account + "/" + e.Window + "=" + trimFloat(e.Percent)
+		if e.Until != nil {
+			x += "~"
+		}
+		got = append(got, x)
 	}
+	if want := "codex:a/=7~ claude:work/weekly=20 claude:work/=15 codex:all/=5"; strings.Join(got, " ") != want {
+		t.Fatalf("sent %q, want %q", strings.Join(got, " "), want)
+	}
+
+	out := h.ok(nil, "", "quota", "reserve")
+	if !strings.Contains(out, "claude:work is past its reserve: 5h at 92%, past the 15% kept, clear at") ||
+		!strings.Contains(out, "Paused: a1 Work agent on claude:work") || !strings.Contains(out, "auto-continue is off, so it waits for you") || strings.Contains(out, "a2") {
+		t.Fatalf("shown: %s", out)
+	}
+	rep := app().reserveNow(t.Context())
+	if len(rep.Held) != 1 || rep.Held[0].Why != "5h at 92%, past the 15% kept" || rep.Error != "" {
+		t.Fatalf("%+v", rep)
+	}
+
+	// An agent-quotas from before it kept the reserve: said, unless there is
+	// nothing to keep.
+	status = 404
+	if err := app().sendReserve(t.Context()); err == nil || !strings.Contains(err.Error(), "too old") {
+		t.Fatal(err)
+	}
+	h.ok(nil, "", "pref", "set", "quota.reserve", "off")
+	must(t, app().sendReserve(t.Context()))
 }
 
-func (f *reserveFixture) calls(sub string) int {
-	n := 0
-	for _, c := range *f.h.calls {
-		if strings.Contains(c, sub) {
-			n++
+func trimFloat(f float64) string { b, _ := json.Marshal(f); return string(b) }
+
+// What agent-quotas sends an agent whose pause ends.
+func TestPromptResume(t *testing.T) {
+	h := newHarness(t)
+	const child, lead = "77777777-0000-4000-8000-00000000000a", "77777777-0000-4000-8000-00000000000b"
+	dir := filepath.Join(h.paseo, "agents", "proj")
+	must(t, os.MkdirAll(dir, 0o755))
+	for id, labels := range map[string]string{child: `{"paseo.parent-agent-id":"` + lead + `"}`, lead: `{}`} {
+		must(t, os.WriteFile(filepath.Join(dir, id+".json"), []byte(`{"id":"`+id+`","title":"T","provider":"claude","labels":`+labels+`}`), 0o644))
+	}
+	ago := func(d time.Duration) string { return h.now.Add(-d).UTC().Format(time.RFC3339) }
+	for _, c := range []struct {
+		name        string
+		args        []string
+		has, hasNot []string
+	}{
+		{"reserve", []string{lead, "--why", "reserve", "--since", ago(time.Hour), "--detail", "claude:work: 5h at 92%", "--because", "your account has room again"},
+			[]string{"kept for the user (claude:work: 5h at 92%)", "Auto-continue is on for you"}, []string{"your parent agent", "paused you"}},
+		{"reserve, by hand", []string{lead, "--why", "reserve", "--since", ago(time.Hour), "--detail", "claude:work: 5h at 92%"},
+			[]string{"The user asked you to resume."}, []string{"Auto-continue"}},
+		{"user", []string{lead, "--why", "user", "--since", ago(time.Hour), "--because", "your account's weekly limit has reset"},
+			[]string{"the user paused you on ", "that pause has ended: your account's weekly limit has reset."}, []string{"usage limit.", "Auto-continue", "your last turn stopped"}},
+		{"user, by hand", []string{lead, "--why", "user", "--since", ago(time.Hour)}, []string{"and now you are resumed."}, []string{"has ended"}},
+		{"a child, later", []string{child, "--why", "user", "--since", ago(time.Hour)}, []string{"your parent agent, " + lead}, nil},
+		{"a child, soon", []string{child, "--why", "reserve", "--since", ago(time.Minute)}, nil, []string{"your parent agent"}},
+	} {
+		out := h.ok(nil, "", append([]string{"prompt", "resume"}, c.args...)...)
+		if !strings.HasPrefix(out, "Continue: ") {
+			t.Errorf("%s: starts %q", c.name, out)
+		}
+		for _, s := range c.has {
+			if !strings.Contains(out, s) {
+				t.Errorf("%s: no %q in %s", c.name, s, out)
+			}
+		}
+		for _, s := range c.hasNot {
+			if strings.Contains(out, s) {
+				t.Errorf("%s: has %q: %s", c.name, s, out)
+			}
 		}
 	}
-	return n
-}
-
-// Past the reserve, the agent on the account is interrupted and held; the
-// other is left; once the window resets, the held one is told to carry on.
-func TestReservePauseAndResume(t *testing.T) {
-	f := newReserveFixture(t)
-	h := f.h
-
-	out := h.ok(nil, "", "quota", "reserve", "--dry-run")
-	if !strings.Contains(out, "claude:work is past its reserve: 5h at 92%, past the 10% kept") || !strings.Contains(out, "Would pause 1 agents: "+f.onWork) {
-		t.Fatalf("dry run: %s", out)
-	}
-	if f.calls("paseo agent stop") != 0 {
-		t.Fatal("a dry run interrupted an agent")
-	}
-	if f.holds != nil {
-		t.Fatalf("a dry run sent holds: %+v", f.holds)
-	}
-	out = h.ok(nil, "", "quota", "reserve")
-	if !strings.Contains(out, "Paused 1 agents: "+f.onWork) || f.calls("paseo agent stop "+f.onWork) != 1 || f.calls("paseo agent stop "+f.onOther) != 0 {
-		t.Fatalf("pass: %s\n%v", out, *h.calls)
-	}
-	// agent-quotas' auto-continue is told to leave the account alone until
-	// the window resets.
-	if len(f.holds) != 1 || f.holds[0].Account != "claude:work" || f.holds[0].Until == nil || !f.holds[0].Until.Equal(h.now.Add(2*time.Hour).Truncate(time.Second)) {
-		t.Fatalf("holds: %+v", f.holds)
-	}
-
-	// Interrupted, it is idle; the account is still past: it stays held.
-	f.statuses[f.onWork] = "idle"
-	f.records()
-	if out = h.ok(nil, "", "quota", "reserve"); !strings.Contains(out, "Held: "+f.onWork+" Work agent on claude:work") || f.calls("paseo send") != 0 {
-		t.Fatalf("still past: %s", out)
-	}
-
-	// The window reset: it resumes, told why it stopped.
-	f.used = 3
-	if out = h.ok(nil, "", "quota", "reserve"); !strings.Contains(out, "Resumed 1 agents: "+f.onWork) || strings.Contains(out, "Held:") {
-		t.Fatalf("clear: %s", out)
-	}
-	if f.holds == nil || len(f.holds) != 0 {
-		t.Fatalf("holds after the reset: %+v", f.holds)
-	}
-	if f.calls("paseo send --no-wait --json "+f.onWork+" Continue: your last turn stopped because the desk interrupted it") != 1 || f.calls("paseo agent reload") != 0 {
-		t.Fatalf("calls: %v", *h.calls)
-	}
-}
-
-// With auto-continue off, a held agent whose account is clear waits for the
-// user; one that ran again meanwhile is dropped.
-func TestReserveWaitsAndDrops(t *testing.T) {
-	f := newReserveFixture(t)
-	h := f.h
-	f.auto = false
-	h.ok(nil, "", "quota", "reserve")
-	f.statuses[f.onWork] = "idle"
-	f.records()
-	f.used = 3
-	if out := h.ok(nil, "", "quota", "reserve"); !strings.Contains(out, "auto-continue is off, so it waits for you") || f.calls("paseo send") != 0 {
-		t.Fatalf("waiting: %s", out)
-	}
-	f.statuses[f.onWork] = "running"
-	f.records()
-	if out := h.ok(nil, "", "quota", "reserve"); strings.Contains(out, "Held:") {
-		t.Fatalf("not dropped: %s", out)
-	}
-}
-
-// Near its line, an account is read again every pass.
-func TestReserveReadsNearTheLine(t *testing.T) {
-	f := newReserveFixture(t)
-	f.used = 86
-	f.fetched = f.h.now.Add(-2 * time.Minute)
-	f.h.ok(nil, "", "quota", "reserve")
-	if len(f.refresh) != 1 || f.refresh[0] != "claude:work" || f.calls("paseo agent stop") != 0 {
-		t.Fatalf("refresh %v calls %v", f.refresh, *f.h.calls)
-	}
-}
-
-// A Codex agent held on a and seated on b afterwards (rotation moved the
-// login) is restarted, to load b's login, then resumed, though a is still
-// past its reserve.
-func TestReserveCodexMovedAccount(t *testing.T) {
-	f := newReserveFixture(t)
-	h := f.h
-	f.reserved, f.other = "codex:a", "codex:b"
-	f.seat[f.onWork], f.seat[f.onOther] = "codex:a", "codex:b"
-	h.ok(nil, "", "pref", "set", "quota.reserve", "codex:a")
-	if out := h.ok(nil, "", "quota", "reserve"); !strings.Contains(out, "Paused 1 agents: "+f.onWork) {
-		t.Fatalf("pass: %s", out)
-	}
-	f.statuses[f.onWork] = "idle"
-	f.records()
-	f.seat[f.onWork] = "codex:b"
-	if out := h.ok(nil, "", "quota", "reserve"); !strings.Contains(out, "Resumed 1 agents: "+f.onWork) {
-		t.Fatalf("moved: %s", out)
-	}
-	if f.calls("paseo agent reload "+f.onWork) != 1 || f.calls("paseo send --no-wait --json "+f.onWork) != 1 {
-		t.Fatalf("calls: %v", *h.calls)
+	if _, _, code := h.run(nil, "", "prompt", "resume", lead, "--why", "other", "--since", ago(time.Hour)); code == 0 {
+		t.Error("accepted another reason")
 	}
 }
 
@@ -231,7 +127,7 @@ func TestReserveCodexMovedAccount(t *testing.T) {
 func TestCodexQuotaReserve(t *testing.T) {
 	until := time.Unix(4000003600, 0)
 	q := codexQuotasOf([]keeper.Account{{ID: "codex:a", Verdict: "usable"}, {ID: "codex:b", Verdict: "usable"}},
-		map[string]reserveReach{"codex:a": {Why: "5h at 91%, past the 10% kept", Until: until}})
+		map[string]keeper.ReserveReached{"codex:a": {Why: "5h at 91%, past the 10% kept", Until: until}})
 	if a := q["a"]; a.Verdict != "blocked" || a.Reserve == "" || *a.AvailableAt != 4000003600 || q["b"].Verdict != "usable" {
 		t.Fatalf("quotas: %+v", q)
 	}

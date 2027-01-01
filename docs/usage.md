@@ -2265,25 +2265,31 @@ window's last. It does not matter who used the rest. The global Settings page ha
 are past their reserve and which agents are paused. For the Codex accounts,
 the Codex page (`SPC o c`) sets the same with a number for each.
 
-Each machine's desk server checks once a minute:
+agent-quotas does the watching: each machine's desk server sends it the
+entries that count there, every minute, and it checks once a minute and when
+they change:
 
 - **Pause.** A running agent on an account past its reserve is interrupted
-  (`paseo agent stop`) and held. An interrupt records no error, so it is
+  (`paseo agent stop`) and paused. An interrupt records no error, so it is
   not listed under Stopped by an error.
-- **Move (Codex).** With `codex.rotation` on, rotation takes the account
+- **Move (Codex).** With `codex.rotation` on, the desk takes the account
   for spent ("reserve reached") and switches to one below its reserve;
-  the held agents are restarted on it and resumed.
-- **Resume.** Once the account is clear again (the window reset), a held
-  agent with auto-continue on is told to carry on, and why it stopped; a
-  subagent held over 15 minutes checks with its parent first. One with
+  the paused agents are restarted on it and resumed.
+- **Resume.** Once the account it is on has room again (the window reset), a
+  paused agent with auto-continue on is told to carry on, and why it stopped;
+  a subagent paused over 15 minutes checks with its parent first. One with
   auto-continue off stays paused until you resume it.
 
 An account within 5 points of its line is read again every minute, so an
-agent overshoots it by little. Each check also tells agent-quotas which
-accounts are past their reserve, so its auto-continue does not resume an
-agent stopped at its limit onto one; it waits for the reserve to clear like
-the held agents. Your own sessions outside Paseo are never held.
-`agent-desk quota reserve [--dry-run]` runs one check now.
+agent overshoots it by little. agent-quotas' auto-continue resumes nobody
+onto an account past its reserve. Your own sessions outside Paseo are never
+paused. The reserve also holds while the desk is not running: agent-quotas
+keeps what it was last sent for a day. `agent-desk quota reserve` shows what
+stands on this machine.
+
+agent-quotas asks the desk what to tell an agent whose pause ends, with
+`"paseo": {"desk_command": "agent-desk"}` in its configuration
+(`agent-quotas config path`); without it, it uses a shorter text of its own.
 
 ### Auto-continue defaults
 

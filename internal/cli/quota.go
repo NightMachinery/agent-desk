@@ -266,9 +266,12 @@ type quotaPromptData struct {
 	// Recheck: it stopped a while ago, and its parent (Parent) may have
 	// moved on; it asks the parent before going on.
 	Recheck bool
-	// Reserve: the desk paused it to keep an account's reserve
-	// (reserve.go); the account and why.
+	// Reserve: it was paused to keep an account's reserve (reserve.go); the
+	// account and why.
 	Reserve string
+	// Paused: the user paused it then; Ended, what ended that pause, ""
+	// when someone did.
+	Paused, Ended string
 }
 
 // promptNode is a desk node in a prompt: its path, and the join arguments
