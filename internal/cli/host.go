@@ -123,7 +123,7 @@ func (a *App) tailnetName(ctx context.Context, ts string) string {
 }
 
 func (a *App) cmdHost(args []string) error {
-	o, err := parse(args, []string{"stop"}, nil, 0, 0)
+	o, err := parse(args, []string{"stop", "restart"}, nil, 0, 0)
 	if err != nil {
 		return err
 	}
@@ -141,6 +141,17 @@ func (a *App) cmdHost(args []string) error {
 	ts := tailscaleBin()
 	if o.bools["stop"] {
 		return a.hostStop(ctx, ts, port)
+	}
+	if o.bools["restart"] {
+		how, err := a.hostRestart(ctx, runtime.GOOS)
+		if err != nil {
+			return err
+		}
+		if !a.hostAnswers(listen) {
+			return fmt.Errorf("%s restarted, but nothing answers on http://%s/ yet; see %s", how, listen, filepath.Join(a.Home, "host.log"))
+		}
+		fmt.Fprintf(a.Stdout, "Restarted this desk's server (%s): http://%s/\n", how, listen)
+		return nil
 	}
 	if s, ok := a.deskServer(); ok {
 		fmt.Fprintf(a.Stdout, "This desk is hosted already: a desk server (pid %d) serves it on %s.\n", s.PID, s.Listen)
@@ -173,20 +184,8 @@ func (a *App) cmdHost(args []string) error {
 	if err != nil {
 		return err
 	}
-	health := "http://" + listen + "/api/health"
-	up := false
-	for range 50 {
-		if resp, err := http.Get(health); err == nil {
-			resp.Body.Close()
-			up = resp.StatusCode == http.StatusOK
-			if up {
-				break
-			}
-		}
-		time.Sleep(200 * time.Millisecond)
-	}
-	if !up && a.Exec == nil {
-		return fmt.Errorf("%s started, but nothing answers on %s yet; see %s", how, health, filepath.Join(a.Home, "host.log"))
+	if !a.hostAnswers(listen) {
+		return fmt.Errorf("%s started, but nothing answers on http://%s/api/health yet; see %s", how, listen, filepath.Join(a.Home, "host.log"))
 	}
 	fmt.Fprintf(a.Stdout, "Hosting this desk (%s): http://%s/\n", how, listen)
 	if port <= 0 || dns == "" {
@@ -197,6 +196,23 @@ func (a *App) cmdHost(args []string) error {
 	}
 	a.publish(ctx, ts, dns, port, listen)
 	return nil
+}
+
+// hostAnswers waits up to ten seconds for the server on listen to answer.
+func (a *App) hostAnswers(listen string) bool {
+	if a.Exec != nil { // a test: nothing was started
+		return true
+	}
+	for range 50 {
+		if resp, err := http.Get("http://" + listen + "/api/health"); err == nil {
+			resp.Body.Close()
+			if resp.StatusCode == http.StatusOK {
+				return true
+			}
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	return false
 }
 
 // publish makes tailscale serve https://dns:port/ from the desk server on
@@ -272,10 +288,8 @@ func (a *App) hostInstall(ctx context.Context, self string, serveArgs []string) 
 		if err := os.WriteFile(plist, []byte(launchdPlist(hostLabel, append([]string{self}, serveArgs...), env, logPath)), 0o644); err != nil {
 			return "", err
 		}
-		domain := "gui/" + strconv.Itoa(os.Getuid())
-		_, _ = a.runExt(ctx, nil, "launchctl", "bootout", domain+"/"+hostLabel)
-		if out, err := a.runExt(ctx, nil, "launchctl", "bootstrap", domain, plist); err != nil {
-			return "", fmt.Errorf("launchctl bootstrap: %v: %s", err, out)
+		if err := a.hostRegister(ctx, plist); err != nil {
+			return "", err
 		}
 		return "launchd agent " + hostLabel, nil
 	case "linux":
@@ -295,6 +309,53 @@ func (a *App) hostInstall(ctx context.Context, self string, serveArgs []string) 
 		return "systemd user service agent-desk-host", nil
 	}
 	return "", fmt.Errorf("host keeps the server running with launchd or systemd; on %s, run `agent-desk serve` under your own supervisor", runtime.GOOS)
+}
+
+// hostRegisterRetry is the wait between attempts to load the launch agent
+// (tests shorten it).
+var hostRegisterRetry = 2 * time.Second
+
+// hostRegister loads the launch agent at plist, in place of the one loaded.
+func (a *App) hostRegister(ctx context.Context, plist string) error {
+	domain := "gui/" + strconv.Itoa(os.Getuid())
+	_, _ = a.runExt(ctx, nil, "launchctl", "bootout", domain+"/"+hostLabel)
+	// bootout returns before launchd has let go of the job, and loading it
+	// fails until then; giving up would leave the desk without a server.
+	for try := 1; ; try++ {
+		out, err := a.runExt(ctx, nil, "launchctl", "bootstrap", domain, plist)
+		if err == nil {
+			return nil
+		}
+		if try == 6 || ctx.Err() != nil {
+			return fmt.Errorf("launchctl bootstrap: %v: %s", err, out)
+		}
+		time.Sleep(hostRegisterRetry)
+	}
+}
+
+// hostRestart runs the installed server anew, as after an update, and returns
+// how. On macOS it registers the launch agent again: launchd keeps the
+// signature of the program it registered and refuses an updated one, so
+// "launchctl kickstart" would leave the desk without a server.
+func (a *App) hostRestart(ctx context.Context, goos string) (string, error) {
+	notHosting := errors.New("this machine is not hosting its desk; run agent-desk host")
+	switch goos {
+	case "darwin":
+		plist := filepath.Join(a.Env.Home, "Library", "LaunchAgents", hostLabel+".plist")
+		if _, err := os.Stat(plist); err != nil {
+			return "", notHosting
+		}
+		return "launchd agent " + hostLabel, a.hostRegister(ctx, plist)
+	case "linux":
+		if _, err := os.Stat(filepath.Join(a.Env.Home, ".config", "systemd", "user", "agent-desk-host.service")); err != nil {
+			return "", notHosting
+		}
+		if out, err := a.runExt(ctx, nil, "systemctl", "--user", "restart", "agent-desk-host.service"); err != nil {
+			return "", fmt.Errorf("systemctl --user restart: %v: %s", err, out)
+		}
+		return "systemd user service agent-desk-host", nil
+	}
+	return "", fmt.Errorf("host keeps the server running with launchd or systemd; on %s, restart `agent-desk serve` with your own supervisor", goos)
 }
 
 func (a *App) hostStop(ctx context.Context, ts string, port int) error {

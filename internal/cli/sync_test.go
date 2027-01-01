@@ -248,6 +248,56 @@ func TestHostServiceFiles(t *testing.T) {
 	}
 }
 
+// A restart loads the launch agent again, as launchd refuses an updated
+// program under the old registration, and retries while launchd lets go.
+func TestHostRestart(t *testing.T) {
+	defer func(d time.Duration) { hostRegisterRetry = d }(hostRegisterRetry)
+	hostRegisterRetry = time.Millisecond
+	home := t.TempDir()
+	var ran []string
+	fail := 0
+	a := &App{Exec: func(_ context.Context, _ []byte, name string, args ...string) (string, error) {
+		ran = append(ran, name+" "+strings.Join(args, " "))
+		if args[0] == "bootstrap" && fail > 0 {
+			fail--
+			return "Bootstrap failed: 5: Input/output error", errors.New("exit status 5")
+		}
+		return "", nil
+	}}
+	a.Env.Home = home
+	ctx := context.Background()
+	for _, goos := range []string{"darwin", "linux"} {
+		if _, err := a.hostRestart(ctx, goos); err == nil || len(ran) != 0 {
+			t.Fatalf("%s: a restart without a server: %v, ran %v", goos, err, ran)
+		}
+	}
+	plist := filepath.Join(home, "Library", "LaunchAgents", hostLabel+".plist")
+	unit := filepath.Join(home, ".config", "systemd", "user", "agent-desk-host.service")
+	for _, p := range []string{plist, unit} {
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fail = 2
+	if _, err := a.hostRestart(ctx, "darwin"); err != nil {
+		t.Fatal(err)
+	}
+	if len(ran) != 4 || !strings.HasPrefix(ran[0], "launchctl bootout gui/") || !strings.HasSuffix(ran[3], " "+plist) {
+		t.Errorf("ran %q", ran)
+	}
+	fail = 99
+	if _, err := a.hostRestart(ctx, "darwin"); err == nil {
+		t.Error("an agent that never loads is not an error")
+	}
+	ran = nil
+	if _, err := a.hostRestart(ctx, "linux"); err != nil || len(ran) != 1 || ran[0] != "systemctl --user restart agent-desk-host.service" {
+		t.Errorf("linux: %v, ran %q", err, ran)
+	}
+}
+
 // host reads tailscale's serve config before publishing, so a serve made by
 // hand (a one-time sudo) counts as published rather than as a refusal.
 func TestServeProxy(t *testing.T) {

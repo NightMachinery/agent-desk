@@ -392,7 +392,7 @@ User side:
   agent-desk sync token | trust <host> | untrust <host>
                                       this machine's token; take (token on stdin) or refuse a peer's
   agent-desk sync reset [<host>]      send and read everything again at the next sync
-  agent-desk host [--stop]            host this desk: run its server for good (launchd or systemd)
+  agent-desk host [--restart|--stop]  host this desk: run its server for good (launchd or systemd)
                                       and publish it on the tailnet ([host] in the config)
   agent-desk sweep [--dry-run] [--verbose] [--format json]
                                       move old session transcripts to a bin and delete replaced

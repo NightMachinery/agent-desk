@@ -3090,8 +3090,8 @@ each way:
     agent-desk sync token | ssh otherhost agent-desk sync trust laptop
 
 The server that runs a machine's desk does the syncing, so start one on
-every machine that syncs (`agent-desk host`, below), and restart it after
-changing `[sync]`. What it does:
+every machine that syncs (`agent-desk host`, below), and restart it
+(`agent-desk host --restart`) after changing `[sync]`. What it does:
 
 - It reads the peer's new events as they land: a read waits on the peer
   for up to 25 seconds when there is nothing new. It sends this desk's new
@@ -3210,14 +3210,18 @@ rebuilt from nothing has a new id, which its peers notice on their own.
 
 ### Hosting a desk
 
-    agent-desk host          # run this desk's server for good and publish it on the tailnet
-    agent-desk host --stop   # stop that
+    agent-desk host            # run this desk's server for good and publish it on the tailnet
+    agent-desk host --restart  # run it anew, after an update or a config change
+    agent-desk host --stop     # stop that
 
 `host` installs a launchd agent (macOS) or a systemd user service (Linux)
 that keeps `agent-desk serve` running across logins and crashes, listening
 on `127.0.0.1:7740`, and publishes it with `tailscale serve` on HTTPS port
 7740 of this machine's tailnet name. It prints the address to put in the
-other machines' `[sync.peers]`. Change either in the config:
+other machines' `[sync.peers]`. After installing a new version, use
+`host --restart`: on macOS `launchctl kickstart` is not enough, because launchd
+remembers the old program's signature and refuses the new one. Change the
+addresses in the config:
 
     [host]
     listen = "127.0.0.1:7740"
