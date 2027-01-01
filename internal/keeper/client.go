@@ -225,13 +225,56 @@ type PauseUntil struct {
 	Clear    bool       `json:"clear,omitempty"`
 }
 
-// Pauses lists the paused agents (GET /v1/pauses), oldest first.
-func (c Client) Pauses(ctx context.Context) ([]Pause, error) {
+// pauseTimeout covers a pause's or a resume's paseo commands.
+const pauseTimeout = 85 * time.Second
+
+// Pause interrupts p.Agent's running turn and pauses it (POST /v1/pauses);
+// one already paused gets the new end.
+func (c Client) Pause(ctx context.Context, p Pause) (Pause, error) {
+	var out Pause
+	err := c.request(ctx, pauseTimeout, http.MethodPost, "/v1/pauses", nil, p, &out)
+	return out, err
+}
+
+// Unpause ends an agent's pause (DELETE /v1/pauses/{id}); with resume it is
+// sent its resume prompt first.
+func (c Client) Unpause(ctx context.Context, id string, resume bool) (Pause, error) {
+	q := url.Values{}
+	if resume {
+		q.Set("resume", "1")
+	}
+	var out Pause
+	err := c.request(ctx, pauseTimeout, http.MethodDelete, "/v1/pauses/"+url.PathEscape(id), q, nil, &out)
+	return out, err
+}
+
+// EndedPause is a pause that ended: How is resumed, released, woken (a
+// person's message reached the agent, or it was at work when its time came)
+// or gone.
+type EndedPause struct {
+	Pause
+	How     string    `json:"how"`
+	EndedAt time.Time `json:"ended_at"`
+}
+
+// PauseWoken is EndedPause.How for an agent a message woke.
+const PauseWoken = "woken"
+
+// PauseLog lists the paused agents, oldest first, and the pauses that ended
+// lately (GET /v1/pauses).
+func (c Client) PauseLog(ctx context.Context) ([]Pause, []EndedPause, error) {
 	var out struct {
-		Paused []Pause `json:"paused"`
+		Paused []Pause      `json:"paused"`
+		Ended  []EndedPause `json:"ended"`
 	}
 	err := c.request(ctx, readTimeout, http.MethodGet, "/v1/pauses", nil, nil, &out)
-	return out.Paused, err
+	return out.Paused, out.Ended, err
+}
+
+// Pauses lists the paused agents, oldest first.
+func (c Client) Pauses(ctx context.Context) ([]Pause, error) {
+	paused, _, err := c.PauseLog(ctx)
+	return paused, err
 }
 
 // credentialTimeout covers a credential write: the provider's check call,

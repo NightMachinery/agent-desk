@@ -451,6 +451,9 @@ func (w *Writer) Node(level int, n *Node) {
 				if t.Stale != "" {
 					line += " (stale? " + t.Stale + ")"
 				}
+				if t.Paused != "" {
+					line += " (its agent is paused " + t.Paused + ")"
+				}
 				active = append(active, line)
 			}
 		}

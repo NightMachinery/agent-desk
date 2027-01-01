@@ -620,6 +620,7 @@ func (a *App) taskList(args []string) error {
 	if err != nil {
 		return err
 	}
+	d.Paused = a.pausedUntil()
 	if tok := o.vals["prompt"]; tok != "" {
 		t, err := a.task(d, tok)
 		if err != nil {
@@ -699,6 +700,9 @@ func (a *App) taskList(args []string) error {
 		}
 		if t.Stale != "" {
 			extra = append(extra, "stale? "+t.Stale)
+		}
+		if t.Paused != "" {
+			extra = append(extra, "its agent is paused "+t.Paused)
 		}
 		x := ""
 		if len(extra) > 0 {

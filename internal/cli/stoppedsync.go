@@ -17,6 +17,7 @@ import (
 
 	"github.com/NightMachinery/agent-desk/internal/desk"
 	"github.com/NightMachinery/agent-desk/internal/ident"
+	"github.com/NightMachinery/agent-desk/internal/keeper"
 	"github.com/NightMachinery/agent-desk/internal/media"
 )
 
@@ -61,6 +62,8 @@ type stoppedList struct {
 	Profiles     []string     `json:"profiles"`
 	// Codex is the machine's Codex accounts (codexaccounts.go).
 	Codex *CodexMachine `json:"codex,omitempty"`
+	// Paused is the machine's paused agents (pauses.go).
+	Paused []PausedAgent `json:"paused,omitempty"`
 	// Settings are, by program, the machine's shared settings and, on a
 	// peer, its last pass at copying the hub's (settingsshare.go).
 	Settings map[string]*confShare `json:"settings,omitempty"`
@@ -100,6 +103,8 @@ type stoppedAct struct {
 	// codex-use and codex-forget: Profile is the Codex account.
 	Login string `json:"login,omitempty"`
 	Code  string `json:"code,omitempty"`
+	// Until: when a pause of Targets ends.
+	Until *keeper.PauseUntil `json:"until,omitempty"`
 }
 
 type stoppedResult struct {
@@ -143,6 +148,7 @@ var remoteActions = map[string]bool{
 	"login-start": true, "login-finish": true, "login-cancel": true, "login-status": true,
 	"codex-accounts": true, "codex-use": true, "codex-forget": true,
 	"agents": true,
+	"pause":  true, "pause-tree": true, "unpause": true, "unpause-quiet": true,
 }
 
 // ownStopped is this machine's list, made again when it is older than
@@ -201,6 +207,7 @@ func (s *server) sharedStopped(ctx context.Context) (stoppedList, error) {
 		}
 	}
 	l.Agents = kept
+	l.Paused = s.ownPauses(ctx, nil)
 	return l, nil
 }
 
@@ -236,6 +243,9 @@ func (s *server) keepLists(lists []stoppedList) {
 		}
 		for i := range l.Agents {
 			l.Agents[i].Host = l.Host
+		}
+		for i := range l.Paused {
+			l.Paused[i].Host = l.Host
 		}
 		if l.Agents == nil {
 			l.Agents = []QuotaAgent{}
@@ -318,6 +328,8 @@ func (s *server) runAct(app *App, act stoppedAct) (string, error) {
 		return s.runCodexAct(app, act)
 	case "agents":
 		return s.agentsNote(app)
+	case "pause", "pause-tree", "unpause", "unpause-quiet":
+		return s.runPauseAct(app, act)
 	case "archive":
 		note, err := app.archiveAgent(act.Paseo)
 		// Read Paseo's records again: the page reloads after this, and its

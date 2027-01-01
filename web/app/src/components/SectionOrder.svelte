@@ -6,6 +6,7 @@
   const about = {
     needs: 'Questions waiting on you',
     quota: 'Agents out of usage quota',
+    paused: 'Agents paused until a reset or a time',
     deliverables: 'Deployments and packages to try',
     pinned: 'What you pinned',
     responses: "Agents' answers to your messages",
@@ -17,6 +18,7 @@
   const tone = {
     needs: 'var(--accent)',
     quota: 'var(--blocked)',
+    paused: 'var(--default)',
     deliverables: 'var(--deliverable)',
     pinned: 'var(--default)',
     responses: 'var(--response)',

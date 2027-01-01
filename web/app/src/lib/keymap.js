@@ -160,7 +160,7 @@ function sectionHere() {
   while (el && !el.matches?.('h2.section-title')) el = el.previousElementSibling || el.parentElement;
   return el?.dataset.section || paneEl('list')?.querySelector('h2.section-title')?.getAttribute('data-section') || 'needs';
 }
-const sections = ['needs', 'stopped', 'quota', 'deliverables', 'pinned', 'responses', 'tasks', 'new', 'runs', 'deferred'];
+const sections = ['needs', 'stopped', 'quota', 'paused', 'deliverables', 'pinned', 'responses', 'tasks', 'new', 'runs', 'deferred'];
 function foldAll(open) {
   for (const s of sections) toggleSection(s, open);
   if (open) unfoldGroups();
@@ -822,6 +822,15 @@ C('codex-rotation-toggle', 'Codex accounts: turn rotation on or off (switch to a
 C('codex-push-toggle', "Codex accounts: let the hub keep the other machines' logins, or have each machine keep its own", () => click('codex-push-toggle'), tagged('codex-push-toggle', 'the Codex page, on machines that sync through a hub'));
 C('login-open', 'Log in dialog: open the provider\'s sign-in page', () => click('login-open'), tagged('login-open', 'an open Log in dialog'));
 C('quota-replace', 'Out of quota: replace the first agent (pick its provider, model and effort)', () => click('quota-replace'), tagged('quota-replace', 'an agent out of quota that can be replaced'));
+C('agent-pause', "Pause the node's coordinator agent until its usage limit resets or a time, its subagents too if you like; or change when its pause ends", () => click('agent-pause'), tagged('agent-pause', 'a node whose coordinator is a Paseo agent'));
+C('agent-resume', "End the pause of the node's coordinator agent now and tell it to carry on", () => click('agent-resume'), tagged('agent-resume', 'a node whose coordinator is paused'));
+C('pause-again', 'Pause an agent again, whose pause a message ended, until the same time', () => click('pause-again'), tagged('pause-again', 'a notice that a message ended a pause'));
+C('quota-pause', 'Out of quota: pause the agent until its usage limit resets or a time', () => click('quota-pause'), tagged('quota-pause', 'a stopped agent'));
+C('paused-resume', 'Paused agents: end the pause now and tell the agent to carry on', () => click('paused-resume'), tagged('paused-resume', 'a paused agent'));
+C('paused-resume-all', 'Paused agents: resume the agent and its paused subagents', () => click('paused-resume-all'), tagged('paused-resume-all', 'a paused agent with paused subagents'));
+C('paused-change', 'Paused agents: change when the pause ends', () => click('paused-change'), tagged('paused-change', 'a paused agent'));
+C('paused-release', 'Paused agents: end the pause without telling the agent', () => click('paused-release'), tagged('paused-release', 'a paused agent'));
+C('paused-open-node', "Paused agents: open the agent's desk node (its role)", () => click('paused-open-node'), tagged('paused-open-node', 'a paused agent that holds a node'));
 C('quota-dismiss', 'Out of quota: dismiss the agent (hidden until it runs and stops again)', () => click('quota-dismiss'), tagged('quota-dismiss', 'an agent out of quota'));
 C('quota-ask-parent', 'Out of quota: ask its parent to reassign its role', () => click('quota-ask-parent'), tagged('quota-ask-parent', 'an out-of-quota agent whose parent has quota'));
 // The selection bar's button when agents are picked that can get one, else a

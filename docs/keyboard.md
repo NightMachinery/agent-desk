@@ -411,7 +411,7 @@ finds a command's name; the built-in keys are in
   (in the viewer `h` / `l` and the arrows step through the images);
 - a context map for what is open, holding the keys typed after the
   localleader: `:task`, `:deliverable`, `:screen`, `:secret`, `:message`, `:quota`,
-  `:settings`, `:verbatim` and `:spend`;
+  `:paused`, `:settings`, `:verbatim` and `:spend`;
 - the focused pane's: `:list`, `:detail` or `:side`;
 - `:normal`;
 - `:insert`, inside a text box (then the only one). Its chords start with

@@ -127,6 +127,9 @@ type Task struct {
 	// Stale says why a started task may no longer be worked on (shown as
 	// "stale?"): its agent has finished, or nothing touched it for a day.
 	Stale string `json:"stale,omitempty"`
+	// Paused is until when the agent that started it is paused, in place of
+	// being stale for having gone untouched.
+	Paused string `json:"paused,omitempty"`
 	TaskMeta
 }
 
@@ -163,6 +166,11 @@ func (d *Desk) staleWhy(t *Task, touched time.Time, heldAtStart, holds bool) str
 		return "its agent no longer holds this node"
 	}
 	if idle := d.Now.Sub(touched); idle > StaleAfter {
+		if d.Paused != nil && t.Agent != "" {
+			if t.Paused = d.Paused(strings.TrimPrefix(t.Agent, "paseo:")); t.Paused != "" {
+				return ""
+			}
+		}
 		return "untouched for " + Age(idle)
 	}
 	return ""

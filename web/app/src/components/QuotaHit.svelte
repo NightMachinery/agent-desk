@@ -32,6 +32,7 @@
   import { failed } from '../lib/errors.svelte.js';
   import { href } from '../lib/route.svelte.js';
   import { openCodex } from '../lib/codex.svelte.js';
+  import { openPause, pauseOf, pauses } from '../lib/pauses.svelte.js';
 
   let { why = 'quota', stamp = '', path = '', collapsed = false, count = $bindable(0), hiddenCount = $bindable(0) } = $props();
   const failedHere = $derived(why === 'error');
@@ -55,7 +56,7 @@
   // works under. The title and the parent link there.
   const home = (a) => nodes(a)[0] ?? (a.scopes ?? [])[0] ?? '';
   const nodeHref = (p) => href({ path: p, item: '' });
-  const scoped = $derived((data.agents ?? []).filter((a) => (a.why || 'quota') === why && inScope(a)));
+  const scoped = $derived((data.agents ?? []).filter((a) => (a.why || 'quota') === why && inScope(a) && !pauseOf(a.paseo)));
   const dismissed = $derived(scoped.filter((a) => a.dismissed).length);
   const shown = $derived(scoped.filter((a) => !!a.dismissed === (showDismissed && dismissed > 0)));
   $effect(() => {
@@ -156,7 +157,8 @@
     }
   }
   $effect(() => {
-    stamp; // reload when the desk changes, and every minute
+    stamp; // reload when the desk changes, every minute, and as pauses start and end
+    pauses.list.length;
     load();
     const t = setInterval(load, 60_000);
     return () => clearInterval(t);
@@ -294,6 +296,8 @@
         {#if String(a.provider ?? '').startsWith('codex')}
           <button data-cmd="codex-accounts" class="btn small" title="The ChatGPT accounts Codex is signed in to on each machine: sign more in, switch the one in use, or turn rotation on" onclick={() => openCodex('accounts')}>Codex accounts…</button>
         {/if}
+        <button class="btn small" data-cmd="quota-pause" {...off('Leave it alone until its usage limit resets or a time you pick, with its subagents if you like, then tell it to carry on', [busy, BUSY])}
+          onclick={() => openPause(a)}>Pause until reset…</button>
         {#if a.parent && !a.parent.stopped}
           <button data-cmd="quota-ask-parent" class="btn small" {...off(`Message its parent: archive it and give its role to a new subagent${failedHere ? '' : ' on an account with quota left'}, recovering its partial work and minding its own subagents (prompt: reassign-role.md)`, [busy, BUSY])}
             onclick={() => act(a, 'ask-parent', 'Asked its parent.')}>Ask parent to reassign</button>

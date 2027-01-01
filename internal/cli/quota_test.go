@@ -237,6 +237,8 @@ func TestQuotaSeat(t *testing.T) {
 			}})
 		case "/v1/reserve":
 			writeJSON(w, keeper.Reserve{})
+		case "/v1/pauses":
+			writeJSON(w, map[string]any{"paused": []keeper.Pause{}})
 		default:
 			t.Errorf("unexpected keeper request: %s", r.URL)
 		}

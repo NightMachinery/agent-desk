@@ -2183,6 +2183,41 @@ some turns at an API error with an ordinary reply, which Paseo records as a
 finished turn (agent-quotas reads such a reply for usage limits); those
 stops are not listed.
 
+## Paused agents
+
+**Pause until reset…**, on an Out of quota card and on a node's coordinator
+line (`SPC d p`), interrupts a Paseo agent's turn and leaves it alone until a
+time you pick: its account's next weekly reset (the default), its next
+5-hour reset, a number of hours, or a date and time. Until then nothing
+automatic resumes it: no auto-continue, no retries after an error, no
+keepalive pings. Then it is told to carry on. If the limit resets sooner
+than scheduled, the pause ends sooner.
+
+The dialog lists the agent's subagents, each with a box. Those with work in
+hand are ticked; idle ones are folded away, since a pause would only wake
+them later. A subagent's box takes its own subagents along. Each agent waits
+for its own account's reset, and one whose account has no such limit needs a
+time. A subagent you leave running wakes its parent when it finishes; the
+parent is then stopped again within about two minutes.
+
+The **Paused agents** section lists them, on every machine, with the paused
+subagents inside their parent's card, and also the agents that the [quota
+reserve](#quota-reserve) paused. For each: **Resume now** tells it to carry
+on, **Resume all** does so for its subagents too, parents first, **Change…**
+moves the end, and **Unpause silently** ends the pause without a message.
+With focus in the section, the localleader keys are `c`, `C`, `w` and `u`; `o`
+opens the agent's node.
+
+**A message to a paused agent** wakes it and ends its pause. Within a couple
+of minutes the desk files a notice at the agent's node that says so, and its
+**Pause again** button (`SPC d P`) puts the agent back with the same end.
+
+A started task reads **paused**, never `stale?`, while the agent that started
+it is paused.
+
+agent-quotas keeps the pauses, so they hold while the desk is not running;
+`agent-quotas pauses` lists them in a terminal.
+
 ## Agents out of quota
 
 Under Needs you, the dashboard's **Out of quota** section lists the Paseo

@@ -27,6 +27,7 @@
   import Sidebar from './components/Sidebar.svelte';
   import ListPane from './components/ListPane.svelte';
   import ColdCacheDialog from './components/ColdCacheDialog.svelte';
+  import { loadPauses, pauseDialog } from './lib/pauses.svelte.js';
   import ErrorSheet from './components/ErrorSheet.svelte';
   import { watchCache } from './lib/cache.svelte.js';
   import Settings from './components/Settings.svelte';
@@ -340,6 +341,14 @@
     return () => document.removeEventListener('visibilitychange', onVisible);
   });
 
+  // The paused agents, for every part of the page that marks them.
+  $effect(() => {
+    void view?.stamp;
+    untrack(loadPauses);
+    const t = setInterval(loadPauses, 60_000);
+    return () => clearInterval(t);
+  });
+
   // Close the drawer whenever the view changes, the Sync page opens (the
   // machine name in the drawer opens it), or the set editor opens over it.
   $effect(() => {
@@ -469,6 +478,7 @@
 </script>
 
 <ColdCacheDialog />
+{#if pauseDialog.agent}{#key pauseDialog.agent}<LazyPanel view={import('./components/PauseDialog.svelte')} />{/key}{/if}
 <ErrorSheet />
 
 <svelte:window {onkeydown} />

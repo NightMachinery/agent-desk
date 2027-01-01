@@ -81,6 +81,9 @@ type Desk struct {
 	// "idle", "error", or "archived"); nil when unknown. An agent node whose
 	// session is one of them takes its state from it rather than from time.
 	Live map[string]string
+	// Paused says until when a Paseo agent is paused, "" when it is not; nil
+	// where nobody looks. Asked only about a task that would read stale?.
+	Paused func(paseo string) string
 }
 
 // AnswerID returns the answer that counts for the given question.

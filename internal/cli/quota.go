@@ -181,7 +181,7 @@ func (a *App) quotaAgents(ctx context.Context, d *desk.Desk, c config.Config) ([
 	for id, w := range why {
 		r := byID[id]
 		q := QuotaAgent{Paseo: id, Host: a.Host, Why: w, Title: r.Title, Provider: r.Provider, Model: r.Config.Model, Thinking: r.Config.Thinking, Cwd: r.Cwd, LastActive: r.LastActive,
-			Children: []AgentRef{}, Nodes: nodes(id), Scopes: []string{}, AutoContinue: auto[id]}
+			Children: []AgentRef{}, Nodes: nodes(id), Scopes: scopesOf(id, byID, nodes), AutoContinue: auto[id]}
 		if w == StoppedError {
 			q.Error = strings.TrimSpace(r.LastError)
 			q.Login = LoginError.MatchString(q.Error)
@@ -192,12 +192,6 @@ func (a *App) quotaAgents(ctx context.Context, d *desk.Desk, c config.Config) ([
 		}
 		if care, ok := cared[id]; ok && w == StoppedQuota {
 			q.Care = &care
-		}
-		for x, seen := id, 0; x != "" && seen < 32; x, seen = byID[x].Parent(), seen+1 {
-			if n := nodes(x); len(n) > 0 {
-				q.Scopes = n
-				break
-			}
 		}
 		if p := r.Parent(); p != "" {
 			pr := ref(p)

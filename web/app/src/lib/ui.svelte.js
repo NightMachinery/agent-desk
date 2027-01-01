@@ -23,6 +23,7 @@ export const sectionNames = {
   needs: 'Needs you',
   stopped: 'Stopped by an error',
   quota: 'Out of quota',
+  paused: 'Paused agents',
   deliverables: 'Deliverables',
   pinned: 'Pinned',
   responses: 'Responses to you',

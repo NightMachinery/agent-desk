@@ -14,12 +14,14 @@
   import ScreenStrip from './ScreenStrip.svelte';
   import PushNudge from './PushNudge.svelte';
   import QuotaHit from './QuotaHit.svelte';
+  import PausedAgents from './PausedAgents.svelte';
   import TaskRows from './TaskRows.svelte';
   const NOPICK = 'Select items first (x)';
   let taskCount = $state(0);
   let taskIds = $state(/** @type {string[]} */ ([]));
   let quotaCount = $state(0);
   let quotaHidden = $state(0);
+  let pausedCount = $state(0);
   let stoppedCount = $state(0);
   let stoppedHidden = $state(0);
   import { sel, toggleAll, clear, prune, markSelected, pinSelected, selecting, deferSelected } from '../lib/select.svelte.js';
@@ -357,6 +359,14 @@
         <span class="count">{quotaCount}</span>
       </h2>
       <QuotaHit stamp={view.stamp} path={route.path} collapsed={!!ui.collapsed.quota} bind:count={quotaCount} bind:hiddenCount={quotaHidden} />
+    </div>
+      {:else if name === 'paused'}
+    <div class:hidden={!pausedCount}>
+      <h2 class="section-title" data-section="paused">
+        {@render fold('paused', 'Paused agents')}
+        <span class="count">{pausedCount}</span>
+      </h2>
+      <PausedAgents path={route.path} collapsed={!!ui.collapsed.paused} bind:count={pausedCount} />
     </div>
       {:else if name === 'deliverables'}
     {#if deliverables.length || deliverablesAny || later.deliverables.length}
@@ -1184,5 +1194,9 @@
   }
   .keys-bad {
     background: var(--blocked-soft);
+  }
+  /* A section in a wrapper of its own is not the list's first. */
+  .body > div:not(:first-child) > h2.section-title {
+    margin-top: 22px;
   }
 </style>

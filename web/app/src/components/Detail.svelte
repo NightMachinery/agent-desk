@@ -1,6 +1,7 @@
 <script>
   import { untrack } from 'svelte';
   import StaleMark from './StaleMark.svelte';
+  import PauseAgain from './PauseAgain.svelte';
   import CopyIds from './CopyIds.svelte';
   import Choices from './Choices.svelte';
   import { splitChoices, markersAsText, choiceTexts } from '../lib/choicemarks.js';
@@ -594,7 +595,7 @@
       {#if it.dismissed}<span class="chip">Dismissed</span>{/if}
       {#if it.deferred}<span class="chip">Deferred</span>{/if}
       {#if it.unread}<span class="chip default">Unread</span>{/if}
-      {#if item.task}<span class="chip" class:ok={item.task.state === 'done'}>{item.task.state}</span><StaleMark why={item.task.stale} />{/if}
+      {#if item.task}<span class="chip" class:ok={item.task.state === 'done'}>{item.task.state}</span><StaleMark task={item.task} />{/if}
       <span class="spacer"></span>
       <button data-cmd="pin" class="btn ghost small iconbtn" class:on={it.pinned} aria-pressed={it.pinned} title={tip(it.pinned ? 'Unpin' : 'Pin to the top', 'pin')} onclick={() => pin(!it.pinned)}
         ><Icon name="pin" /></button
@@ -696,6 +697,8 @@
       {/if}
       {#if t.note}<div class="task-note"><span class="faint">{noteLabel(t.state)}:</span> {t.note}</div>{/if}
     {/if}
+
+    {#if e.meta?.pause_ended}<PauseAgain ended={e.meta.pause_ended} />{/if}
 
     {#if it.response && it.asked && !inThread}
       <div class="asked">

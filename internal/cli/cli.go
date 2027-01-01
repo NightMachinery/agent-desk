@@ -1783,6 +1783,7 @@ func (a *App) cmdShow(args []string) error {
 	if err != nil {
 		return err
 	}
+	d.Paused = a.pausedUntil()
 	f := desk.Filter{All: o.bools["all"], Host: o.vals["host"], Session: o.vals["session"], Deliverables: o.vals["deliverables"]}
 	if !desk.ValidDeliverables(f.Deliverables) {
 		return usagef("--deliverables is unread (the newest of each, unread), latest (the newest of each) or all")

@@ -145,6 +145,9 @@
   "SPC d d" :node-read-all
   "SPC d s" :node-settings
   "SPC d a" :agent-archive
+  "SPC d p" :agent-pause
+  "SPC d r" :agent-resume
+  "SPC d P" :pause-again
   "SPC d D" :node-delete
   "SPC d e" :org-export-node
   "SPC d i" :org-export-inbox
@@ -377,7 +380,16 @@
   "p"       :quota-ask-parent
   "y"       :quota-copy-ids
   "t"       :quota-caretaker
-  "T"       :quota-caretaker-release}
+  "T"       :quota-caretaker-release
+  "w"       :quota-pause}
+
+ ; While focus is in the Paused agents section.
+ :paused
+ {"c"       :paused-resume
+  "C"       :paused-resume-all
+  "w"       :paused-change
+  "u"       :paused-release
+  "o"       :paused-open-node}
 
  :settings
  {"o"       :section-order

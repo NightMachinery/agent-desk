@@ -267,9 +267,7 @@
             {#each Object.entries(reserveNow.reached ?? {}) as [id, r] (id)}
               <div class="small"><strong>{id}</strong> is past its reserve: {r.why}{r.until && !r.until.startsWith('0001') ? `; clear at ${new Date(r.until).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}</div>
             {/each}
-            {#each reserveNow.held ?? [] as h (h.paseo)}
-              <div class="small">Paused on {reserveNow.host}: <strong>{h.title || h.paseo}</strong> on {h.account}{h.waiting ? ' (clear now; auto-continue is off, so it waits for you)' : ''}</div>
-            {/each}
+            {#if reserveNow.held?.length}<div class="small">It has paused {reserveNow.held.length} agent{reserveNow.held.length === 1 ? '' : 's'} on {reserveNow.host}: see Paused agents in the list.</div>{/if}
             {#if reserveNow.error}<div class="small faint">On {reserveNow.host}: {reserveNow.error}</div>{/if}
           {/if}
         {:else if k.key === 'resource.slots'}

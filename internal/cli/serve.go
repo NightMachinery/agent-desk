@@ -31,6 +31,7 @@ import (
 	"github.com/NightMachinery/agent-desk/internal/config"
 	"github.com/NightMachinery/agent-desk/internal/desk"
 	"github.com/NightMachinery/agent-desk/internal/ident"
+	"github.com/NightMachinery/agent-desk/internal/keeper"
 	"github.com/NightMachinery/agent-desk/internal/media"
 	"github.com/NightMachinery/agent-desk/internal/store"
 	"github.com/NightMachinery/agent-desk/web"
@@ -84,6 +85,8 @@ type server struct {
 	quotaMu  sync.Mutex
 	quotaAt  time.Time
 	quotaOwn *stoppedList
+	// pauses is this machine's paused agents, read at most each pausesTTL.
+	pauses pauseCache
 	// The other machines' stopped agents, and the actions on them waiting
 	// to be handed out (stoppedsync.go).
 	stoppedMu    sync.Mutex
@@ -242,6 +245,8 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/push", s.apiPushAct)
 	mux.HandleFunc("GET /api/quota", s.apiQuota)
 	mux.HandleFunc("POST /api/quota", s.action(s.apiQuotaAct))
+	mux.HandleFunc("GET /api/pauses", s.apiPauses)
+	mux.HandleFunc("POST /api/pauses", s.action(s.apiPauseAct))
 	mux.HandleFunc("GET /api/providers", s.apiProviders)
 	mux.HandleFunc("GET /api/agents", s.apiAgents)
 	mux.HandleFunc("POST /api/agent", s.action(s.apiAgentAct))
@@ -411,6 +416,8 @@ type request struct {
 	// prompt: Name (with Text) saves the user's copy of a prompt; Reset
 	// removes it.
 	Reset bool `json:"reset"`
+	// Until: pauses: what ends the pause.
+	Until *keeper.PauseUntil `json:"until"`
 }
 
 func (r request) notify() (map[string]string, error) {
@@ -1482,9 +1489,14 @@ func (s *server) apiQuota(w http.ResponseWriter, r *http.Request) {
 	live := s.a.paseoLive()
 	seats := s.seatSnapshot()
 	kept := []QuotaAgent{}
+	// A paused agent is in Paused agents, not here.
+	paused := map[string]bool{}
+	for _, p := range s.allPauses(ctx, d) {
+		paused[p.Paseo] = true
+	}
 	machines := map[string]stoppedMachine{own.Host: own.machine()}
 	add := func(q QuotaAgent, local bool) {
-		if local && live[q.Paseo] == "archived" {
+		if local && live[q.Paseo] == "archived" || paused[q.Paseo] {
 			return
 		}
 		inFocus := len(focus) == 0
@@ -2080,6 +2092,7 @@ func (a *App) cmdServe(args []string) error {
 	go s.forgetLoop(ctx.Done())
 	go s.sweepLoop(ctx)
 	go s.stoppedNoticeLoop(ctx)
+	go s.pauseNoticeLoop(ctx)
 	go s.resetWatchLoop(ctx)
 	go s.caretakerLoop(ctx)
 	if release := a.claimDesk(shown); release != nil {

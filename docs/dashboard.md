@@ -292,14 +292,22 @@ The API, all JSON:
 - `GET api/dashboard-prefs`: the dashboard settings shared by every device,
   `{"sections": [...]}` once the order of the list's sections is set.
   `POST api/dashboard-prefs {key: "sections", data: [...]}` sets it (each of
-  needs, quota, deliverables, pinned, responses, tasks, new, runs, deferred at most
-  once; one left out keeps its default place), and a null `data` puts back
+  needs, stopped, quota, paused, deliverables, pinned, responses, tasks, new,
+  runs, deferred at most once; one left out keeps its default place), and a null `data` puts back
   the default. `{key: "render", data: {enabled, debounce}}` is when the
   server renders the org files: on or off, and the seconds (1 to 600) the
   desk must be quiet first; turning it on renders at once. `{key: "nav",
   data: {views, kinds, age}}` is auto-navigation's order: `views` true puts
   the items opened least first, `kinds` names each of blocked, default,
   deliverable, response and notice once, and `age` is `old` or `new`.
+- `GET api/pauses`: the paused agents of every machine, `{host, paused: [{paseo,
+  host, title, provider, why, detail, at, until, waiting, parent, nodes,
+  scopes, seat, outside}]}` (`outside`: it works outside the focus that is
+  on). `POST api/pauses {action, host}` runs on the machine `host`: `tree`
+  (`id`) answers the agent and its subagents, each with its state; `pause`
+  (`targets`, `until`: `{window: "weekly"}`, `{window: "5h"}` or `{at:
+  TIME}`) pauses them or changes when their pause ends; `unpause` (`id`) ends
+  one and tells the agent to carry on; `release` (`id`) ends it silently.
 - `GET api/render`: the org files' state for Settings, `{enabled, debounce,
   dir, last, took_ms, error}`. `POST api/render` renders them now, whatever
   the setting, and returns the same.

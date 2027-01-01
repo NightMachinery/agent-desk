@@ -14,6 +14,7 @@
   import Sheet from './Sheet.svelte';
   import Settings from './Settings.svelte';
   import AutoContinue from './AutoContinue.svelte';
+  import PauseButton from './PauseButton.svelte';
   import CacheControl from './CacheControl.svelte';
   import { chooseSendCache, warmSendCache } from '../lib/cache.svelte.js';
   import { desk } from '../lib/desk.svelte.js';
@@ -161,6 +162,7 @@
       {#if target.for}· at <a class="mono" href={href({ path: target.node, item: '' })} title="No agent holds {target.for}, so messages and new tasks here go to the coordinator working under it">{target.node.slice(target.for.length + 1) || target.node}</a>{/if}
       <CopyIds paseo={target.paseo} resume={target.resume} keys={false} />
       {#if target.paseo && !compact}<AutoContinue paseo={target.paseo} />{/if}
+      {#if target.paseo && target.finished !== 'archived'}<PauseButton paseo={target.paseo} title={agentName(target.agent)} host={target.host} />{/if}
       {#if target.paseo && target.host === desk.host}<CacheControl paseo={target.paseo} showUnavailable={!compact} />{/if}
       {#if target.paseo && target.host === desk.host && target.finished !== 'archived'}
         <button data-cmd="agent-archive" class="btn small archive" title={tip("Archive the coordinator's Paseo agent (stops it if running; messaging it revives it)", 'agent-archive')}
@@ -195,7 +197,7 @@
         <a class="add-task faint" data-cmd="node-task-add" href={href({ path: node.path, item: '', tasks: true })} onclick={() => setTimeout(() => document.querySelector('[data-cmd="task-add"]')?.click(), 120)} title={tip('File a task, bug or idea here', 'task-add')}>+ New</a>
       </div>
       {#each all.filter((t) => t.state !== 'done' && t.state !== 'dropped') as t (t.event.id)}
-        <a class="task" href={href({ item: t.display_id })}><span class="chip">{t.type && t.type !== 'task' ? t.type : t.state}</span> {t.event.title} <StaleMark why={t.stale} /></a>
+        <a class="task" href={href({ item: t.display_id })}><span class="chip">{t.type && t.type !== 'task' ? t.type : t.state}</span> {t.event.title} <StaleMark task={t} /></a>
       {/each}
     </div>
     {#if all.length}
